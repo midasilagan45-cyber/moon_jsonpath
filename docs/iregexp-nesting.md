@@ -1,5 +1,7 @@
 # I-Regexp 深分组解析与编译 / Deep group parsing and compilation
 
+本页保留 c980455 历史验收；后续 JSONPath 自身逻辑/过滤/函数与最新1255项矩阵见 [jsonpath-filter-depth.md](jsonpath-filter-depth.md)。
+
 本轮在已通过四后端 953/953 的本地基线 3522c33 上，针对已独立复现的 **4,000 层合法括号导致 JS RangeError**。不仅修 parser，也区分并修复深 AST 编译的另一个调用栈问题。
 
 ## 算法与语义 / Design

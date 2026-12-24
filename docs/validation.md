@@ -1,6 +1,6 @@
 # 验证记录 / Reproducing the December acceptance run
 
-本页保留 1c7d113（原 28 项常规测试）的验证记录；后续深层求值 789 项矩阵见 [deep-traversal.md](deep-traversal.md)，I-Regexp闭包阶段953项见 [iregexp-robustness.md](iregexp-robustness.md)，最新解析/编译1074项组合矩阵与常规59项见 [iregexp-nesting.md](iregexp-nesting.md)。
+本页保留 1c7d113（原 28 项常规测试）的验证记录；后续深层求值 789 项矩阵见 [deep-traversal.md](deep-traversal.md)，I-Regexp闭包阶段953项见 [iregexp-robustness.md](iregexp-robustness.md)，正则解析/编译1074项见 [iregexp-nesting.md](iregexp-nesting.md)，最新JSONPath深逻辑/过滤/函数1255项矩阵与常规84项见 [jsonpath-filter-depth.md](jsonpath-filter-depth.md)。
 
 ## 为什么改这三处？
 
@@ -23,12 +23,12 @@
 
 ```sh
 moon check --deny-warn
-moon test                              # 不下载任何额外数据，当时 28 项；当前未生成额外测试时 59 项
+moon test                              # 不下载任何额外数据，当时 28 项；当前未生成额外测试时 84 项
 curl -fLsS https://raw.githubusercontent.com/jsonpath-standard/jsonpath-compliance-test-suite/9c3681e0822c4ac3c806c5c9b07c3737bc7d82be/cts.json -o /tmp/moon-jsonpath-cts.json
 python3 tools/make_cts_tests.py /tmp/moon-jsonpath-cts.json
 for target in js wasm wasm-gc native; do moon test --target "$target" || break; done
-# 当时每个目标781/781；当前不生成两套正则 holdout 时812/812；生成的 upstream_cts_test.mbt 已加入 .gitignore。
-# 如需恢复当前59项常规测试，可将 CTS 与两套正则 holdout 的生成文件移出仓库。
+# 当时每个目标781/781；当前不生成三套holdout时837/837；生成的 upstream_cts_test.mbt 已加入 .gitignore。
+# 如需恢复当前84项常规测试，可将CTS与三套holdout生成文件移出仓库。
 ```
 
 Unicode 分类表已随代码分发，**运行时不联网**。要复现生成过程，下载 [Unicode 的原始分类表](https://www.unicode.org/Public/17.0.0/ucd/extracted/DerivedGeneralCategory.txt)，运行 `python3 tools/make_unicode_table.py /path/to/DerivedGeneralCategory.txt`。脚本验证输入 SHA-256、完整覆盖到 U+10FFFF、无重复或缺口。分类数据授权为 [Unicode License v3](../third_party/unicode/LICENSE.txt)；不匹配代理项类别名称 `Cs`，符合 RFC 9485 的文法。

@@ -41,8 +41,9 @@ moon_jsonpath/
 ├── ast.mbt                       # RFC 9535 typed AST, Node, NormalizedPath (§2.7)
 ├── lexer.mbt                     # RFC 9535 tokenizer (Unicode, escapes, strict numbers)
 ├── functions.mbt                 # RFC 9535 §2.4 FuncType, FuncValue, FuncRegistry + 5 built-ins
-├── parser.mbt                    # Recursive-descent parser + static type checker
-├── eval.mbt                      # Iterative descendant/equality evaluator and APIs
+├── parser.mbt                    # Logical frames, cached nested syntax & static checking
+├── eval.mbt                      # Iterative descendant/equality/logic evaluator and APIs
+├── eval_nested.mbt               # Explicit continuation scheduler for deep filters/functions
 ├── jsonpath_test.mbt             # Bookstore, API & custom function tests
 ├── deep_traversal_test.mbt       # Deep/wide traversal, equality, regression tests
 ├── rfc9535_compliance_test.mbt   # RFC 9535 edge cases, slices, Nothing, static type tests
@@ -158,8 +159,9 @@ let ok3 = re.full_match("हिन्दी") // false: vowel signs are marks, n
 - Unicode 17 数据替换了手写字符段；无锚点搜索不再复制输入或为每个起点重扫。五篇示例文档标题的 JS 基准：226.22 µs → 15.58 µs（约 **14.5×**，不是所有查询的通用加速比）。
 - 迭代式 descendant 遍历与 JSON 结构相等比较，避免递归调用栈溢出和未匹配节点的路径快照；4000 层混合树回归实际覆盖。新增 8 项后该轮四个目标各 **789/789**（含 753 项固定标准测试）。在 4,000 层稀疏查询的特定 JS release 基准，单次中位耗时由 68,992.86 µs 降至 683.61 µs，进程峰值 RSS 中位数从 615,540 降至 58,232 KiB，不是通用性能承诺。
 - I-Regexp 后续修正字符类裸短横位置，改用显式闭包与复用代数标记，预先限制过大的自动机展开；新增 11 项回归与 153 个独立合成 holdout 测试组。该轮含固定CTS和生成holdout，四目标各 **953/953**，常规47项。特定10,000字符稀疏匹配样本 JS release 449,177.71→877.95 µs/次（约511.6×，非通用加速比）。
-- I-Regexp 分组解析与 AST 编译改为显式帧，保持公开 AST、精确错误位置与 Thompson 状态布局；4000层原先 parser 和 compiler 都溢出的测试已修复，并在四后端实测20,000层纯分组、8,000层真实Seq AST。当前常规离线 **59项**，加固定标准集和两套生成独立 holdout，JS/Wasm/Wasm-GC/Native 各 **1074/1074**。不是无限深度或全部资源安全承诺。
-- [复现方法、测试矩阵、实现取舍和已知限制](docs/validation.md)；[深层遍历改造](docs/deep-traversal.md)；[I-Regexp 闭包和预算](docs/iregexp-robustness.md)；[最新深分组、独立AST/状态图和性能验收](docs/iregexp-nesting.md)。
+- I-Regexp 分组解析与 AST 编译改为显式帧，保持公开 AST、精确错误位置与 Thompson 状态布局；4000层原先 parser 和 compiler 都溢出的测试已修复，并在四后端实测20,000层纯分组、8,000层真实Seq AST。该轮常规59项，含固定CTS及两套holdout，四目标各 **1074/1074**。不是无限深度或全部资源安全承诺。
+- JSONPath自身逻辑分组/否定及真实嵌套过滤、类型化函数语法与求值改用显式帧、按依赖缓存和深层续帧调度。四后端实测4000层逻辑、2000真实过滤/函数、1200嵌套count与4000层直接函数AST。保持公开AST/API、精确静态诊断、短路、重复路径和原正则实现。当前常规离线 **84项**，加固定CTS与三套独立生成holdout，四目标各 **1255/1255**。
+- [总体复现与既有验收](docs/validation.md)；[深层遍历](docs/deep-traversal.md)；[I-Regexp闭包和预算](docs/iregexp-robustness.md)；[正则深分组](docs/iregexp-nesting.md)；[最新JSONPath深逻辑/过滤/函数验证与性能取舍](docs/jsonpath-filter-depth.md)。
 
 ---
 

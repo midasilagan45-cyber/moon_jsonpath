@@ -3,11 +3,16 @@ priv struct Parser {
   tokens : Array[Token]
   mut pos : Int32
   registry : FuncRegistry
+  mut filter_cache : Map[Int32, Result[(LogicalExpr, Int32), JsonPathError]]?
+  mut call_cache : Map[
+    Int32,
+    Result[((String, Array[FunctionArg], FuncType), Int32), JsonPathError],
+  ]?
 }
 
 ///|
 fn Parser::new(tokens : Array[Token], registry : FuncRegistry) -> Parser {
-  { tokens, pos: 0, registry, }
+  { tokens, pos: 0, registry, filter_cache: None, call_cache: None, }
 }
 
 ///|
@@ -80,6 +85,95 @@ fn Parser::expect(
 }
 
 ///|
+fn Parser::cached_filter(
+  self : Parser,
+  index : Int32,
+) -> LogicalExpr raise JsonPathError {
+  if self.filter_cache is Some(cache) {
+    match cache.get(index) {
+      Some(Ok((expr, after))) => {
+        self.pos = after
+        return expr
+      }
+      Some(Err(err)) => raise err
+      None => ()
+    }
+  }
+  self.parse_logical_or()
+}
+
+///|
+// Deeply nested selectors and function calls form a forward dependency
+// graph. Prepare their subexpressions right-to-left instead of recursing.
+// Cache errors too, but replay them only when ordinary left-to-right
+// parsing actually reaches the selector/call; preserve error priority.
+fn Parser::prepare_nested_syntax(self : Parser) -> Unit {
+  if self.tokens.length() < 64 {
+    return
+  }
+  let mut bracket_depth = 0
+  let mut paren_depth = 0
+  let mut deep = false
+  for i in 0..<self.tokens.length() {
+    match self.tokens[i].kind {
+      TokenKind::LBracket => bracket_depth += 1
+      TokenKind::RBracket => bracket_depth -= 1
+      TokenKind::LParen => paren_depth += 1
+      TokenKind::RParen => paren_depth -= 1
+      TokenKind::Question if bracket_depth >= 64 => {
+        deep = true
+        break
+      }
+      TokenKind::Ident(_) if paren_depth >= 64 &&
+        i + 1 < self.tokens.length() &&
+        self.tokens[i + 1].kind == TokenKind::LParen => {
+        deep = true
+        break
+      }
+      _ => ()
+    }
+  }
+  if !deep {
+    return
+  }
+  let filters : Map[Int32, Result[(LogicalExpr, Int32), JsonPathError]] = Map([])
+  let calls : Map[
+    Int32,
+    Result[((String, Array[FunctionArg], FuncType), Int32), JsonPathError],
+  ] = Map([])
+  self.filter_cache = Some(filters)
+  self.call_cache = Some(calls)
+  let initial = self.pos
+  for i = self.tokens.length() - 1; i >= initial; i = i - 1 {
+    match self.tokens[i].kind {
+      TokenKind::Question => {
+        self.pos = i + 1
+        let parsed = try {
+          let expr = self.parse_logical_or()
+          Ok((expr, self.pos))
+        } catch {
+          err => Err(err)
+        }
+        filters[i] = parsed
+      }
+      TokenKind::Ident(_) if i + 1 < self.tokens.length() &&
+        self.tokens[i + 1].kind == TokenKind::LParen => {
+        self.pos = i
+        let parsed = try {
+          let call = self.parse_function_call_uncached()
+          Ok((call, self.pos))
+        } catch {
+          err => Err(err)
+        }
+        calls[i] = parsed
+      }
+      _ => ()
+    }
+  }
+  self.pos = initial
+}
+
+///|
 /// Parse an RFC 9535 JSONPath query string into a statically validated `Query` AST.
 pub fn parse(
   input : String,
@@ -89,6 +183,7 @@ pub fn parse(
   let p = Parser::new(tokens, registry)
   p.require_adjacent()
   p.expect(TokenKind::Dollar, "'$'")
+  p.prepare_nested_syntax()
   let segments = p.parse_segments()
   let last = p.peek()
   p.require_adjacent()
@@ -169,9 +264,9 @@ fn Parser::parse_selector(self : Parser) -> Selector raise JsonPathError {
       Selector::Wildcard
     }
     TokenKind::Question => {
-      let _ = self.next()
-      let expr = self.parse_logical_or()
-      Selector::Filter(expr)
+      let index = self.pos
+      ignore(self.next())
+      Selector::Filter(self.cached_filter(index))
     }
     TokenKind::Colon => self.parse_slice(None)
     TokenKind::IntLit(n) => {
@@ -219,31 +314,128 @@ fn Parser::parse_slice(
 }
 
 ///|
-fn Parser::parse_logical_or(self : Parser) -> LogicalExpr raise JsonPathError {
-  let items : Array[LogicalExpr] = [self.parse_logical_and()]
-  while self.peek().kind == TokenKind::OrOr {
-    let _ = self.next()
-    items.push(self.parse_logical_and())
-  }
-  if items.length() == 1 {
-    items[0]
-  } else {
-    LogicalExpr::Or(items)
+priv struct LogicalParseFrame {
+  negated : Bool
+  mut single : LogicalExpr?
+  mut conjunction : Array[LogicalExpr]?
+  mut alternatives : Array[LogicalExpr]?
+}
+
+///|
+fn LogicalParseFrame::new(negated : Bool) -> LogicalParseFrame {
+  { negated, single: None, conjunction: None, alternatives: None, }
+}
+
+///|
+fn LogicalParseFrame::push(
+  self : LogicalParseFrame,
+  expr : LogicalExpr,
+) -> Unit {
+  match self.conjunction {
+    Some(items) => items.push(expr)
+    None =>
+      match self.single {
+        None => self.single = Some(expr)
+        Some(first) => {
+          self.conjunction = Some([first, expr])
+          self.single = None
+        }
+      }
   }
 }
 
 ///|
-fn Parser::parse_logical_and(self : Parser) -> LogicalExpr raise JsonPathError {
-  let items : Array[LogicalExpr] = [self.parse_basic_expr()]
-  while self.peek().kind == TokenKind::AndAnd {
-    let _ = self.next()
-    items.push(self.parse_basic_expr())
+fn LogicalParseFrame::finish_and(self : LogicalParseFrame) -> LogicalExpr {
+  match self.conjunction {
+    Some(items) => LogicalExpr::And(items)
+    None => self.single.unwrap()
   }
-  if items.length() == 1 {
-    items[0]
+}
+
+///|
+fn LogicalParseFrame::next_or(self : LogicalParseFrame) -> Unit {
+  let branch = self.finish_and()
+  match self.alternatives {
+    Some(items) => items.push(branch)
+    None => self.alternatives = Some([branch])
+  }
+  self.single = None
+  self.conjunction = None
+}
+
+///|
+fn LogicalParseFrame::finish(self : LogicalParseFrame) -> LogicalExpr {
+  let final_branch = self.finish_and()
+  let expr = match self.alternatives {
+    None => final_branch
+    Some(items) => {
+      items.push(final_branch)
+      LogicalExpr::Or(items)
+    }
+  }
+  if self.negated {
+    LogicalExpr::Not(expr)
   } else {
-    LogicalExpr::And(items)
+    expr
   }
+}
+
+///|
+fn Parser::parse_logical_or(self : Parser) -> LogicalExpr raise JsonPathError {
+  let parents : Array[LogicalParseFrame] = []
+  let mut frame = LogicalParseFrame::new(false)
+  let mut need_operand = true
+  // Each frame has one conjunction in progress and completed disjunction
+  // branches. Entering parentheses suspends it; closing resumes the parent.
+  // Do not flatten grouped ASTs or change the grammar of unary '!'.
+  while true {
+    if need_operand {
+      match self.peek().kind {
+        TokenKind::LParen => {
+          ignore(self.next())
+          parents.push(frame)
+          frame = LogicalParseFrame::new(false)
+        }
+        TokenKind::Bang if self.peek_at(1).kind == TokenKind::LParen => {
+          ignore(self.next())
+          ignore(self.next())
+          parents.push(frame)
+          frame = LogicalParseFrame::new(true)
+        }
+        _ => {
+          frame.push(self.parse_basic_expr())
+          need_operand = false
+        }
+      }
+    } else {
+      match self.peek().kind {
+        TokenKind::AndAnd => {
+          ignore(self.next())
+          need_operand = true
+        }
+        TokenKind::OrOr => {
+          ignore(self.next())
+          frame.next_or()
+          need_operand = true
+        }
+        TokenKind::RParen if !parents.is_empty() => {
+          ignore(self.next())
+          let expr = frame.finish()
+          frame = parents.pop().unwrap()
+          frame.push(expr)
+        }
+        _ => {
+          if !parents.is_empty() {
+            // Same diagnostic as expect(RParen) in the old grouped parser.
+            raise JsonPathError::ParseError(self.peek().pos, "expected ')'")
+          }
+          return frame.finish()
+        }
+      }
+    }
+  }
+  // The loop always returns the completed top-level expression or raises.
+  frame.finish()
 }
 
 ///|
@@ -279,24 +471,13 @@ fn try_to_singular(fq : FilterQuery) -> SingularQuery? {
 ///|
 fn Parser::parse_basic_expr(self : Parser) -> LogicalExpr raise JsonPathError {
   let t = self.peek()
-  // Negation: '!' '(' logical_or ')' or '!' test_expr
+  // Parenthesized and negated-parenthesized expressions are handled by
+  // parse_logical_or's explicit group frames. Bare '!' still takes a test
+  // expression only (not another bare '!' or a direct comparison).
   if t.kind == TokenKind::Bang {
-    let _ = self.next()
-    if self.peek().kind == TokenKind::LParen {
-      let _ = self.next()
-      let inner = self.parse_logical_or()
-      self.expect(TokenKind::RParen, "')'")
-      return LogicalExpr::Not(inner)
-    }
+    ignore(self.next())
     let test_expr = self.parse_test_expr()
     return LogicalExpr::Not(LogicalExpr::Test(test_expr))
-  }
-  // Parenthesized logical expression: '(' logical_or ')'
-  if t.kind == TokenKind::LParen {
-    let _ = self.next()
-    let inner = self.parse_logical_or()
-    self.expect(TokenKind::RParen, "')'")
-    return inner
   }
   // Query starting with '@' or '$': could be ComparisonExpr (if singular & followed by cmp_op) or TestExpr
   if t.kind == TokenKind::At || t.kind == TokenKind::Dollar {
@@ -447,6 +628,23 @@ fn Parser::parse_filter_query(self : Parser) -> FilterQuery raise JsonPathError 
 
 ///|
 fn Parser::parse_function_call(
+  self : Parser,
+) -> (String, Array[FunctionArg], FuncType) raise JsonPathError {
+  if self.call_cache is Some(cache) {
+    match cache.get(self.pos) {
+      Some(Ok((call, after))) => {
+        self.pos = after
+        return call
+      }
+      Some(Err(err)) => raise err
+      None => ()
+    }
+  }
+  self.parse_function_call_uncached()
+}
+
+///|
+fn Parser::parse_function_call_uncached(
   self : Parser,
 ) -> (String, Array[FunctionArg], FuncType) raise JsonPathError {
   let name_tok = self.next()

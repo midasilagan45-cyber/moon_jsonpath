@@ -190,6 +190,7 @@ fn eval_descendant(
   root : Json,
   registry : FuncRegistry,
   out : Array[Node],
+  depth~ : Int32 = 0,
 ) -> Unit {
   // The mutable cursor path is private to this traversal. Every selector
   // emits a separate path snapshot through push_name/push_index.
@@ -199,7 +200,7 @@ fn eval_descendant(
   let frames : Array[DescentFrame] = []
   // Visit before walking children: RFC 9535 descendant-segment pre-order.
   for sel in selectors {
-    eval_selector(sel, start.value, path, root, registry, out)
+    eval_selector(sel, start.value, path, root, registry, out, depth~)
   }
   if descent_cursor(start.value) is Some(children) {
     frames.push(children)
@@ -209,7 +210,7 @@ fn eval_descendant(
       Some((step, value)) => {
         trail.push(step)
         for sel in selectors {
-          eval_selector(sel, value, path, root, registry, out)
+          eval_selector(sel, value, path, root, registry, out, depth~)
         }
         match descent_cursor(value) {
           Some(children) => frames.push(children)
@@ -234,6 +235,7 @@ fn eval_selector(
   root : Json,
   registry : FuncRegistry,
   out : Array[Node],
+  depth~ : Int32 = 0,
 ) -> Unit {
   match sel {
     Selector::Name(key) =>
@@ -306,13 +308,13 @@ fn eval_selector(
       match value {
         Json::Array(arr) =>
           for i = 0; i < arr.length(); i = i + 1 {
-            if eval_logical(expr, root, arr[i], registry) {
+            if eval_logical(expr, root, arr[i], registry, depth~) {
               out.push({ value: arr[i], path: path.push_index(i), })
             }
           }
         Json::Object(obj) =>
           for k, v in obj {
-            if eval_logical(expr, root, v, registry) {
+            if eval_logical(expr, root, v, registry, depth~) {
               out.push({ value: v, path: path.push_name(k), })
             }
           }
@@ -327,6 +329,7 @@ fn eval_segments(
   start_node : Node,
   root : Json,
   registry : FuncRegistry,
+  depth~ : Int32 = 0,
 ) -> Array[Node] {
   let mut current : Array[Node] = [start_node]
   for seg in segments {
@@ -335,12 +338,20 @@ fn eval_segments(
       Segment::Child(selectors) =>
         for node in current {
           for sel in selectors {
-            eval_selector(sel, node.value, node.path, root, registry, next)
+            eval_selector(
+              sel,
+              node.value,
+              node.path,
+              root,
+              registry,
+              next,
+              depth~,
+            )
           }
         }
       Segment::Descendant(selectors) =>
         for node in current {
-          eval_descendant(selectors, node, root, registry, next)
+          eval_descendant(selectors, node, root, registry, next, depth~)
         }
     }
     current = next
@@ -389,13 +400,22 @@ fn eval_filter_query(
   root : Json,
   current : Json,
   registry : FuncRegistry,
+  depth~ : Int32 = 0,
 ) -> Array[Node] {
+  // A query with a filter selector can mutually recurse into logical
+  // evaluation, other queries and function arguments. Use the explicit
+  // continuation scheduler after a small bounded direct-call prefix.
+  // Shallow/common queries stay fast; deep inputs are never rejected.
+  if depth >= 32 && filter_query_has_filter(fq) {
+    return evaluate_nested_filter_query(fq, root, current, registry)
+  }
   let base = if fq.relative { current } else { root }
   eval_segments(
     fq.segments,
     { value: base, path: NormalizedPath::root(), },
     root,
     registry,
+    depth=depth + 1,
   )
 }
 
@@ -406,7 +426,11 @@ fn eval_function_call(
   root : Json,
   current : Json,
   registry : FuncRegistry,
+  depth~ : Int32 = 0,
 ) -> FuncValue {
+  if depth >= 32 && function_args_need_session(args) {
+    return evaluate_nested_function_call(name, args, root, current, registry)
+  }
   let spec = match registry.get(name) {
     Some(s) => s
     None => return FuncValue::Value(None)
@@ -417,9 +441,17 @@ fn eval_function_call(
     let arg_val = match args[i] {
       FunctionArg::Literal(j) => FuncValue::Value(Some(j))
       FunctionArg::LogicalExpr(expr) =>
-        FuncValue::Logical(eval_logical(expr, root, current, registry))
+        FuncValue::Logical(
+          eval_logical(expr, root, current, registry, depth=depth + 1),
+        )
       FunctionArg::FilterQuery(fq) => {
-        let nodes = eval_filter_query(fq, root, current, registry)
+        let nodes = eval_filter_query(
+          fq,
+          root,
+          current,
+          registry,
+          depth=depth + 1,
+        )
         match expected {
           FuncType::NodesType => FuncValue::Nodes(nodes)
           FuncType::LogicalType => FuncValue::Logical(nodes.length() > 0)
@@ -432,7 +464,14 @@ fn eval_function_call(
         }
       }
       FunctionArg::FunctionCall(fname, fargs) =>
-        eval_function_call(fname, fargs, root, current, registry)
+        eval_function_call(
+          fname,
+          fargs,
+          root,
+          current,
+          registry,
+          depth=depth + 1,
+        )
     }
     evaluated.push(arg_val)
   }
@@ -445,16 +484,61 @@ fn eval_comparable(
   root : Json,
   current : Json,
   registry : FuncRegistry,
+  depth~ : Int32 = 0,
 ) -> Json? {
   match c {
     Comparable::Literal(j) => Some(j)
     Comparable::SingularQuery(sq) => eval_singular(sq, root, current)
     Comparable::FunctionCall(fname, fargs) =>
-      match eval_function_call(fname, fargs, root, current, registry) {
+      match eval_function_call(fname, fargs, root, current, registry, depth~) {
         FuncValue::Value(v) => v
         _ => None
       }
   }
+}
+
+///|
+fn eval_test_expr(
+  test_expr : TestExpr,
+  root : Json,
+  current : Json,
+  registry : FuncRegistry,
+  depth~ : Int32 = 0,
+) -> Bool {
+  match test_expr {
+    TestExpr::FilterQuery(fq) =>
+      eval_filter_query(fq, root, current, registry, depth~).length() > 0
+    TestExpr::FunctionCall(fname, fargs) =>
+      match eval_function_call(fname, fargs, root, current, registry, depth~) {
+        FuncValue::Logical(b) => b
+        FuncValue::Nodes(nodes) => nodes.length() > 0
+        FuncValue::Value(_) => false
+      }
+  }
+}
+
+///|
+fn eval_comparison_expr(
+  lhs : Comparable,
+  op : CmpOp,
+  rhs : Comparable,
+  root : Json,
+  current : Json,
+  registry : FuncRegistry,
+  depth~ : Int32 = 0,
+) -> Bool {
+  let lv = eval_comparable(lhs, root, current, registry, depth~)
+  let rv = eval_comparable(rhs, root, current, registry, depth~)
+  eval_cmp(lv, op, rv)
+}
+
+///|
+priv struct LogicalEvalFrame {
+  branches : Array[LogicalExpr]
+  mut next_index : Int32
+  // True for Or, false for And.
+  stop_on : Bool
+  invert_result : Bool
 }
 
 ///|
@@ -463,40 +547,93 @@ fn eval_logical(
   root : Json,
   current : Json,
   registry : FuncRegistry,
+  depth~ : Int32 = 0,
 ) -> Bool {
+  // Common simple filters need no continuation array.
   match expr {
-    LogicalExpr::Or(branches) => {
-      for b in branches {
-        if eval_logical(b, root, current, registry) {
-          return true
+    LogicalExpr::Test(atom) =>
+      return eval_test_expr(atom, root, current, registry, depth~)
+    LogicalExpr::Cmp(lhs, op, rhs) =>
+      return eval_comparison_expr(lhs, op, rhs, root, current, registry, depth~)
+    _ => ()
+  }
+  let pending : Array[LogicalEvalFrame] = []
+  for item = expr, invert = false {
+    let mut negate = invert
+    let raw = for node = item {
+      match node {
+        LogicalExpr::Not(inner) => {
+          // A chain of negations needs just one parity bit.
+          negate = !negate
+          continue inner
         }
-      }
-      false
-    }
-    LogicalExpr::And(branches) => {
-      for b in branches {
-        if !eval_logical(b, root, current, registry) {
-          return false
-        }
-      }
-      true
-    }
-    LogicalExpr::Not(inner) => !eval_logical(inner, root, current, registry)
-    LogicalExpr::Test(test_expr) =>
-      match test_expr {
-        TestExpr::FilterQuery(fq) =>
-          eval_filter_query(fq, root, current, registry).length() > 0
-        TestExpr::FunctionCall(fname, fargs) =>
-          match eval_function_call(fname, fargs, root, current, registry) {
-            FuncValue::Logical(b) => b
-            FuncValue::Nodes(nodes) => nodes.length() > 0
-            FuncValue::Value(_) => false
+        LogicalExpr::Or(branches) =>
+          match branches.length() {
+            0 => break false
+            1 => continue branches[0]
+            _ => {
+              pending.push({
+                branches,
+                next_index: 1,
+                stop_on: true,
+                invert_result: negate,
+              })
+              negate = false
+              continue branches[0]
+            }
           }
+        LogicalExpr::And(branches) =>
+          match branches.length() {
+            0 => break true
+            1 => continue branches[0]
+            _ => {
+              pending.push({
+                branches,
+                next_index: 1,
+                stop_on: false,
+                invert_result: negate,
+              })
+              negate = false
+              continue branches[0]
+            }
+          }
+        LogicalExpr::Test(atom) =>
+          break eval_test_expr(atom, root, current, registry, depth~)
+        LogicalExpr::Cmp(lhs, op, rhs) =>
+          break eval_comparison_expr(
+            lhs,
+            op,
+            rhs,
+            root,
+            current,
+            registry,
+            depth~,
+          )
       }
-    LogicalExpr::Cmp(lhs, op, rhs) => {
-      let lv = eval_comparable(lhs, root, current, registry)
-      let rv = eval_comparable(rhs, root, current, registry)
-      eval_cmp(lv, op, rv)
+    }
+    let mut result = raw != negate
+    let mut next : (LogicalExpr, Bool)? = None
+    while pending.last() is Some(frame) {
+      if result == frame.stop_on {
+        ignore(pending.pop())
+        // Short-circuit without visiting any later AST or extension call.
+        result = result != frame.invert_result
+      } else {
+        let child = frame.branches[frame.next_index]
+        if frame.next_index + 1 == frame.branches.length() {
+          // The final child determines the result; no siblings remain.
+          ignore(pending.pop())
+          next = Some((child, frame.invert_result))
+        } else {
+          frame.next_index += 1
+          next = Some((child, false))
+        }
+        break
+      }
+    }
+    match next {
+      Some((child, invert_result)) => continue child, invert_result
+      None => break result
     }
   }
 }

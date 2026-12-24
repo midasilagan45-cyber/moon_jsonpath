@@ -11,3 +11,6 @@ _build/
 
 # Generated independent AST/Thompson/diagnostic and matching holdout
 /iregexp/generated_nesting_holdout_wbtest.mbt
+
+# Independent generated JSONPath logical AST/short-circuit holdout
+/generated_filter_holdout_wbtest.mbt
