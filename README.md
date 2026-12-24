@@ -1,0 +1,163 @@
+# moon_jsonpath — RFC 9535 JSONPath & RFC 9485 I-Regexp for MoonBit
+
+[![MoonBit](https://img.shields.io/badge/MoonBit-v1.0-purple)](https://www.moonbitlang.com/)
+[![RFC 9535](https://img.shields.io/badge/RFC-9535%20JSONPath-blue)](https://www.rfc-editor.org/rfc/rfc9535)
+[![RFC 9485](https://img.shields.io/badge/RFC-9485%20I--Regexp-teal)](https://www.rfc-editor.org/rfc/rfc9485)
+[![License](https://img.shields.io/badge/License-Apache--2.0-green)](LICENSE)
+
+一个纯 MoonBit 编写、零外部依赖的 **RFC 9535 JSONPath 查询引擎** 与 **RFC 9485 I-Regexp 线性时间正则引擎**，原生对接 MoonBit 标准库 `Json` 类型，完整支持 Wasm-GC、Wasm 与 JS 目标。
+
+A pure MoonBit, zero-dependency **RFC 9535 JSONPath query engine** paired with a linear-time **RFC 9485 I-Regexp (Thompson NFA)** matcher. Built natively on `moonbitlang/core/json` and portable across Wasm-GC, Wasm, and JS targets.
+
+---
+
+## 核心特性 / Key Features
+
+- **完整 RFC 9535 语法与语义 / Full RFC 9535 Compliance**
+  - 根查询 `$`、当前节点 `@`、点号与方括号成员选择（支持单/双引号、`\uXXXX` 与 UTF-16 代理对、Unicode 标识符）
+  - 通配符 `*`、正负数组索引 `[0]` / `[-1]`、完整数组切片 `[start:end:step]`（支持负步长与 `step == 0` 规范行为）
+  - 递归下降遍历 `..`（前序遍历）、联合选择器 `[0, 2, -1]`
+  - 过滤器表达式 `[? ...]`：存在性测试、逻辑运算 `&&` / `||` / `!`（严格遵循优先级）、括号分组、比较运算 `==` / `!=` / `<` / `<=` / `>` / `>=`、深度 JSON 结构比较、以及 RFC 9535 `Nothing` 比较语义
+- **编译期静态类型检查 / Parse-Time Static Type Checking (RFC 9535 §2.4)**
+  - 严格校验 `ValueType` / `LogicalType` / `NodesType` 参数与返回类型，以及比较运算中的 `SingularQuery` 约束，在解析阶段即时拦截非法查询
+- **全部 5 个 RFC 9535 内置函数 + 可扩展函数注册表 / All 5 Standard Functions + Extensible Registry**
+  - 内置：`length()`、`count()`、`match()`、`search()`、`value()`
+  - 通过 `FuncRegistry::register` 注册自定义强类型扩展函数
+- **内置 RFC 9485 I-Regexp Thompson NFA 引擎 (`iregexp/`)**
+  - 独立子包，零依赖，支持字符类、量词 `{n,m}`、Unicode 通用类别 `\p{...}` / `\P{...}`、以及 RFC 9485 §3.2 规范的 `.` 行为（排除 `\r` 和 `\n`）
+  - Thompson NFA 线性时间匹配 `O(M × N)`，天然免疫 ReDoS 灾难性回溯
+- **RFC 9535 §2.7 规范化路径 / Normalized Paths**
+  - 每个匹配结果都附带规范化路径（如 `$['store']['book'][2]['title']`），严格按照单引号转义规则输出
+
+---
+
+## 项目架构 / Architecture
+
+```text
+moon_jsonpath/
+├── moon.mod                      # Module manifest (midasilagan/jsonpath)
+├── moon.pkg                      # Root package config
+├── error.mbt                     # Structured JsonPathError (Lex/Parse/Type/UnknownFunction)
+├── ast.mbt                       # RFC 9535 typed AST, Node, NormalizedPath (§2.7)
+├── lexer.mbt                     # RFC 9535 tokenizer (Unicode, escapes, strict numbers)
+├── functions.mbt                 # RFC 9535 §2.4 FuncType, FuncValue, FuncRegistry + 5 built-ins
+├── parser.mbt                    # Recursive-descent parser + static type checker
+├── eval.mbt                      # Evaluator, comparison semantics, public query APIs
+├── jsonpath_test.mbt             # Bookstore, API & custom function tests
+├── rfc9535_compliance_test.mbt   # RFC 9535 edge cases, slices, Nothing, static type tests
+├── lexer_wbtest.mbt              # Lexer & NormalizedPath whitebox tests
+├── iregexp/                      # Standalone RFC 9485 I-Regexp subpackage (zero deps)
+│   ├── ast.mbt                   # Regex AST & RegexError
+│   ├── unicode.mbt               # RFC 9485 §3.1 Unicode general categories
+│   ├── parser.mbt                # I-Regexp parser
+│   ├── nfa.mbt                   # Thompson NFA compiler & O(M*N) simulator
+│   └── iregexp_test.mbt          # I-Regexp & ReDoS resistance tests
+└── cmd/main/
+    └── main.mbt                  # Runnable interactive demo CLI
+```
+
+---
+
+## 快速开始 / Quick Start
+
+### 环境要求 / Prerequisites
+- MoonBit Toolchain (`moon` / `moonc v1.0+`)
+
+### 构建、检查、测试与运行示例 / Build, Check, Test & Run Demo
+
+```bash
+# 静态检查（零警告）/ Strict check (0 warnings)
+moon check --deny-warn
+
+# 运行全部测试（默认 Wasm-GC）/ Run all tests (Wasm-GC)
+moon test
+
+# 跨目标测试 / Multi-target tests
+moon test --target wasm
+moon test --target js
+
+# 运行内置演示程序 / Run interactive demo CLI
+moon run cmd/main
+```
+
+---
+
+## API 使用示例 / Usage Examples
+
+```moonbit
+// 1. 解析并一次性查询 / One-shot query
+let doc = @json.parse(raw_json)
+let titles = @jsonpath.query_values("$.store.book[?@.price < 15].title", doc)
+let paths  = @jsonpath.query_paths("$.store.book[?@.isbn].title", doc)
+let first  = @jsonpath.query_first("$..book[-1].author", doc)
+let has_it = @jsonpath.exists("$.store.bicycle.color", doc)
+
+// 2. 预编译复用查询 / Compile once, evaluate many times
+let q = @jsonpath.parse("$.store.book[?match(@.published, '2026-[0-9]{2}-[0-9]{2}')].title")
+let nodes = q.eval(doc)
+for node in nodes {
+  println("\{node.path} => \{node.value.stringify()}")
+}
+
+// 3. 注册自定义函数扩展 / Register custom extension function
+let reg = @jsonpath.FuncRegistry::default()
+reg.register(
+  "has_prefix",
+  [@jsonpath.FuncType::ValueType, @jsonpath.FuncType::ValueType],
+  @jsonpath.FuncType::LogicalType,
+  fn(args) {
+    match (args[0], args[1]) {
+      (
+        @jsonpath.FuncValue::Value(Some(Json::String(s))),
+        @jsonpath.FuncValue::Value(Some(Json::String(prefix))),
+      ) => @jsonpath.FuncValue::Logical(s.has_prefix(prefix))
+      _ => @jsonpath.FuncValue::Logical(false)
+    }
+  },
+)
+let matched = @jsonpath.query_values(
+  "$.store.book[?has_prefix(@.title, 'The ')].title",
+  doc,
+  registry=reg,
+)
+```
+
+### 独立使用 `iregexp` 子包 / Standalone `iregexp` Usage
+
+```moonbit
+let ok1 = @iregexp.full_match("[0-9]{4}-[0-9]{2}-[0-9]{2}", "2026-12-24") // true
+let ok2 = @iregexp.search("\\p{Lo}+", "MoonBit 黑客松 2026")              // true
+let re  = @iregexp.compile("(a+)+b")
+let ok3 = re.full_match("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")                 // false (linear time, no ReDoS)
+```
+
+---
+
+## RFC 9535 规范覆盖表 / RFC 9535 Coverage
+
+| RFC 9535 Section | Feature | Status |
+| --- | --- | --- |
+| §2.2 Root Identifier | `$` | Supported |
+| §2.3.1 Name Selector | `.name`, `['name']`, `["name"]`, Unicode & escapes | Supported |
+| §2.3.2 Wildcard Selector | `.*`, `[*]` | Supported |
+| §2.3.3 Index Selector | Positive & negative indices, strict integer grammar | Supported |
+| §2.3.4 Array Slice Selector | `[start:end:step]`, negative steps, `step == 0` | Supported |
+| §2.3.5 Filter Selector | `&&`, `||`, `!`, comparisons, `Nothing`, deep equality | Supported |
+| §2.4 Function Extensions | Static type checking + `length`, `count`, `match`, `search`, `value` + custom registry | Supported |
+| §2.5.1 Child Segment | Dot & bracketed union selectors | Supported |
+| §2.5.2 Descendant Segment | `..name`, `..*`, `..[...]` | Supported |
+| §2.7 Normalized Paths | Canonical single-quoted escaping | Supported |
+| RFC 9485 I-Regexp | Thompson NFA, Unicode categories, `.` excludes CR/LF | Supported |
+
+---
+
+## 测试结果 / Verification
+
+- `moon check --deny-warn`: **0 errors, 0 warnings**
+- `moon test`: **23 / 23 tests passed** across `jsonpath` (16 tests) and `iregexp` (7 tests), verified on `wasm-gc`, `wasm`, and `js` targets.
+
+---
+
+## 开源许可 / License
+
+本项目采用 [Apache License 2.0](LICENSE) 开源许可。原创新建项目，参考规范为 IETF [RFC 9535](https://www.rfc-editor.org/rfc/rfc9535) 与 [RFC 9485](https://www.rfc-editor.org/rfc/rfc9485)。
