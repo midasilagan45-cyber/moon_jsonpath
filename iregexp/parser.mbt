@@ -164,7 +164,7 @@ fn Parser::parse_uint(self : Parser, err_pos : Int32) -> Int32 raise RegexError 
     acc = acc * 10 + (ch.to_int() - '0'.to_int())
     if acc > 1000 {
       raise RegexError::InvalidQuantifier(
-        err_pos, "quantifier out of supported range (0..1000)",
+        err_pos, "implementation resource limit: individual quantifier exceeds 1000",
       )
     }
   }
@@ -309,6 +309,17 @@ fn Parser::parse_char_class(
         }
       }
       Some('[') => raise RegexError::UnexpectedChar(self.pos, '[')
+      Some('-') => {
+        // RFC 9485 Figure 1: a bare dash is permitted at the class's
+        // first or last position, but is not a CCchar (range endpoint).
+        let at_end = self.pos + 1 < self.chars.length() &&
+          self.chars[self.pos + 1] == ']'
+        if !items.is_empty() && !at_end {
+          raise RegexError::UnexpectedChar(self.pos, '-')
+        }
+        let _ = self.next()
+        items.push(ClassItem::Single('-'))
+      }
       Some(c) => {
         let c_pos = self.pos
         let _ = self.next()
@@ -338,6 +349,7 @@ fn Parser::finish_class_char(
           self.parse_single_char_escape(esc_pos)
         }
         Some('[') => raise RegexError::UnexpectedChar(self.pos, '[')
+        Some('-') => raise RegexError::UnexpectedChar(self.pos, '-')
         Some(c) => {
           let _ = self.next()
           c

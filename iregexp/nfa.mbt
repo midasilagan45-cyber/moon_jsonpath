@@ -157,9 +157,80 @@ fn Builder::compile_expr(self : Builder, expr : Expr) -> (Int32, Int32) {
 }
 
 ///|
+// Total expanded NFA states, not just each individual range bound. RFC 9485
+// section 8 allows rejecting excessive range-quantifier resource consumption.
+let nfa_state_limit : Int64 = 200_000L
+
+///|
+fn state_budget_error() -> RegexError {
+  RegexError::InvalidQuantifier(
+    0,
+    "implementation resource limit: expanded NFA exceeds \{nfa_state_limit} states",
+  )
+}
+
+///|
+fn check_state_budget(expr : Expr) -> Unit raise RegexError {
+  // A weighted AST walk counts actual Builder allocations before any state
+  // array is constructed. Repeated subtrees are not themselves duplicated.
+  let jobs : Array[(Expr, Int64)] = [(expr, 1L)]
+  let mut total : Int64 = 0L
+  while jobs.pop() is Some((item, copies)) {
+    if copies > nfa_state_limit - total {
+      raise state_budget_error()
+    }
+    match item {
+      Expr::Empty => total += copies
+      Expr::Literal(_)
+      | Expr::Dot
+      | Expr::CharClass(_, _)
+      | Expr::UnicodeCat(_, _) => total += 2L * copies
+      Expr::Seq(items) => {
+        if items.is_empty() {
+          total += copies
+        }
+        if copies * items.length().to_int64() > nfa_state_limit - total {
+          raise state_budget_error()
+        }
+        for child in items {
+          jobs.push((child, copies))
+        }
+      }
+      Expr::Alt(branches) => {
+        // One join plus (branches - 1) splits, or one empty state.
+        total += copies *
+          (if branches.is_empty() { 1L } else { branches.length().to_int64() })
+        if copies * branches.length().to_int64() > nfa_state_limit - total {
+          raise state_budget_error()
+        }
+        for child in branches {
+          jobs.push((child, copies))
+        }
+      }
+      Expr::Repeat(child, lower, upper) =>
+        match upper {
+          None => {
+            total += 2L * copies
+            jobs.push((child, copies * (lower.to_int64() + 1L)))
+          }
+          Some(0) => total += copies
+          Some(high) => {
+            total += 2L * copies * (high - lower).to_int64()
+            jobs.push((child, copies * high.to_int64()))
+          }
+        }
+    }
+    if total > nfa_state_limit {
+      raise state_budget_error()
+    }
+  }
+}
+
+///|
 /// Compile an RFC 9485 I-Regexp pattern string into a reusable Regex.
 pub fn compile(pattern : String) -> Regex raise RegexError {
   let ast = parse(pattern)
+  check_state_budget(ast)
   let builder = Builder::new()
   let (start, _end) = builder.compile_expr(ast)
   { states: builder.states, start, }
@@ -186,23 +257,55 @@ fn match_class_items(c : Char, items : Array[ClassItem]) -> Bool {
 }
 
 ///|
+priv struct MatchScratch {
+  seen_epoch : Array[Int32]
+  mut epoch : Int32
+  pending : Array[Int32]
+}
+
+///|
+fn MatchScratch::new(size : Int32) -> MatchScratch {
+  { seen_epoch: Array::make(size, 0), epoch: 1, pending: [], }
+}
+
+///|
+fn MatchScratch::advance(self : MatchScratch) -> Unit {
+  // Even on extremely long inputs, avoid wraparound and stale marks.
+  if self.epoch == 0x7fffffff {
+    for i in 0..<self.seen_epoch.length() {
+      self.seen_epoch[i] = 0
+    }
+    self.epoch = 1
+  } else {
+    self.epoch += 1
+  }
+}
+
+///|
 fn Regex::add_state(
   self : Regex,
   list : Array[Int32],
-  visited : Array[Bool],
-  state : Int32,
+  scratch : MatchScratch,
+  start : Int32,
 ) -> Unit {
-  if visited[state] {
-    return
-  }
-  visited[state] = true
-  match self.states[state] {
-    Transition::Epsilon(next) => self.add_state(list, visited, next)
-    Transition::Split(a, b) => {
-      self.add_state(list, visited, a)
-      self.add_state(list, visited, b)
+  // Traverse the epsilon closure iteratively, keeping suspended branches
+  // in an explicit worklist rather than the host's call stack.
+  for state = start {
+    if scratch.seen_epoch[state] != scratch.epoch {
+      scratch.seen_epoch[state] = scratch.epoch
+      match self.states[state] {
+        Transition::Epsilon(next) => continue next
+        Transition::Split(a, b) => {
+          scratch.pending.push(b)
+          continue a
+        }
+        _ => list.push(state)
+      }
     }
-    _ => list.push(state)
+    match scratch.pending.pop() {
+      Some(next) => continue next
+      None => break
+    }
   }
 }
 
@@ -220,32 +323,34 @@ fn Regex::has_accept(self : Regex, list : Array[Int32]) -> Bool {
 fn Regex::step(
   self : Regex,
   current : Array[Int32],
+  next_list : Array[Int32],
+  scratch : MatchScratch,
   c : Char,
   restart~ : Bool = false,
-) -> Array[Int32] {
-  let next_list : Array[Int32] = []
-  let visited = Array::make(self.states.length(), false)
+) -> Unit {
+  next_list.clear()
+  scratch.advance()
   for s in current {
     match self.states[s] {
       Transition::Char(expected, target) =>
         if c == expected {
-          self.add_state(next_list, visited, target)
+          self.add_state(next_list, scratch, target)
         }
       Transition::Dot(target) =>
         // RFC 9485 §3.2: '.' matches any char except '\n' (U+000A) and '\r' (U+000D)
         if c != '\n' && c != '\r' {
-          self.add_state(next_list, visited, target)
+          self.add_state(next_list, scratch, target)
         }
       Transition::Class(negated, items, target) => {
         let matched = match_class_items(c, items)
         if (matched && !negated) || (!matched && negated) {
-          self.add_state(next_list, visited, target)
+          self.add_state(next_list, scratch, target)
         }
       }
       Transition::Category(cat, negated, target) => {
         let matched = matches_category(c, cat)
         if (matched && !negated) || (!matched && negated) {
-          self.add_state(next_list, visited, target)
+          self.add_state(next_list, scratch, target)
         }
       }
       _ => ()
@@ -254,19 +359,22 @@ fn Regex::step(
   // Start a fresh candidate at this boundary, deduplicating states shared
   // with candidates carried forward from earlier positions.
   if restart {
-    self.add_state(next_list, visited, self.start)
+    self.add_state(next_list, scratch, self.start)
   }
-  next_list
 }
 
 ///|
 /// Return true if the entire input string matches this I-Regexp (RFC 9535 `match()`).
 pub fn Regex::full_match(self : Regex, input : String) -> Bool {
   let mut current : Array[Int32] = []
-  let visited = Array::make(self.states.length(), false)
-  self.add_state(current, visited, self.start)
+  let mut next : Array[Int32] = []
+  let scratch = MatchScratch::new(self.states.length())
+  self.add_state(current, scratch, self.start)
   for c in input {
-    current = self.step(current, c)
+    self.step(current, next, scratch, c)
+    let previous = current
+    current = next
+    next = previous
     if current.length() == 0 {
       return false
     }
@@ -278,12 +386,17 @@ pub fn Regex::full_match(self : Regex, input : String) -> Bool {
 /// Return true if any substring of input matches this I-Regexp (RFC 9535 `search()`).
 pub fn Regex::search(self : Regex, input : String) -> Bool {
   let mut current : Array[Int32] = []
-  self.add_state(current, Array::make(self.states.length(), false), self.start)
+  let mut next : Array[Int32] = []
+  let scratch = MatchScratch::new(self.states.length())
+  self.add_state(current, scratch, self.start)
   if self.has_accept(current) {
     return true
   }
   for c in input {
-    current = self.step(current, c, restart=true)
+    self.step(current, next, scratch, c, restart=true)
+    let previous = current
+    current = next
+    next = previous
     if self.has_accept(current) {
       return true
     }

@@ -1,5 +1,7 @@
 # 深层 JSON 遍历 / Traversing deep JSON documents
 
+本页保留 49dd389 的专项实测。后续 I-Regexp、最新组合测试矩阵与当前限制见 [iregexp-robustness.md](iregexp-robustness.md)。
+
 ## 实现与边界 / Implementation and scope
 
 旧版本先递归访问整个 descendant 子树，将每个访问点连同一份完整路径收集到数组，然后才应用选择器。对于一条深度为 (D) 的单链，即使最终没有命中，仍要保存 (1+2+\cdots+D=O(D^2)) 个路径段，还受调用栈深度限制。

@@ -5,3 +5,6 @@ _build/
 
 # Generated locally from the pinned, independently maintained CTS corpus
 /upstream_cts_test.mbt
+
+# Generated offline from a deterministic independent regex oracle
+/iregexp/generated_holdout_test.mbt

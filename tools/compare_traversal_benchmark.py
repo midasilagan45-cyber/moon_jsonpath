@@ -34,9 +34,10 @@ def main():
     parser.add_argument("baseline")
     parser.add_argument("candidate")
     parser.add_argument("--samples", type=int, default=5)
+    parser.add_argument("--cases", nargs="+", default=["moderate", "sparse", "deep", "wide", "dense", "equal"])
     args = parser.parse_args()
     sources = dict(baseline=args.baseline, candidate=args.candidate)
-    for name in ("moderate", "sparse", "deep", "wide", "dense", "equal"):
+    for name in args.cases:
         records = {label: [] for label in sources}
         for index in range(args.samples):
             # Alternate order to reduce time-of-run bias.
