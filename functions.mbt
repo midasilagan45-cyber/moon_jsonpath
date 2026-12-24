@@ -1,0 +1,131 @@
+///|
+/// RFC 9535 §2.4.1 Type System for Function Extensions.
+#derive(Eq, Debug)
+pub(all) enum FuncType {
+  ValueType
+  LogicalType
+  NodesType
+}
+
+///|
+/// Runtime values passed to and returned from RFC 9535 function extensions.
+/// `Value(None)` represents the RFC 9535 special value `Nothing`.
+#derive(Eq, Debug)
+pub(all) enum FuncValue {
+  Value(Json?)
+  Logical(Bool)
+  Nodes(Array[Node])
+}
+
+///|
+/// Specification of a registered JSONPath function extension.
+pub struct FuncSpec {
+  param_types : Array[FuncType]
+  return_type : FuncType
+  invoke : (Array[FuncValue]) -> FuncValue
+}
+
+///|
+/// Registry holding the 5 RFC 9535 built-in functions plus any user-defined custom extensions.
+pub struct FuncRegistry {
+  funcs : Map[String, FuncSpec]
+}
+
+///|
+/// Create a registry pre-populated with all 5 RFC 9535 §2.4.4–2.4.8 standard functions:
+/// `length`, `count`, `match`, `search`, and `value`.
+pub fn FuncRegistry::default() -> FuncRegistry {
+  let reg : FuncRegistry = { funcs: {}, }
+  // RFC 9535 §2.4.4: length(ValueType) -> ValueType
+  reg.register("length", [FuncType::ValueType], FuncType::ValueType, fn(args) {
+    match args[0] {
+      FuncValue::Value(Some(Json::String(s))) => {
+        let mut count = 0
+        for _c in s {
+          count += 1
+        }
+        FuncValue::Value(Some(Json::number(count.to_double())))
+      }
+      FuncValue::Value(Some(Json::Array(arr))) =>
+        FuncValue::Value(Some(Json::number(arr.length().to_double())))
+      FuncValue::Value(Some(Json::Object(obj))) =>
+        FuncValue::Value(Some(Json::number(obj.length().to_double())))
+      _ => FuncValue::Value(None)
+    }
+  })
+  // RFC 9535 §2.4.5: count(NodesType) -> ValueType
+  reg.register("count", [FuncType::NodesType], FuncType::ValueType, fn(args) {
+    match args[0] {
+      FuncValue::Nodes(nodes) =>
+        FuncValue::Value(Some(Json::number(nodes.length().to_double())))
+      _ => FuncValue::Value(None)
+    }
+  })
+  // RFC 9535 §2.4.6: match(ValueType, ValueType) -> LogicalType (full I-Regexp match)
+  reg.register(
+    "match",
+    [FuncType::ValueType, FuncType::ValueType],
+    FuncType::LogicalType,
+    fn(args) {
+      match (args[0], args[1]) {
+        (
+          FuncValue::Value(Some(Json::String(text))),
+          FuncValue::Value(Some(Json::String(pat))),
+        ) => {
+          let matched = @iregexp.full_match(pat, text) catch { _ => false }
+          FuncValue::Logical(matched)
+        }
+        _ => FuncValue::Logical(false)
+      }
+    },
+  )
+  // RFC 9535 §2.4.7: search(ValueType, ValueType) -> LogicalType (substring I-Regexp match)
+  reg.register(
+    "search",
+    [FuncType::ValueType, FuncType::ValueType],
+    FuncType::LogicalType,
+    fn(args) {
+      match (args[0], args[1]) {
+        (
+          FuncValue::Value(Some(Json::String(text))),
+          FuncValue::Value(Some(Json::String(pat))),
+        ) => {
+          let matched = @iregexp.search(pat, text) catch { _ => false }
+          FuncValue::Logical(matched)
+        }
+        _ => FuncValue::Logical(false)
+      }
+    },
+  )
+  // RFC 9535 §2.4.8: value(NodesType) -> ValueType
+  reg.register("value", [FuncType::NodesType], FuncType::ValueType, fn(args) {
+    match args[0] {
+      FuncValue::Nodes(nodes) =>
+        if nodes.length() == 1 {
+          FuncValue::Value(Some(nodes[0].value))
+        } else {
+          FuncValue::Value(None)
+        }
+      _ => FuncValue::Value(None)
+    }
+  })
+  reg
+}
+
+///|
+/// Register a custom typed function extension.
+pub fn FuncRegistry::register(
+  self : FuncRegistry,
+  name : String,
+  param_types : Array[FuncType],
+  return_type : FuncType,
+  invoke : (Array[FuncValue]) -> FuncValue,
+) -> Unit {
+  self.funcs[name] = { param_types, return_type, invoke, }
+}
+
+///|
+/// Look up a function specification by name.
+pub fn FuncRegistry::get(self : FuncRegistry, name : String) -> FuncSpec? {
+  self.funcs.get(name)
+}
