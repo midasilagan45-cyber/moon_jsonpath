@@ -1,5 +1,5 @@
 ///|
-#derive(Eq, Debug)
+#derive(Eq)
 priv enum TokenKind {
   Dollar // $
   At // @
