@@ -8,3 +8,6 @@ _build/
 
 # Generated offline from a deterministic independent regex oracle
 /iregexp/generated_holdout_test.mbt
+
+# Generated independent AST/Thompson/diagnostic and matching holdout
+/iregexp/generated_nesting_holdout_wbtest.mbt

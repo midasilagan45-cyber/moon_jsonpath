@@ -34,60 +34,128 @@ fn Parser::next(self : Parser) -> Char? {
 }
 
 ///|
+priv struct GroupFrame {
+  // -1 identifies the top-level branch; other values are scalar offsets.
+  opening : Int32
+  mut single : Expr?
+  mut items : Array[Expr]?
+  mut branches : Array[Expr]?
+}
+
+///|
+fn GroupFrame::new(opening : Int32) -> GroupFrame {
+  { opening, single: None, items: None, branches: None, }
+}
+
+///|
+fn GroupFrame::push(self : GroupFrame, item : Expr) -> Unit {
+  // Avoid allocating arrays for the common zero/singleton sequence and
+  // for plain wrapper parentheses that eventually disappear from the AST.
+  match self.items {
+    Some(items) => items.push(item)
+    None =>
+      match self.single {
+        None => self.single = Some(item)
+        Some(first) => {
+          self.items = Some([first, item])
+          self.single = None
+        }
+      }
+  }
+}
+
+///|
+fn GroupFrame::sequence(self : GroupFrame) -> Expr {
+  match self.items {
+    Some(items) => Expr::Seq(items)
+    None => self.single.unwrap_or(Expr::Empty)
+  }
+}
+
+///|
+fn GroupFrame::next_branch(self : GroupFrame) -> Unit {
+  let child = self.sequence()
+  match self.branches {
+    None => self.branches = Some([child])
+    Some(branches) => branches.push(child)
+  }
+  // A Seq AST may reference the prior items, so replace rather than clear.
+  self.items = None
+  self.single = None
+}
+
+///|
+fn GroupFrame::finish(self : GroupFrame) -> Expr {
+  match self.branches {
+    None => self.sequence()
+    Some(branches) => {
+      branches.push(self.sequence())
+      Expr::Alt(branches)
+    }
+  }
+}
+
+///|
 /// Parse an RFC 9485 I-Regexp pattern into an AST.
 pub fn parse(pattern : String) -> Expr raise RegexError {
   let p = Parser::new(pattern)
-  let expr = p.parse_alternation()
-  match p.peek() {
-    Some(c) => raise RegexError::UnexpectedChar(p.pos, c)
-    None => expr
-  }
-}
-
-///|
-fn Parser::parse_alternation(self : Parser) -> Expr raise RegexError {
-  let branches : Array[Expr] = [self.parse_sequence()]
-  while self.peek() == Some('|') {
-    let _ = self.next()
-    branches.push(self.parse_sequence())
-  }
-  if branches.length() == 1 {
-    branches[0]
-  } else {
-    Expr::Alt(branches)
-  }
-}
-
-///|
-fn Parser::parse_sequence(self : Parser) -> Expr raise RegexError {
-  let items : Array[Expr] = []
+  let parents : Array[GroupFrame] = []
+  let mut frame = GroupFrame::new(-1)
+  // Enter and leave groups explicitly. Each frame retains precisely the
+  // original recursive sequence and alternation structure.
   while true {
-    match self.peek() {
-      None | Some('|') | Some(')') => break
-      Some(_) => items.push(self.parse_quantified())
+    match p.peek() {
+      None => {
+        if frame.opening >= 0 {
+          raise RegexError::UnclosedGroup(frame.opening)
+        }
+        break
+      }
+      Some('(') => {
+        let opening = p.pos
+        ignore(p.next())
+        parents.push(frame)
+        frame = GroupFrame::new(opening)
+      }
+      Some(')') =>
+        match parents.pop() {
+          None => raise RegexError::UnexpectedChar(p.pos, ')')
+          Some(parent) => {
+            ignore(p.next())
+            let atom = frame.finish()
+            frame = parent
+            frame.push(p.parse_quantifier(atom))
+          }
+        }
+      Some('|') => {
+        ignore(p.next())
+        frame.next_branch()
+      }
+      Some(_) => {
+        let atom = p.parse_atom()
+        frame.push(p.parse_quantifier(atom))
+      }
     }
   }
-  match items.length() {
-    0 => Expr::Empty
-    1 => items[0]
-    _ => Expr::Seq(items)
-  }
+  frame.finish()
 }
 
 ///|
-fn Parser::parse_quantified(self : Parser) -> Expr raise RegexError {
-  let atom = self.parse_atom()
+fn Parser::parse_quantifier(
+  self : Parser,
+  atom : Expr,
+) -> Expr raise RegexError {
   match self.peek() {
     Some('?') => {
-      let _ = self.next()
+      ignore(self.next())
       Expr::Repeat(atom, 0, Some(1))
     }
     Some('*') => {
-      let _ = self.next()
+      ignore(self.next())
       Expr::Repeat(atom, 0, None)
     }
     Some('+') => {
-      let _ = self.next()
+      ignore(self.next())
       Expr::Repeat(atom, 1, None)
     }
     Some('{') => self.parse_brace_quantifier(atom)
@@ -177,16 +245,9 @@ fn Parser::parse_atom(self : Parser) -> Expr raise RegexError {
   match self.next() {
     None => raise RegexError::UnexpectedEof(start_pos)
     Some('.') => Expr::Dot
-    Some('(') => {
-      let inner = self.parse_alternation()
-      match self.next() {
-        Some(')') => inner
-        _ => raise RegexError::UnclosedGroup(start_pos)
-      }
-    }
     Some('[') => self.parse_char_class(start_pos)
     Some('\\') => self.parse_escape_expr(start_pos)
-    Some('?' | '*' | '+' | '{' | '}' | ']' | ')') as ch =>
+    Some('?' | '*' | '+' | '{' | '}' | ']' | '(' | ')') as ch =>
       raise RegexError::UnexpectedChar(start_pos, ch.unwrap())
     Some(c) => Expr::Literal(c)
   }
