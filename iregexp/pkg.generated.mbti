@@ -1,0 +1,60 @@
+// Generated file, DON'T EDIT IT
+package "midasilagan/jsonpath/iregexp"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn compile(String) -> Regex raise RegexError
+
+pub fn full_match(String, String) -> Bool raise RegexError
+
+pub fn is_valid_category(String) -> Bool
+
+pub fn matches_category(Char, String) -> Bool
+
+pub fn parse(String) -> Expr raise RegexError
+
+pub fn search(String, String) -> Bool raise RegexError
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub(all) suberror RegexError {
+  UnexpectedEof(Int32)
+  UnexpectedChar(Int32, Char)
+  InvalidEscape(Int32, String)
+  InvalidRange(Int32, Char, Char)
+  InvalidQuantifier(Int32, String)
+  UnknownCategory(Int32, String)
+  UnclosedGroup(Int32)
+  UnclosedClass(Int32)
+}
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum ClassItem {
+  Single(Char)
+  Range(Char, Char)
+  Category(String, Bool)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Expr {
+  Empty
+  Literal(Char)
+  Dot
+  CharClass(Bool, Array[ClassItem])
+  UnicodeCat(String, Bool)
+  Seq(Array[Expr])
+  Alt(Array[Expr])
+  Repeat(Expr, Int32, Int32?)
+}
+
+type Regex
+pub fn Regex::full_match(Self, String) -> Bool
+pub fn Regex::search(Self, String) -> Bool
+
+// Type aliases
+
+// Traits

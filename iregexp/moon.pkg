@@ -1,3 +1,1 @@
-import {
-  "moonbitlang/core/strconv",
-}
+// Zero-dependency RFC 9485 I-Regexp package
