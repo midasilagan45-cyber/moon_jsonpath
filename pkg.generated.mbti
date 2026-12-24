@@ -1,0 +1,165 @@
+// Generated file, DON'T EDIT IT
+package "midasilagan/jsonpath"
+
+import {
+  "moonbitlang/core/debug",
+  "moonbitlang/core/json",
+}
+
+// Values
+pub fn exists(String, @json.Json, registry? : FuncRegistry) -> Bool raise JsonPathError
+
+pub fn parse(String, registry? : FuncRegistry) -> Query raise JsonPathError
+
+pub fn query(String, @json.Json, registry? : FuncRegistry) -> Array[Node] raise JsonPathError
+
+pub fn query_first(String, @json.Json, registry? : FuncRegistry) -> @json.Json? raise JsonPathError
+
+pub fn query_paths(String, @json.Json, registry? : FuncRegistry) -> Array[String] raise JsonPathError
+
+pub fn query_values(String, @json.Json, registry? : FuncRegistry) -> Array[@json.Json] raise JsonPathError
+
+// Errors
+#derive(Eq, @debug.Debug)
+pub(all) suberror JsonPathError {
+  LexError(Int32, String)
+  ParseError(Int32, String)
+  TypeError(Int32, String)
+  UnknownFunction(Int32, String)
+}
+pub impl Show for JsonPathError
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum CmpOp {
+  Eq
+  Ne
+  Lt
+  Le
+  Gt
+  Ge
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Comparable {
+  Literal(@json.Json)
+  SingularQuery(SingularQuery)
+  FunctionCall(String, Array[FunctionArg])
+}
+
+#derive(Eq, @debug.Debug)
+pub struct FilterQuery {
+  relative : Bool
+  segments : Array[Segment]
+}
+
+pub struct FuncRegistry {
+  funcs : Map[String, FuncSpec]
+}
+pub fn FuncRegistry::default() -> Self
+pub fn FuncRegistry::get(Self, String) -> FuncSpec?
+pub fn FuncRegistry::register(Self, String, Array[FuncType], FuncType, (Array[FuncValue]) -> FuncValue) -> Unit
+
+pub struct FuncSpec {
+  param_types : Array[FuncType]
+  return_type : FuncType
+  invoke : (Array[FuncValue]) -> FuncValue
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum FuncType {
+  ValueType
+  LogicalType
+  NodesType
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum FuncValue {
+  Value(@json.Json?)
+  Logical(Bool)
+  Nodes(Array[Node])
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum FunctionArg {
+  Literal(@json.Json)
+  FilterQuery(FilterQuery)
+  LogicalExpr(LogicalExpr)
+  FunctionCall(String, Array[FunctionArg])
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum LogicalExpr {
+  Or(Array[LogicalExpr])
+  And(Array[LogicalExpr])
+  Not(LogicalExpr)
+  Test(TestExpr)
+  Cmp(Comparable, CmpOp, Comparable)
+}
+
+#derive(Eq, @debug.Debug)
+pub struct Node {
+  value : @json.Json
+  path : NormalizedPath
+}
+
+#derive(Eq, @debug.Debug)
+pub struct NormalizedPath {
+  segments : Array[PathSegment]
+}
+pub fn NormalizedPath::push_index(Self, Int32) -> Self
+pub fn NormalizedPath::push_name(Self, String) -> Self
+pub fn NormalizedPath::root() -> Self
+pub fn NormalizedPath::to_string(Self) -> String
+pub impl Show for NormalizedPath
+
+#derive(Eq, @debug.Debug)
+pub(all) enum PathSegment {
+  Name(String)
+  Index(Int32)
+}
+
+#derive(Eq, @debug.Debug)
+pub struct Query {
+  segments : Array[Segment]
+}
+pub fn Query::eval(Self, @json.Json, registry? : FuncRegistry) -> Array[Node]
+pub fn Query::eval_paths(Self, @json.Json, registry? : FuncRegistry) -> Array[String]
+pub fn Query::eval_values(Self, @json.Json, registry? : FuncRegistry) -> Array[@json.Json]
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Segment {
+  Child(Array[Selector])
+  Descendant(Array[Selector])
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Selector {
+  Name(String)
+  Wildcard
+  Index(Int32)
+  Slice(Int32?, Int32?, Int32?)
+  Filter(LogicalExpr)
+}
+
+#derive(Eq, @debug.Debug)
+pub struct SingularQuery {
+  relative : Bool
+  segments : Array[SingularSegment]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum SingularSegment {
+  Name(String)
+  Index(Int32)
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum TestExpr {
+  FilterQuery(FilterQuery)
+  FunctionCall(String, Array[FunctionArg])
+}
+
+// Type aliases
+
+// Traits
