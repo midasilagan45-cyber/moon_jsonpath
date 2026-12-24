@@ -8,7 +8,15 @@ repository = ""
 
 license = "Apache-2.0"
 
-keywords = [ "jsonpath", "rfc9535", "iregexp", "rfc9485", "json", "query", "parser" ]
+keywords = [
+  "jsonpath",
+  "rfc9535",
+  "iregexp",
+  "rfc9485",
+  "json",
+  "query",
+  "parser",
+]
 
 preferred_target = "wasm-gc"
 
