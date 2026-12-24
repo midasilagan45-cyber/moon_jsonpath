@@ -42,8 +42,9 @@ moon_jsonpath/
 ├── lexer.mbt                     # RFC 9535 tokenizer (Unicode, escapes, strict numbers)
 ├── functions.mbt                 # RFC 9535 §2.4 FuncType, FuncValue, FuncRegistry + 5 built-ins
 ├── parser.mbt                    # Recursive-descent parser + static type checker
-├── eval.mbt                      # Evaluator, comparison semantics, public query APIs
+├── eval.mbt                      # Iterative descendant/equality evaluator and APIs
 ├── jsonpath_test.mbt             # Bookstore, API & custom function tests
+├── deep_traversal_test.mbt       # Deep/wide traversal, equality, regression tests
 ├── rfc9535_compliance_test.mbt   # RFC 9535 edge cases, slices, Nothing, static type tests
 ├── lexer_wbtest.mbt              # Lexer & NormalizedPath whitebox tests
 ├── iregexp/                      # Standalone RFC 9485 I-Regexp subpackage (zero deps)
@@ -155,7 +156,8 @@ let ok3 = re.full_match("हिन्दी") // false: vowel signs are marks, n
 
 - 独立 JSONPath 标准测试集：**753/753**。有效查询同时检查值和规范化路径；无效查询必须在解析时被拒绝。通过该版本测试集不等于形式化证明。
 - Unicode 17 数据替换了手写字符段；无锚点搜索不再复制输入或为每个起点重扫。五篇示例文档标题的 JS 基准：226.22 µs → 15.58 µs（约 **14.5×**，不是所有查询的通用加速比）。
-- [复现方法、测试矩阵、实现取舍和已知限制](docs/validation.md)。
+- 迭代式 descendant 遍历与 JSON 结构相等比较，避免递归调用栈溢出和未匹配节点的路径快照；4000 层混合树回归实际覆盖。新增 8 项后，四个目标各 **789/789**（含 753 项固定标准测试）。在 4,000 层稀疏查询的特定 JS release 基准，单次中位耗时由 68,992.86 µs 降至 683.61 µs，进程峰值 RSS 中位数从 615,540 降至 58,232 KiB，不是通用性能承诺。
+- [复现方法、测试矩阵、实现取舍和已知限制](docs/validation.md)；[深层遍历改造、复杂度、专项基准及限制](docs/deep-traversal.md)。
 
 ---
 

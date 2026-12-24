@@ -1,5 +1,7 @@
 # 验证记录 / Reproducing the December acceptance run
 
+本页保留 1c7d113（原 28 项常规测试）的验证记录；新增 8 项深层求值回归后的更近期 789 项矩阵及专项性能记录见 [deep-traversal.md](deep-traversal.md)。
+
 ## 为什么改这三处？
 
 1. **索引不是机器整数。** RFC 9535 允许的选择器整数是 −(2⁵³−1) 到 2⁵³−1，不是 Int32。例：对 `[10,20,30]` 执行 `$[::-9007199254740991]`，预期只选中 `$[2]`。解析、负值归一化、切片步进都保留 Int64，仅在证明实际位置落在数组内后转换为 Int32。不把越界值截断到数组首尾。公开 AST 的 `Selector::Index`、`Slice`、`SingularSegment::Index` 参数从 Int32 改为 Int64；仅直接构造或匹配 AST 的调用方需要检查整数类型。返回的实际路径索引仍为 Int32。
@@ -21,12 +23,12 @@
 
 ```sh
 moon check --deny-warn
-moon test                              # 不下载任何额外数据，28 项
+moon test                              # 不下载任何额外数据，当时 28 项；当前 36 项
 curl -fLsS https://raw.githubusercontent.com/jsonpath-standard/jsonpath-compliance-test-suite/9c3681e0822c4ac3c806c5c9b07c3737bc7d82be/cts.json -o /tmp/moon-jsonpath-cts.json
 python3 tools/make_cts_tests.py /tmp/moon-jsonpath-cts.json
 for target in js wasm wasm-gc native; do moon test --target "$target" || break; done
-# 每个目标 781/781；生成的 upstream_cts_test.mbt 已加入 .gitignore。
-# 如需恢复 28 项常规测试，可将该生成文件移出仓库。
+# 当时每个目标 781/781；当前 789/789；生成的 upstream_cts_test.mbt 已加入 .gitignore。
+# 如需恢复当前 36 项常规测试，可将该生成文件移出仓库。
 ```
 
 Unicode 分类表已随代码分发，**运行时不联网**。要复现生成过程，下载 [Unicode 的原始分类表](https://www.unicode.org/Public/17.0.0/ucd/extracted/DerivedGeneralCategory.txt)，运行 `python3 tools/make_unicode_table.py /path/to/DerivedGeneralCategory.txt`。脚本验证输入 SHA-256、完整覆盖到 U+10FFFF、无重复或缺口。分类数据授权为 [Unicode License v3](../third_party/unicode/LICENSE.txt)；不匹配代理项类别名称 `Cs`，符合 RFC 9485 的文法。

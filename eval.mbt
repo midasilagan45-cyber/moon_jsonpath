@@ -19,38 +19,93 @@ fn clamp(val : Int64, lo : Int64, hi : Int64) -> Int64 {
 }
 
 ///|
+priv struct EqualityArrayCursor {
+  lhs : Array[Json]
+  rhs : Array[Json]
+  mut index : Int32
+}
+
+///|
+priv enum EqualityFrame {
+  Arrays(EqualityArrayCursor)
+  Objects(Iter[(String, Json)], Map[String, Json])
+}
+
+///|
 /// Deep structural equality of JSON values per RFC 9535 §2.3.5.2.2.
 fn json_equal(a : Json, b : Json) -> Bool {
-  match (a, b) {
-    (Json::Null, Json::Null) => true
-    (Json::True, Json::True) => true
-    (Json::False, Json::False) => true
-    (Json::Number(x, ..), Json::Number(y, ..)) => x == y
-    (Json::String(x), Json::String(y)) => x == y
-    (Json::Array(xs), Json::Array(ys)) => {
-      if xs.length() != ys.length() {
-        return false
-      }
-      for i = 0; i < xs.length(); i = i + 1 {
-        if !json_equal(xs[i], ys[i]) {
+  // Each frame is a cursor over one pair of containers. Unlike pushing all
+  // child pairs at once, this uses space proportional to nesting depth.
+  let pending : Array[EqualityFrame] = []
+  for x = a, y = b {
+    match (x, y) {
+      (Json::Null, Json::Null)
+      | (Json::True, Json::True)
+      | (Json::False, Json::False) => ()
+      (Json::Number(x, ..), Json::Number(y, ..)) => if x != y { return false }
+      (Json::String(x), Json::String(y)) => if x != y { return false }
+      (Json::Array(xs), Json::Array(ys)) => {
+        if xs.length() != ys.length() {
           return false
         }
-      }
-      true
-    }
-    (Json::Object(xm), Json::Object(ym)) => {
-      if xm.length() != ym.length() {
-        return false
-      }
-      for k, xv in xm {
-        match ym.get(k) {
-          Some(yv) => if !json_equal(xv, yv) { return false }
-          None => return false
+        // A singleton has no suspended siblings, so tail-walk without a frame.
+        if xs.length() == 1 {
+          continue xs[0], ys[0]
+        }
+        if !xs.is_empty() {
+          pending.push(Arrays({ lhs: xs, rhs: ys, index: 0, }))
         }
       }
-      true
+      (Json::Object(xm), Json::Object(ym)) => {
+        if xm.length() != ym.length() {
+          return false
+        }
+        if xm.length() == 1 {
+          let (key, value) = xm.iter().next().unwrap()
+          match ym.get(key) {
+            Some(other) => continue value, other
+            None => return false
+          }
+        }
+        if !xm.is_empty() {
+          pending.push(Objects(xm.iter(), ym))
+        }
+      }
+      _ => return false
     }
-    _ => false
+    let mut next : (Json, Json)? = None
+    while pending.last() is Some(frame) {
+      match frame {
+        Arrays(cursor) => {
+          let i = cursor.index
+          if i < cursor.lhs.length() {
+            cursor.index = i + 1
+            next = Some((cursor.lhs[i], cursor.rhs[i]))
+            if cursor.index == cursor.lhs.length() {
+              ignore(pending.pop())
+            }
+            break
+          }
+        }
+        Objects(cursor, other) =>
+          match cursor.next() {
+            Some((key, x)) =>
+              match other.get(key) {
+                Some(y) => {
+                  next = Some((x, y))
+                  break
+                }
+                None => return false
+              }
+            None => ()
+          }
+      }
+      ignore(pending.pop())
+    }
+    match next {
+      Some((x, y)) => continue x, y
+      None => break true
+    }
   }
 }
 
@@ -87,67 +142,134 @@ fn eval_cmp(lhs : Json?, op : CmpOp, rhs : Json?) -> Bool {
 }
 
 ///|
-fn collect_descendants(node : Node, out : Array[Node]) -> Unit {
-  out.push(node)
-  match node.value {
-    Json::Array(arr) =>
-      for i = 0; i < arr.length(); i = i + 1 {
-        collect_descendants(
-          { value: arr[i], path: node.path.push_index(i), },
-          out,
-        )
+priv struct DescentArrayCursor {
+  values : Array[Json]
+  mut index : Int32
+}
+
+///|
+priv enum DescentFrame {
+  Items(DescentArrayCursor)
+  Members(Iter[(String, Json)])
+}
+
+///|
+fn descent_cursor(value : Json) -> DescentFrame? {
+  match value {
+    Json::Array(arr) if !arr.is_empty() =>
+      Some(Items({ values: arr, index: 0, }))
+    Json::Object(obj) if !obj.is_empty() => Some(Members(obj.iter()))
+    _ => None
+  }
+}
+
+///|
+fn DescentFrame::next(self : DescentFrame) -> (PathSegment, Json)? {
+  match self {
+    Items(cursor) => {
+      let i = cursor.index
+      if i < cursor.values.length() {
+        cursor.index = i + 1
+        Some((PathSegment::Index(i), cursor.values[i]))
+      } else {
+        None
       }
-    Json::Object(obj) =>
-      for k, v in obj {
-        collect_descendants({ value: v, path: node.path.push_name(k), }, out)
+    }
+    Members(cursor) =>
+      match cursor.next() {
+        Some((key, value)) => Some((PathSegment::Name(key), value))
+        None => None
       }
-    _ => ()
+  }
+}
+
+///|
+fn eval_descendant(
+  selectors : Array[Selector],
+  start : Node,
+  root : Json,
+  registry : FuncRegistry,
+  out : Array[Node],
+) -> Unit {
+  // The mutable cursor path is private to this traversal. Every selector
+  // emits a separate path snapshot through push_name/push_index.
+  let trail = start.path.segments.copy()
+  let base_depth = trail.length()
+  let path : NormalizedPath = { segments: trail, }
+  let frames : Array[DescentFrame] = []
+  // Visit before walking children: RFC 9535 descendant-segment pre-order.
+  for sel in selectors {
+    eval_selector(sel, start.value, path, root, registry, out)
+  }
+  if descent_cursor(start.value) is Some(children) {
+    frames.push(children)
+  }
+  while frames.last() is Some(cursor) {
+    match cursor.next() {
+      Some((step, value)) => {
+        trail.push(step)
+        for sel in selectors {
+          eval_selector(sel, value, path, root, registry, out)
+        }
+        match descent_cursor(value) {
+          Some(children) => frames.push(children)
+          None => ignore(trail.pop())
+        }
+      }
+      None => {
+        ignore(frames.pop())
+        if trail.length() > base_depth {
+          ignore(trail.pop())
+        }
+      }
+    }
   }
 }
 
 ///|
 fn eval_selector(
   sel : Selector,
-  node : Node,
+  value : Json,
+  path : NormalizedPath,
   root : Json,
   registry : FuncRegistry,
   out : Array[Node],
 ) -> Unit {
   match sel {
     Selector::Name(key) =>
-      match node.value {
+      match value {
         Json::Object(obj) =>
           match obj.get(key) {
-            Some(v) => out.push({ value: v, path: node.path.push_name(key), })
+            Some(v) => out.push({ value: v, path: path.push_name(key), })
             None => ()
           }
         _ => ()
       }
     Selector::Wildcard =>
-      match node.value {
+      match value {
         Json::Object(obj) =>
           for k, v in obj {
-            out.push({ value: v, path: node.path.push_name(k), })
+            out.push({ value: v, path: path.push_name(k), })
           }
         Json::Array(arr) =>
           for i = 0; i < arr.length(); i = i + 1 {
-            out.push({ value: arr[i], path: node.path.push_index(i), })
+            out.push({ value: arr[i], path: path.push_index(i), })
           }
         _ => ()
       }
     Selector::Index(idx) =>
-      match node.value {
+      match value {
         Json::Array(arr) => {
           let norm = normalize_index(idx, arr.length().to_int64())
           if norm >= 0 && norm < arr.length().to_int64() {
             let norm = norm.to_int()
-            out.push({ value: arr[norm], path: node.path.push_index(norm), })
+            out.push({ value: arr[norm], path: path.push_index(norm), })
           }
         }
         _ => ()
       }
     Selector::Slice(start_opt, end_opt, step_opt) =>
-      match node.value {
+      match value {
         Json::Array(arr) => {
           let step = step_opt.unwrap_or(1)
           if step == 0 {
@@ -164,7 +286,7 @@ fn eval_selector(
             let mut i = lower
             while i < upper {
               let index = i.to_int()
-              out.push({ value: arr[index], path: node.path.push_index(index), })
+              out.push({ value: arr[index], path: path.push_index(index), })
               i += step
             }
           } else {
@@ -173,7 +295,7 @@ fn eval_selector(
             let mut i = upper
             while i > lower {
               let index = i.to_int()
-              out.push({ value: arr[index], path: node.path.push_index(index), })
+              out.push({ value: arr[index], path: path.push_index(index), })
               i += step
             }
           }
@@ -181,17 +303,17 @@ fn eval_selector(
         _ => ()
       }
     Selector::Filter(expr) =>
-      match node.value {
+      match value {
         Json::Array(arr) =>
           for i = 0; i < arr.length(); i = i + 1 {
             if eval_logical(expr, root, arr[i], registry) {
-              out.push({ value: arr[i], path: node.path.push_index(i), })
+              out.push({ value: arr[i], path: path.push_index(i), })
             }
           }
         Json::Object(obj) =>
           for k, v in obj {
             if eval_logical(expr, root, v, registry) {
-              out.push({ value: v, path: node.path.push_name(k), })
+              out.push({ value: v, path: path.push_name(k), })
             }
           }
         _ => ()
@@ -213,18 +335,12 @@ fn eval_segments(
       Segment::Child(selectors) =>
         for node in current {
           for sel in selectors {
-            eval_selector(sel, node, root, registry, next)
+            eval_selector(sel, node.value, node.path, root, registry, next)
           }
         }
       Segment::Descendant(selectors) =>
         for node in current {
-          let visited : Array[Node] = []
-          collect_descendants(node, visited)
-          for vnode in visited {
-            for sel in selectors {
-              eval_selector(sel, vnode, root, registry, next)
-            }
-          }
+          eval_descendant(selectors, node, root, registry, next)
         }
     }
     current = next
