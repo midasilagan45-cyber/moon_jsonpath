@@ -137,8 +137,8 @@ pub(all) enum Segment {
 pub(all) enum Selector {
   Name(String)
   Wildcard
-  Index(Int32)
-  Slice(Int32?, Int32?, Int32?)
+  Index(Int64)
+  Slice(Int64?, Int64?, Int64?)
   Filter(LogicalExpr)
 }
 
@@ -151,7 +151,7 @@ pub struct SingularQuery {
 #derive(Eq, @debug.Debug)
 pub(all) enum SingularSegment {
   Name(String)
-  Index(Int32)
+  Index(Int64)
 }
 
 #derive(Eq, @debug.Debug)

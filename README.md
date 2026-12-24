@@ -13,7 +13,7 @@ A pure MoonBit, zero-dependency **RFC 9535 JSONPath query engine** paired with a
 
 ## 核心特性 / Key Features
 
-- **完整 RFC 9535 语法与语义 / Full RFC 9535 Compliance**
+- **RFC 9535 语法与语义 / JSONPath semantics**
   - 根查询 `$`、当前节点 `@`、点号与方括号成员选择（支持单/双引号、`\uXXXX` 与 UTF-16 代理对、Unicode 标识符）
   - 通配符 `*`、正负数组索引 `[0]` / `[-1]`、完整数组切片 `[start:end:step]`（支持负步长与 `step == 0` 规范行为）
   - 递归下降遍历 `..`（前序遍历）、联合选择器 `[0, 2, -1]`
@@ -24,8 +24,8 @@ A pure MoonBit, zero-dependency **RFC 9535 JSONPath query engine** paired with a
   - 内置：`length()`、`count()`、`match()`、`search()`、`value()`
   - 通过 `FuncRegistry::register` 注册自定义强类型扩展函数
 - **内置 RFC 9485 I-Regexp Thompson NFA 引擎 (`iregexp/`)**
-  - 独立子包，零依赖，支持字符类、量词 `{n,m}`、Unicode 通用类别 `\p{...}` / `\P{...}`、以及 RFC 9485 §3.2 规范的 `.` 行为（排除 `\r` 和 `\n`）
-  - Thompson NFA 线性时间匹配 `O(M × N)`，天然免疫 ReDoS 灾难性回溯
+  - 独立子包，零依赖，支持字符类、量词 `{n,m}`、Unicode 通用类别 `\p{...}` / `\P{...}`、以及 RFC 9485 规定的 `.` 行为（排除 `\r` 和 `\n`）
+  - 同一个已编译的模式可以重复使用；子串搜索按 Unicode 标量只扫描一遍，不会从每个起点重新遍历后缀。
 - **RFC 9535 §2.7 规范化路径 / Normalized Paths**
   - 每个匹配结果都附带规范化路径（如 `$['store']['book'][2]['title']`），严格按照单引号转义规则输出
 
@@ -51,7 +51,7 @@ moon_jsonpath/
 │   ├── unicode.mbt               # RFC 9485 §3.1 Unicode general categories
 │   ├── parser.mbt                # I-Regexp parser
 │   ├── nfa.mbt                   # Thompson NFA compiler & O(M*N) simulator
-│   └── iregexp_test.mbt          # I-Regexp & ReDoS resistance tests
+│   └── iregexp_test.mbt          # I-Regexp, Unicode and search tests
 └── cmd/main/
     └── main.mbt                  # Runnable interactive demo CLI
 ```
@@ -127,8 +127,8 @@ let matched = @jsonpath.query_values(
 ```moonbit
 let ok1 = @iregexp.full_match("[0-9]{4}-[0-9]{2}-[0-9]{2}", "2026-12-24") // true
 let ok2 = @iregexp.search("\\p{Lo}+", "MoonBit 黑客松 2026")              // true
-let re  = @iregexp.compile("(a+)+b")
-let ok3 = re.full_match("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")                 // false (linear time, no ReDoS)
+let re  = @iregexp.compile("\\p{L}+")
+let ok3 = re.full_match("हिन्दी") // false: vowel signs are marks, not letters
 ```
 
 ---
@@ -153,11 +153,12 @@ let ok3 = re.full_match("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")                 // fal
 
 ## 测试结果 / Verification
 
-- `moon check --deny-warn`: **0 errors, 0 warnings**
-- `moon test`: **23 / 23 tests passed** across `jsonpath` (16 tests) and `iregexp` (7 tests), verified on `wasm-gc`, `wasm`, and `js` targets.
+- 独立 JSONPath 标准测试集：**753/753**。有效查询同时检查值和规范化路径；无效查询必须在解析时被拒绝。通过该版本测试集不等于形式化证明。
+- Unicode 17 数据替换了手写字符段；无锚点搜索不再复制输入或为每个起点重扫。五篇示例文档标题的 JS 基准：226.22 µs → 15.58 µs（约 **14.5×**，不是所有查询的通用加速比）。
+- [复现方法、测试矩阵、实现取舍和已知限制](docs/validation.md)。
 
 ---
 
 ## 开源许可 / License
 
-本项目采用 [Apache License 2.0](LICENSE) 开源许可。原创新建项目，参考规范为 IETF [RFC 9535](https://www.rfc-editor.org/rfc/rfc9535) 与 [RFC 9485](https://www.rfc-editor.org/rfc/rfc9485)。
+项目代码采用 [Apache License 2.0](LICENSE)；Unicode 分类数据使用 [Unicode License v3](third_party/unicode/LICENSE.txt)，标准测试集遵循[上游 BSD-2 许可](third_party/jsonpath-cts/LICENSE)。原创新建项目，参考规范为 IETF [RFC 9535](https://www.rfc-editor.org/rfc/rfc9535) 与 [RFC 9485](https://www.rfc-editor.org/rfc/rfc9485)。

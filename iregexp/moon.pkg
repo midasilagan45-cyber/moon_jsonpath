@@ -1,1 +1,5 @@
 // Zero-dependency RFC 9485 I-Regexp package
+
+import {
+  "moonbitlang/core/bench",
+} for "test"

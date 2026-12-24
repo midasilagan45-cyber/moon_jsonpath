@@ -4,7 +4,7 @@ version = "0.1.0"
 
 readme = "README.md"
 
-repository = ""
+repository = "https://github.com/midasilagan45-cyber/moon_jsonpath"
 
 license = "Apache-2.0"
 

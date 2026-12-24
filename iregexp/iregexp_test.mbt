@@ -83,3 +83,69 @@ test "iregexp rejects invalid patterns" {
     content="true",
   )
 }
+
+///|
+test "Unicode general categories work across planes and scripts" {
+  for
+    sample in [
+      ("Lo", "क"),
+      ("Mc", "ा"),
+      ("Nd", "𝟎"),
+      ("Lu", "𐐀"),
+      ("Ll", "𐐨"),
+      ("Sm", "∯"),
+      ("So", "🪿"),
+      ("Co", "\u{F0000}"),
+      ("Mn", "\u{1E944}"),
+      ("Cn", "\u{0378}"),
+      ("Cn", "\u{10FFFF}"),
+    ] {
+    let (cat, value) = sample
+    let part = "\\p{" + cat + "}"
+    assert_true(@iregexp.full_match(part, value))
+    assert_false(@iregexp.full_match("\\P{" + cat + "}", value))
+    assert_true(@iregexp.full_match("[" + part + "]", value))
+  }
+  assert_true(@iregexp.full_match("\\p{L}\\p{M}", "का"))
+  assert_false(@iregexp.full_match("\\p{L}", "𝟎"))
+  assert_false(@iregexp.is_valid_category("Cs"))
+}
+
+///|
+test "streaming search agrees with independent substring enumeration" {
+  // Enumerate every word up to three scalar values and every possible span.
+  let words = [""]
+  let mut frontier = [""]
+  for _ in 0..<3 {
+    let next : Array[String] = []
+    for word in frontier {
+      for c in ["a", "b", "🙂", "\n"] {
+        let w = word + c
+        next.push(w)
+        words.push(w)
+      }
+    }
+    frontier = next
+  }
+  for
+    pattern in [
+      "", "ab", "ba?", "a|🙂", "(ab|b)*a", "a.b", "b{2,3}", "[^a]+", "\\p{So}b",
+      "(|a)b",
+    ] {
+    let re = @iregexp.compile(pattern)
+    for word in words {
+      let chars = word.to_array()
+      let mut found = re.full_match("")
+      for lo in 0..<chars.length() {
+        let buf = StringBuilder()
+        for hi in lo..<chars.length() {
+          buf.write_char(chars[hi])
+          if re.full_match(buf.to_string()) {
+            found = true
+          }
+        }
+      }
+      assert_eq(re.search(word), found)
+    }
+  }
+}

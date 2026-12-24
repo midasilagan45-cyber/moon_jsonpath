@@ -120,7 +120,7 @@ pub(all) enum CmpOp {
 #derive(Eq, Debug)
 pub(all) enum SingularSegment {
   Name(String)
-  Index(Int32)
+  Index(Int64)
 }
 
 ///|
@@ -183,8 +183,8 @@ pub(all) enum LogicalExpr {
 pub(all) enum Selector {
   Name(String)
   Wildcard
-  Index(Int32)
-  Slice(Int32?, Int32?, Int32?) // (start, end, step)
+  Index(Int64)
+  Slice(Int64?, Int64?, Int64?) // (start, end, step)
   Filter(LogicalExpr)
 }
 

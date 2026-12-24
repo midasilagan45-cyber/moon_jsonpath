@@ -11,7 +11,7 @@ priv enum Transition {
 
 ///|
 /// Compiled Thompson NFA for RFC 9485 I-Regexp.
-/// Guarantees O(M * N) worst-case matching time (immune to ReDoS).
+/// Matching keeps one active frontier of compiled NFA states.
 struct Regex {
   states : Array[Transition]
   start : Int32
@@ -217,7 +217,12 @@ fn Regex::has_accept(self : Regex, list : Array[Int32]) -> Bool {
 }
 
 ///|
-fn Regex::step(self : Regex, current : Array[Int32], c : Char) -> Array[Int32] {
+fn Regex::step(
+  self : Regex,
+  current : Array[Int32],
+  c : Char,
+  restart~ : Bool = false,
+) -> Array[Int32] {
   let next_list : Array[Int32] = []
   let visited = Array::make(self.states.length(), false)
   for s in current {
@@ -246,6 +251,11 @@ fn Regex::step(self : Regex, current : Array[Int32], c : Char) -> Array[Int32] {
       _ => ()
     }
   }
+  // Start a fresh candidate at this boundary, deduplicating states shared
+  // with candidates carried forward from earlier positions.
+  if restart {
+    self.add_state(next_list, visited, self.start)
+  }
   next_list
 }
 
@@ -267,25 +277,15 @@ pub fn Regex::full_match(self : Regex, input : String) -> Bool {
 ///|
 /// Return true if any substring of input matches this I-Regexp (RFC 9535 `search()`).
 pub fn Regex::search(self : Regex, input : String) -> Bool {
-  let chars : Array[Char] = []
-  for c in input {
-    chars.push(c)
+  let mut current : Array[Int32] = []
+  self.add_state(current, Array::make(self.states.length(), false), self.start)
+  if self.has_accept(current) {
+    return true
   }
-  for start_idx = 0; start_idx <= chars.length(); start_idx = start_idx + 1 {
-    let mut current : Array[Int32] = []
-    let visited = Array::make(self.states.length(), false)
-    self.add_state(current, visited, self.start)
+  for c in input {
+    current = self.step(current, c, restart=true)
     if self.has_accept(current) {
       return true
-    }
-    for i = start_idx; i < chars.length(); i = i + 1 {
-      current = self.step(current, chars[i])
-      if current.length() == 0 {
-        break
-      }
-      if self.has_accept(current) {
-        return true
-      }
     }
   }
   false

@@ -35,6 +35,37 @@ fn Parser::next(self : Parser) -> Token {
 }
 
 ///|
+/// Some ABNF boundaries have no S production. Preserve those instead of
+/// treating all inter-token whitespace as interchangeable.
+fn Parser::require_adjacent(self : Parser) -> Unit raise JsonPathError {
+  if self.peek().after_blank {
+    raise JsonPathError::ParseError(self.peek().pos, "unexpected whitespace")
+  }
+}
+
+///|
+/// Only called once the grammar requires a singular query. A general filter
+/// query used as an existence test may have spaces inside its brackets.
+fn Parser::check_singular_spacing(
+  self : Parser,
+  first : Int32,
+  end : Int32,
+) -> Unit raise JsonPathError {
+  for i = first + 1; i < end; i = i + 1 {
+    if self.tokens[i].after_blank &&
+      (
+        self.tokens[i - 1].kind == TokenKind::LBracket ||
+        self.tokens[i].kind == TokenKind::RBracket
+      ) {
+      raise JsonPathError::ParseError(
+        self.tokens[i].pos,
+        "unexpected whitespace in singular selector",
+      )
+    }
+  }
+}
+
+///|
 fn Parser::expect(
   self : Parser,
   expected : TokenKind,
@@ -56,9 +87,11 @@ pub fn parse(
 ) -> Query raise JsonPathError {
   let tokens = tokenize(input)
   let p = Parser::new(tokens, registry)
+  p.require_adjacent()
   p.expect(TokenKind::Dollar, "'$'")
   let segments = p.parse_segments()
   let last = p.peek()
+  p.require_adjacent()
   if last.kind != TokenKind::Eof {
     raise JsonPathError::ParseError(last.pos, "unexpected trailing token")
   }
@@ -72,6 +105,7 @@ fn Parser::parse_segments(self : Parser) -> Array[Segment] raise JsonPathError {
     match self.peek().kind {
       TokenKind::Dot => {
         let _ = self.next()
+        self.require_adjacent()
         let sel = self.parse_dot_selector()
         segments.push(Segment::Child([sel]))
       }
@@ -81,6 +115,7 @@ fn Parser::parse_segments(self : Parser) -> Array[Segment] raise JsonPathError {
       }
       TokenKind::DotDot => {
         let _ = self.next()
+        self.require_adjacent()
         let sels = match self.peek().kind {
           TokenKind::LBracket => self.parse_bracketed_selection()
           _ => [self.parse_dot_selector()]
@@ -158,17 +193,17 @@ fn Parser::parse_selector(self : Parser) -> Selector raise JsonPathError {
 ///|
 fn Parser::parse_slice(
   self : Parser,
-  start : Int32?,
+  start : Int64?,
 ) -> Selector raise JsonPathError {
   self.expect(TokenKind::Colon, "':'")
-  let end_val : Int32? = match self.peek().kind {
+  let end_val : Int64? = match self.peek().kind {
     TokenKind::IntLit(n) => {
       let _ = self.next()
       Some(n)
     }
     _ => None
   }
-  let step_val : Int32? = if self.peek().kind == TokenKind::Colon {
+  let step_val : Int64? = if self.peek().kind == TokenKind::Colon {
     let _ = self.next()
     match self.peek().kind {
       TokenKind::IntLit(n) => {
@@ -266,9 +301,11 @@ fn Parser::parse_basic_expr(self : Parser) -> LogicalExpr raise JsonPathError {
   // Query starting with '@' or '$': could be ComparisonExpr (if singular & followed by cmp_op) or TestExpr
   if t.kind == TokenKind::At || t.kind == TokenKind::Dollar {
     let q_pos = t.pos
+    let first = self.pos
     let fq = self.parse_filter_query()
     match is_cmp_op(self.peek().kind) {
       Some(op) => {
+        self.check_singular_spacing(first, self.pos)
         let _ = self.next()
         match try_to_singular(fq) {
           Some(sq) => {
@@ -356,7 +393,9 @@ fn Parser::parse_comparable(self : Parser) -> Comparable raise JsonPathError {
   let t = self.peek()
   if t.kind == TokenKind::At || t.kind == TokenKind::Dollar {
     let q_pos = t.pos
+    let first = self.pos
     let fq = self.parse_filter_query()
+    self.check_singular_spacing(first, self.pos)
     match try_to_singular(fq) {
       Some(sq) => Comparable::SingularQuery(sq)
       None =>
@@ -419,6 +458,7 @@ fn Parser::parse_function_call(
     Some(s) => s
     None => raise JsonPathError::UnknownFunction(name_tok.pos, fname)
   }
+  self.require_adjacent()
   self.expect(TokenKind::LParen, "'('")
   let args : Array[FunctionArg] = []
   if self.peek().kind != TokenKind::RParen {

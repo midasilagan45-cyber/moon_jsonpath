@@ -1,5 +1,5 @@
 ///|
-fn normalize_index(i : Int32, len : Int32) -> Int32 {
+fn normalize_index(i : Int64, len : Int64) -> Int64 {
   if i >= 0 {
     i
   } else {
@@ -8,7 +8,7 @@ fn normalize_index(i : Int32, len : Int32) -> Int32 {
 }
 
 ///|
-fn clamp(val : Int32, lo : Int32, hi : Int32) -> Int32 {
+fn clamp(val : Int64, lo : Int64, hi : Int64) -> Int64 {
   if val < lo {
     lo
   } else if val > hi {
@@ -138,8 +138,9 @@ fn eval_selector(
     Selector::Index(idx) =>
       match node.value {
         Json::Array(arr) => {
-          let norm = normalize_index(idx, arr.length())
-          if norm >= 0 && norm < arr.length() {
+          let norm = normalize_index(idx, arr.length().to_int64())
+          if norm >= 0 && norm < arr.length().to_int64() {
+            let norm = norm.to_int()
             out.push({ value: arr[norm], path: node.path.push_index(norm), })
           }
         }
@@ -152,8 +153,8 @@ fn eval_selector(
           if step == 0 {
             return
           }
-          let len = arr.length()
-          let default_start = if step >= 0 { 0 } else { len - 1 }
+          let len = arr.length().to_int64()
+          let default_start : Int64 = if step >= 0 { 0 } else { len - 1 }
           let default_end = if step >= 0 { len } else { -len - 1 }
           let n_start = normalize_index(start_opt.unwrap_or(default_start), len)
           let n_end = normalize_index(end_opt.unwrap_or(default_end), len)
@@ -162,7 +163,8 @@ fn eval_selector(
             let upper = clamp(n_end, 0, len)
             let mut i = lower
             while i < upper {
-              out.push({ value: arr[i], path: node.path.push_index(i), })
+              let index = i.to_int()
+              out.push({ value: arr[index], path: node.path.push_index(index), })
               i += step
             }
           } else {
@@ -170,7 +172,8 @@ fn eval_selector(
             let lower = clamp(n_end, -1, len - 1)
             let mut i = upper
             while i > lower {
-              out.push({ value: arr[i], path: node.path.push_index(i), })
+              let index = i.to_int()
+              out.push({ value: arr[index], path: node.path.push_index(index), })
               i += step
             }
           }
@@ -249,8 +252,9 @@ fn eval_singular(sq : SingularQuery, root : Json, current : Json) -> Json? {
       SingularSegment::Index(idx) =>
         match val {
           Json::Array(arr) => {
-            let norm = normalize_index(idx, arr.length())
-            if norm >= 0 && norm < arr.length() {
+            let norm = normalize_index(idx, arr.length().to_int64())
+            if norm >= 0 && norm < arr.length().to_int64() {
+              let norm = norm.to_int()
               val = arr[norm]
             } else {
               return None

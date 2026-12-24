@@ -24,7 +24,7 @@ priv enum TokenKind {
   Ge // >=
   Ident(String)
   StringLit(String)
-  IntLit(Int32)
+  IntLit(Int64)
   NumLit(Double)
   Eof
 }
@@ -32,6 +32,7 @@ priv enum TokenKind {
 ///|
 priv struct Token {
   kind : TokenKind
+  after_blank : Bool
   pos : Int32
 }
 
@@ -289,7 +290,7 @@ fn Lexer::read_number(
     if negative && text == "-0" {
       return TokenKind::NumLit(-0.0)
     }
-    // Parse as Int if it fits in 32-bit signed range; otherwise NumLit(Double)
+    // RFC 9535 restricts selector integers to the exact I-JSON range.
     let mut acc : Int64 = 0L
     let mut overflow = false
     for c in text {
@@ -297,19 +298,13 @@ fn Lexer::read_number(
         continue
       }
       acc = acc * 10L + (c.to_int() - '0'.to_int()).to_int64()
-      if acc > 2147483648L {
+      if acc > 9007199254740991L {
         overflow = true
         break
       }
     }
     if !overflow {
-      if negative {
-        if acc <= 2147483648L {
-          return TokenKind::IntLit((-acc).to_int())
-        }
-      } else if acc <= 2147483647L {
-        return TokenKind::IntLit(acc.to_int())
-      }
+      return TokenKind::IntLit(if negative { -acc } else { acc })
     }
   }
   let parsed = Some(@json.parse(text)) catch { _ => None }
@@ -328,6 +323,7 @@ fn tokenize(input : String) -> Array[Token] raise JsonPathError {
   let lex = Lexer::new(input)
   let tokens : Array[Token] = []
   while true {
+    let previous_end = lex.pos
     while true {
       match lex.peek() {
         Some(c) if is_blank(c) => {
@@ -337,65 +333,66 @@ fn tokenize(input : String) -> Array[Token] raise JsonPathError {
       }
     }
     let pos = lex.pos
+    let after_blank = pos != previous_end
     match lex.peek() {
       None => {
-        tokens.push({ kind: TokenKind::Eof, pos, })
+        tokens.push({ kind: TokenKind::Eof, pos, after_blank, })
         break
       }
       Some('$') => {
         let _ = lex.next()
-        tokens.push({ kind: TokenKind::Dollar, pos, })
+        tokens.push({ kind: TokenKind::Dollar, pos, after_blank, })
       }
       Some('@') => {
         let _ = lex.next()
-        tokens.push({ kind: TokenKind::At, pos, })
+        tokens.push({ kind: TokenKind::At, pos, after_blank, })
       }
       Some('*') => {
         let _ = lex.next()
-        tokens.push({ kind: TokenKind::Star, pos, })
+        tokens.push({ kind: TokenKind::Star, pos, after_blank, })
       }
       Some('[') => {
         let _ = lex.next()
-        tokens.push({ kind: TokenKind::LBracket, pos, })
+        tokens.push({ kind: TokenKind::LBracket, pos, after_blank, })
       }
       Some(']') => {
         let _ = lex.next()
-        tokens.push({ kind: TokenKind::RBracket, pos, })
+        tokens.push({ kind: TokenKind::RBracket, pos, after_blank, })
       }
       Some('(') => {
         let _ = lex.next()
-        tokens.push({ kind: TokenKind::LParen, pos, })
+        tokens.push({ kind: TokenKind::LParen, pos, after_blank, })
       }
       Some(')') => {
         let _ = lex.next()
-        tokens.push({ kind: TokenKind::RParen, pos, })
+        tokens.push({ kind: TokenKind::RParen, pos, after_blank, })
       }
       Some(',') => {
         let _ = lex.next()
-        tokens.push({ kind: TokenKind::Comma, pos, })
+        tokens.push({ kind: TokenKind::Comma, pos, after_blank, })
       }
       Some(':') => {
         let _ = lex.next()
-        tokens.push({ kind: TokenKind::Colon, pos, })
+        tokens.push({ kind: TokenKind::Colon, pos, after_blank, })
       }
       Some('?') => {
         let _ = lex.next()
-        tokens.push({ kind: TokenKind::Question, pos, })
+        tokens.push({ kind: TokenKind::Question, pos, after_blank, })
       }
       Some('.') => {
         let _ = lex.next()
         if lex.peek() == Some('.') {
           let _ = lex.next()
-          tokens.push({ kind: TokenKind::DotDot, pos, })
+          tokens.push({ kind: TokenKind::DotDot, pos, after_blank, })
         } else {
-          tokens.push({ kind: TokenKind::Dot, pos, })
+          tokens.push({ kind: TokenKind::Dot, pos, after_blank, })
         }
       }
       Some('=') => {
         let _ = lex.next()
         if lex.peek() == Some('=') {
           let _ = lex.next()
-          tokens.push({ kind: TokenKind::EqEq, pos, })
+          tokens.push({ kind: TokenKind::EqEq, pos, after_blank, })
         } else {
           raise JsonPathError::LexError(pos, "expected '=='")
         }
@@ -404,34 +401,34 @@ fn tokenize(input : String) -> Array[Token] raise JsonPathError {
         let _ = lex.next()
         if lex.peek() == Some('=') {
           let _ = lex.next()
-          tokens.push({ kind: TokenKind::BangEq, pos, })
+          tokens.push({ kind: TokenKind::BangEq, pos, after_blank, })
         } else {
-          tokens.push({ kind: TokenKind::Bang, pos, })
+          tokens.push({ kind: TokenKind::Bang, pos, after_blank, })
         }
       }
       Some('<') => {
         let _ = lex.next()
         if lex.peek() == Some('=') {
           let _ = lex.next()
-          tokens.push({ kind: TokenKind::Le, pos, })
+          tokens.push({ kind: TokenKind::Le, pos, after_blank, })
         } else {
-          tokens.push({ kind: TokenKind::Lt, pos, })
+          tokens.push({ kind: TokenKind::Lt, pos, after_blank, })
         }
       }
       Some('>') => {
         let _ = lex.next()
         if lex.peek() == Some('=') {
           let _ = lex.next()
-          tokens.push({ kind: TokenKind::Ge, pos, })
+          tokens.push({ kind: TokenKind::Ge, pos, after_blank, })
         } else {
-          tokens.push({ kind: TokenKind::Gt, pos, })
+          tokens.push({ kind: TokenKind::Gt, pos, after_blank, })
         }
       }
       Some('&') => {
         let _ = lex.next()
         if lex.peek() == Some('&') {
           let _ = lex.next()
-          tokens.push({ kind: TokenKind::AndAnd, pos, })
+          tokens.push({ kind: TokenKind::AndAnd, pos, after_blank, })
         } else {
           raise JsonPathError::LexError(pos, "expected '&&'")
         }
@@ -440,7 +437,7 @@ fn tokenize(input : String) -> Array[Token] raise JsonPathError {
         let _ = lex.next()
         if lex.peek() == Some('|') {
           let _ = lex.next()
-          tokens.push({ kind: TokenKind::OrOr, pos, })
+          tokens.push({ kind: TokenKind::OrOr, pos, after_blank, })
         } else {
           raise JsonPathError::LexError(pos, "expected '||'")
         }
@@ -448,20 +445,20 @@ fn tokenize(input : String) -> Array[Token] raise JsonPathError {
       Some('\'') => {
         let _ = lex.next()
         let s = lex.read_string('\'')
-        tokens.push({ kind: TokenKind::StringLit(s), pos, })
+        tokens.push({ kind: TokenKind::StringLit(s), pos, after_blank, })
       }
       Some('"') => {
         let _ = lex.next()
         let s = lex.read_string('"')
-        tokens.push({ kind: TokenKind::StringLit(s), pos, })
+        tokens.push({ kind: TokenKind::StringLit(s), pos, after_blank, })
       }
       Some('-') => {
         let num = lex.read_number(pos)
-        tokens.push({ kind: num, pos, })
+        tokens.push({ kind: num, pos, after_blank, })
       }
       Some(c) if c >= '0' && c <= '9' => {
         let num = lex.read_number(pos)
-        tokens.push({ kind: num, pos, })
+        tokens.push({ kind: num, pos, after_blank, })
       }
       Some(c) if is_name_first(c) => {
         let buf = StringBuilder()
@@ -474,7 +471,11 @@ fn tokenize(input : String) -> Array[Token] raise JsonPathError {
             _ => break
           }
         }
-        tokens.push({ kind: TokenKind::Ident(buf.to_string()), pos, })
+        tokens.push({
+          kind: TokenKind::Ident(buf.to_string()),
+          pos,
+          after_blank,
+        })
       }
       Some(c) =>
         raise JsonPathError::LexError(pos, "unexpected character '\{c}'")

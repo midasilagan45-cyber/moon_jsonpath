@@ -2,3 +2,6 @@ target/
 _build/
 .mooncakes/
 *.log
+
+# Generated locally from the pinned, independently maintained CTS corpus
+/upstream_cts_test.mbt
