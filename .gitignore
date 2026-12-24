@@ -14,3 +14,6 @@ _build/
 
 # Independent generated JSONPath logical AST/short-circuit holdout
 /generated_filter_holdout_wbtest.mbt
+
+# Independent generated value-only query and callback-order holdout
+/generated_first_match_holdout_test.mbt

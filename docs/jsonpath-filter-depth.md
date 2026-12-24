@@ -1,5 +1,7 @@
 # JSONPath 深逻辑、嵌套过滤与函数 / Deep JSONPath filters
 
+本页是 f15a723 的历史验证；后续纯值流、最新1546项矩阵和当前性能边界见 [value-stream.md](value-stream.md)。
+
 本轮直接基于 c980455，此前 I-Regexp 深分组/编译与 JSONPath 树遍历、结构相等的全部结果保留。此次目标是 **JSONPath 自身**的语法和求值，而非正则解析。先在未改父版上复现多条互相独立的调用栈故障，才选择新实现。
 
 ## 实现 / Design

@@ -19,6 +19,50 @@ fn clamp(val : Int64, lo : Int64, hi : Int64) -> Int64 {
 }
 
 ///|
+// Shared RFC 9535 slice arithmetic for path-producing and value-only
+// selectors. Keep all normalization/steps in Int64 until indexing.
+priv struct SlicePlan {
+  start : Int64
+  stop : Int64
+  step : Int64
+}
+
+///|
+fn slice_plan(
+  len : Int64,
+  start_opt : Int64?,
+  end_opt : Int64?,
+  step_opt : Int64?,
+) -> SlicePlan? {
+  let step = step_opt.unwrap_or(1)
+  if step == 0 {
+    return None
+  }
+  let default_start : Int64 = if step >= 0 { 0 } else { len - 1 }
+  let default_end = if step >= 0 { len } else { -len - 1 }
+  let n_start = normalize_index(start_opt.unwrap_or(default_start), len)
+  let n_end = normalize_index(end_opt.unwrap_or(default_end), len)
+  if step > 0 {
+    Some({ start: clamp(n_start, 0, len), stop: clamp(n_end, 0, len), step, })
+  } else {
+    Some({
+      start: clamp(n_start, -1, len - 1),
+      stop: clamp(n_end, -1, len - 1),
+      step,
+    })
+  }
+}
+
+///|
+fn SlicePlan::contains(self : SlicePlan, index : Int64) -> Bool {
+  if self.step > 0 {
+    index < self.stop
+  } else {
+    index > self.stop
+  }
+}
+
+///|
 priv struct EqualityArrayCursor {
   lhs : Array[Json]
   rhs : Array[Json]
@@ -272,36 +316,16 @@ fn eval_selector(
       }
     Selector::Slice(start_opt, end_opt, step_opt) =>
       match value {
-        Json::Array(arr) => {
-          let step = step_opt.unwrap_or(1)
-          if step == 0 {
-            return
-          }
-          let len = arr.length().to_int64()
-          let default_start : Int64 = if step >= 0 { 0 } else { len - 1 }
-          let default_end = if step >= 0 { len } else { -len - 1 }
-          let n_start = normalize_index(start_opt.unwrap_or(default_start), len)
-          let n_end = normalize_index(end_opt.unwrap_or(default_end), len)
-          if step > 0 {
-            let lower = clamp(n_start, 0, len)
-            let upper = clamp(n_end, 0, len)
-            let mut i = lower
-            while i < upper {
+        Json::Array(arr) =>
+          if slice_plan(arr.length().to_int64(), start_opt, end_opt, step_opt)
+            is Some(plan) {
+            let mut i = plan.start
+            while plan.contains(i) {
               let index = i.to_int()
               out.push({ value: arr[index], path: path.push_index(index), })
-              i += step
-            }
-          } else {
-            let upper = clamp(n_start, -1, len - 1)
-            let lower = clamp(n_end, -1, len - 1)
-            let mut i = upper
-            while i > lower {
-              let index = i.to_int()
-              out.push({ value: arr[index], path: path.push_index(index), })
-              i += step
+              i += plan.step
             }
           }
-        }
         _ => ()
       }
     Selector::Filter(expr) =>
@@ -661,7 +685,11 @@ pub fn Query::eval_values(
   root : Json,
   registry~ : FuncRegistry = FuncRegistry::default(),
 ) -> Array[Json] {
-  self.eval(root, registry~).map(fn(n) { n.value })
+  if filter_free_segments(self.segments) {
+    collect_value_stream(self.segments, root)
+  } else {
+    self.eval(root, registry~).map(fn(n) { n.value })
+  }
 }
 
 ///|
@@ -711,7 +739,13 @@ pub fn query_first(
   root : Json,
   registry~ : FuncRegistry = FuncRegistry::default(),
 ) -> Json? raise JsonPathError {
-  let nodes = parse(path, registry~).eval(root, registry~)
+  let compiled = parse(path, registry~)
+  if filter_free_segments(compiled.segments) {
+    return ValueQueryCursor::new(compiled.segments, root).next()
+  }
+  // Full evaluation is intentional when a filter can invoke a registry
+  // extension. Even a later match may have observable callbacks.
+  let nodes = compiled.eval(root, registry~)
   if nodes.length() > 0 {
     Some(nodes[0].value)
   } else {
@@ -726,5 +760,10 @@ pub fn exists(
   root : Json,
   registry~ : FuncRegistry = FuncRegistry::default(),
 ) -> Bool raise JsonPathError {
-  parse(path, registry~).eval(root, registry~).length() > 0
+  let compiled = parse(path, registry~)
+  if filter_free_segments(compiled.segments) {
+    ValueQueryCursor::new(compiled.segments, root).next() is Some(_)
+  } else {
+    compiled.eval(root, registry~).length() > 0
+  }
 }
