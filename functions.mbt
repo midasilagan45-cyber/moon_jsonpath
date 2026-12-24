@@ -36,6 +36,9 @@ pub struct FuncRegistry {
 /// `length`, `count`, `match`, `search`, and `value`.
 pub fn FuncRegistry::default() -> FuncRegistry {
   let reg : FuncRegistry = { funcs: {}, }
+  // The two built-ins share private per-registry compiled patterns.
+  // Replacing a FuncSpec still replaces the actual invocation as before.
+  let regex_cache = RegexCache::new()
   // RFC 9535 §2.4.4: length(ValueType) -> ValueType
   reg.register("length", [FuncType::ValueType], FuncType::ValueType, fn(args) {
     match args[0] {
@@ -71,10 +74,13 @@ pub fn FuncRegistry::default() -> FuncRegistry {
         (
           FuncValue::Value(Some(Json::String(text))),
           FuncValue::Value(Some(Json::String(pat))),
-        ) => {
-          let matched = @iregexp.full_match(pat, text) catch { _ => false }
-          FuncValue::Logical(matched)
-        }
+        ) =>
+          FuncValue::Logical(
+            match regex_cache.compiled_for(pat) {
+              Some(regex) => regex.full_match(text)
+              None => false
+            },
+          )
         _ => FuncValue::Logical(false)
       }
     },
@@ -89,10 +95,13 @@ pub fn FuncRegistry::default() -> FuncRegistry {
         (
           FuncValue::Value(Some(Json::String(text))),
           FuncValue::Value(Some(Json::String(pat))),
-        ) => {
-          let matched = @iregexp.search(pat, text) catch { _ => false }
-          FuncValue::Logical(matched)
-        }
+        ) =>
+          FuncValue::Logical(
+            match regex_cache.compiled_for(pat) {
+              Some(regex) => regex.search(text)
+              None => false
+            },
+          )
         _ => FuncValue::Logical(false)
       }
     },

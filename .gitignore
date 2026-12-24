@@ -17,3 +17,10 @@ _build/
 
 # Independent generated value-only query and callback-order holdout
 /generated_first_match_holdout_test.mbt
+
+# Generated dynamic regex cache semantics and independent retention bounds
+/generated_regex_cache_holdout_test.mbt
+/generated_regex_cache_bound_wbtest.mbt
+
+# Python standard-library holdout tooling bytecode
+__pycache__/

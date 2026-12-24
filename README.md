@@ -41,6 +41,7 @@ moon_jsonpath/
 ├── ast.mbt                       # RFC 9535 typed AST, Node, NormalizedPath (§2.7)
 ├── lexer.mbt                     # RFC 9535 tokenizer (Unicode, escapes, strict numbers)
 ├── functions.mbt                 # RFC 9535 §2.4 FuncType, FuncValue, FuncRegistry + 5 built-ins
+├── regex_cache.mbt               # Private bounded per-registry compiled I-Regexp cache
 ├── parser.mbt                    # Logical frames, cached nested syntax & static checking
 ├── eval.mbt                      # Iterative descendant/equality/logic evaluator and APIs
 ├── eval_nested.mbt               # Explicit continuation scheduler for deep filters/functions
@@ -162,8 +163,9 @@ let ok3 = re.full_match("हिन्दी") // false: vowel signs are marks, n
 - I-Regexp 后续修正字符类裸短横位置，改用显式闭包与复用代数标记，预先限制过大的自动机展开；新增 11 项回归与 153 个独立合成 holdout 测试组。该轮含固定CTS和生成holdout，四目标各 **953/953**，常规47项。特定10,000字符稀疏匹配样本 JS release 449,177.71→877.95 µs/次（约511.6×，非通用加速比）。
 - I-Regexp 分组解析与 AST 编译改为显式帧，保持公开 AST、精确错误位置与 Thompson 状态布局；4000层原先 parser 和 compiler 都溢出的测试已修复，并在四后端实测20,000层纯分组、8,000层真实Seq AST。该轮常规59项，含固定CTS及两套holdout，四目标各 **1074/1074**。不是无限深度或全部资源安全承诺。
 - JSONPath自身逻辑分组/否定及真实嵌套过滤、类型化函数语法与求值改用显式帧、按依赖缓存和深层续帧调度。四后端实测4000层逻辑、2000真实过滤/函数、1200嵌套count与4000层直接函数AST。保持公开AST/API、精确静态诊断、短路、重复路径和原正则实现。该轮常规84项，含固定CTS和三套holdout，四目标各 **1255/1255**。
-- 首值、存在性及纯值列表在无filter的查询使用保序值游标，避免全部规范化路径物化；有任何filter则完整求值以保留用户函数行为。特定30,000行早首值JS release 14,255.63→35.89 µs（约397×，非通用倍数），完整纯值列表12,171.08→1,232.12 µs。当前常规离线 **99项**，含固定CTS与四套独立holdout，四目标各 **1546/1546**。
-- [总体复现与既有验收](docs/validation.md)；[深层遍历](docs/deep-traversal.md)；[I-Regexp闭包和预算](docs/iregexp-robustness.md)；[正则深分组](docs/iregexp-nesting.md)；[JSONPath深逻辑/过滤/函数](docs/jsonpath-filter-depth.md)；[最新首值/存在性/纯值流的语义、独立验收与真实性能](docs/value-stream.md)。
+- 首值、存在性及纯值列表在无filter的查询使用保序值游标，避免全部规范化路径物化；有任何filter则完整求值以保留用户函数行为。特定30,000行早首值JS release 14,255.63→35.89 µs（约397×，非通用倍数），完整纯值列表12,171.08→1,232.12 µs。该轮常规99项，含固定CTS及四套holdout，四目标各 **1546/1546**。
+- 默认match/search共享私有有界per-registry编译缓存，保留12条目、512长度键、单项8192/总32768保守状态上界和16候选槽；大NFA不retain，原编译限制/错误false/注册覆盖原样。特定4,000行固定模式JS release约3.34×，重复动态1.85×；unique等有小幅代价，并非通用加速。当前常规离线 **116项**，含固定CTS和五套独立holdout生成器，四目标各 **1611/1611**。
+- [总体复现与既有验收](docs/validation.md)；[深层遍历](docs/deep-traversal.md)；[I-Regexp闭包和预算](docs/iregexp-robustness.md)；[正则深分组](docs/iregexp-nesting.md)；[JSONPath深逻辑/过滤/函数](docs/jsonpath-filter-depth.md)；[首值/存在性/纯值流](docs/value-stream.md)；[最新有界编译复用设计、独立验收与真实性能](docs/regex-cache.md)。
 
 ---
 
