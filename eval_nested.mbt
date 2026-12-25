@@ -213,7 +213,15 @@ fn FilterSession::filter_children(
               PathSegment::Index(i) => path.push_index(i)
               PathSegment::Name(name) => path.push_name(name)
             }
-            out.push({ value, path: saved, })
+            // Match the direct selector's accepted-slot semantics. An
+            // extension can replace an array slot while its predicate runs;
+            // the scheduled continuation must read that slot again. Object
+            // iteration still retains the value supplied by its iterator.
+            let selected = match (children, step) {
+              (Items(cursor), PathSegment::Index(i)) => cursor.values[i]
+              _ => value
+            }
+            out.push({ value: selected, path: saved, })
           }
           self.filter_children(children, expr, path, out, done)
         })
