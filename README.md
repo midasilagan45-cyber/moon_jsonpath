@@ -4,6 +4,7 @@
 [![RFC 9535](https://img.shields.io/badge/RFC-9535%20JSONPath-blue)](https://www.rfc-editor.org/rfc/rfc9535)
 [![RFC 9485](https://img.shields.io/badge/RFC-9485%20I--Regexp-teal)](https://www.rfc-editor.org/rfc/rfc9485)
 [![License](https://img.shields.io/badge/License-Apache--2.0-green)](LICENSE)
+[![MoonBit CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/workflows/ci.yml/badge.svg)](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/workflows/ci.yml)
 
 MoonBit 的 JSONPath 查询库，支持 [RFC 9535](https://www.rfc-editor.org/rfc/rfc9535) 语法。可以直接查询标准库 `Json`；返回值、对应路径、首个结果或是否存在均有独立接口。`iregexp/` 子包可以单独使用，实现 [RFC 9485](https://www.rfc-editor.org/rfc/rfc9485) 的 I-Regexp 匹配。
 
@@ -47,7 +48,13 @@ moon run --target native --frozen cmd/query -- \
 
 ## 作为库使用 / Library API
 
-模块将发布为 `midasilagan45-cyber/jsonpath@0.1.0`。在 Mooncakes 正式发布后，可以在独立项目运行 `moon add midasilagan45-cyber/jsonpath@0.1.0`；也可手动在 `moon.mod` 写入：
+模块已发布到 [Mooncakes](https://mooncakes.io/)：`midasilagan45-cyber/jsonpath@0.1.0`。独立项目可直接安装（无需注册表账号）：
+
+```sh
+moon add midasilagan45-cyber/jsonpath@0.1.0
+```
+
+也可手动在 `moon.mod` 写入：
 
 ```moonbit
 import { "midasilagan45-cyber/jsonpath@0.1.0", }
@@ -63,7 +70,7 @@ import {
 }
 ```
 
-如果使用本地 Git checkout 而不是注册表版本，在独立项目目录运行 `moon work init . /absolute/path/to/moon-jsonpath`。本地方式不需要登录、发布或远程包；[完整可运行外部示例](docs/consumer-parser.md)包含工作区、manifest 和四目标实测命令。
+如果使用本地 Git checkout 而不是注册表版本，在独立项目目录运行 `moon work init . /absolute/path/to/moon-jsonpath`。本地方式不需要登录、发布或远程包；[完整可运行外部示例](docs/consumer-parser.md)包含工作区、manifest 和四目标实测命令。独立匿名安装的四目标实测及版本校验参见[发布记录](docs/registry-release.md)。
 
 ```moonbit
 let doc = @json.parse(raw_json)
