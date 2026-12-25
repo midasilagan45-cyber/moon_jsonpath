@@ -130,6 +130,9 @@ fn first_after_filters(
   while end > 0 && !segment_has_filter(segments[end - 1]) {
     end -= 1
   }
+  if first_single_callback_free_filter(segments, end - 1, root) is Some(result) {
+    return result
+  }
   let values = eval_mixed_values(segments, root, registry, end)
   if end == segments.length() {
     return values.get(0)

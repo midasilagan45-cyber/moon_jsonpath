@@ -1,0 +1,89 @@
+///|
+let sink : @bench.Bench = @bench.Bench()
+
+///|
+fn mk_rows(n : Int, kind : String) -> Json {
+  Json::array(Array::makei(n, fn(i) {
+    let ok = match kind {
+      "all" => true
+      "early" => i == 0
+      "late" => i == n-1
+      "none" => false
+      "both" => i%2 == 0
+      _ => false
+    }
+    let m : Map[String, Json] = {
+      "status": Json::string(if ok { "ERROR" } else { "ok" }),
+      "id": Json::number(i.to_double()),
+    }
+    if kind != "all" || i == n - 1 { m["tail"] = Json::number(i.to_double()) }
+    Json::object(m)
+  }))
+}
+
+///|
+fn verify(compiled : @jp.Query, root : Json, registry : @jp.FuncRegistry, expected : Json?) -> Unit {
+  // Compare first and existence before timing to an independently specified
+  // expected value and the old full-result semantics.
+  guard compiled.eval_first(root,registry~) == expected &&
+    compiled.eval_exists(root,registry~) == (expected is Some(_)) &&
+    compiled.eval_values(root,registry~).get(0) == expected else { abort("incorrect result") }
+}
+
+///|
+fn run(label : String, query : String, root : Json, expected : Json?, n : Int, registry : @jp.FuncRegistry) -> Unit {
+  if @env.get_env_var("FIRST_BENCH_CASE") is Some(selected) && selected != label {
+    return
+  }
+  let compiled = try! @jp.parse(query,registry~)
+  verify(compiled,root,registry,expected)
+  let mut check = 0
+  for _ in 0..<(n/8+1) { sink.keep(compiled.eval_first(root,registry~)) }
+  let ts = @bench.monotonic_clock_start()
+  for _ in 0..<n {
+    let a = compiled.eval_first(root,registry~)
+    if a is Some(_) { check += 1 }
+    sink.keep(a)
+  }
+  let elapsed = @bench.monotonic_clock_end(ts)
+  guard check == (if expected is Some(_) { n } else { 0 }) else { abort("checksum") }
+  println("\{label}.first \{n} \{check} \{elapsed}")
+  let ts2 = @bench.monotonic_clock_start()
+  let mut found = 0
+  for _ in 0..<n {
+    if compiled.eval_exists(root,registry~) { found += 1 }
+  }
+  let elapsed2 = @bench.monotonic_clock_end(ts2)
+  guard found == check else { abort("exists checksum") }
+  println("\{label}.exists \{n} \{found} \{elapsed2}")
+}
+
+///|
+fn main {
+  let registry = @jp.FuncRegistry::default()
+  let n = if @env.get_env_var("FIRST_BENCH_PROFILE") is Some(_) { 400 } else { 60 }
+  if @env.get_env_var("FIRST_BENCH_PROFILE") is Some(_) {
+    run("profile_early","$[?@.status=='ERROR'].id",mk_rows(20000,"all"),Some(Json::number(0)),n,registry)
+    return
+  }
+  let simple = "$[?@.status=='ERROR'].id"
+  run("short_early",simple,mk_rows(4,"early"),Some(Json::number(0)),220000,registry)
+  run("short_miss",simple,mk_rows(4,"none"),None,150000,registry)
+  run("large_early_all",simple,mk_rows(20000,"all"),Some(Json::number(0)),n,registry)
+  run("large_early_one",simple,mk_rows(20000,"early"),Some(Json::number(0)),n,registry)
+  run("large_late",simple,mk_rows(20000,"late"),Some(Json::number(19999)),n,registry)
+  run("large_miss",simple,mk_rows(20000,"none"),None,n,registry)
+  run("late_suffix","$[?@.status=='ERROR'].tail",mk_rows(10000,"all"),Some(Json::number(9999)),n,registry)
+  let groups = Json::object({"groups":Json::array(Array::makei(160,fn(i) {
+    Json::object({"items":mk_rows(100,if i == 0 { "both" } else { "none" })})
+  }))})
+  run("grouped_early","$.groups[*].items[?@.status=='ERROR' && @.id>=0].id",groups,Some(Json::number(0)),n,registry)
+  let fields : Map[String,Json] = Map([])
+  for i in 0..<10000 {
+    fields[i.to_string()] = Json::object({"ok":Json::boolean(i==0), "id":Json::number(i.to_double())})
+  }
+  run("object_filter","$[?@.ok==true].id",Json::object(fields),Some(Json::number(0)),n,registry)
+  // Cases exercising unchanged fallback and filter-free paths.
+  run("builtin_fallback","$[?match(@.status,'ERROR')].id",mk_rows(400,"early"),Some(Json::number(0)),1000,registry)
+  run("pure_control","$[0].id",mk_rows(4,"early"),Some(Json::number(0)),350000,registry)
+}

@@ -41,3 +41,6 @@ __pycache__/
 
 # Independent RFC normalized-path encoding and public re-selection oracle
 /generated_normalized_path_holdout_test.mbt
+
+# Independent single-filter first/exists semantic holdout
+/generated_callback_free_first_holdout_test.mbt
