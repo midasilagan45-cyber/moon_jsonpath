@@ -48,16 +48,16 @@ moon run --target native --frozen cmd/query -- \
 
 ## 作为库使用 / Library API
 
-模块已发布到 [Mooncakes](https://mooncakes.io/)：`midasilagan45-cyber/jsonpath@0.1.0`。独立项目可直接安装（无需注册表账号）：
+模块已在 [Mooncakes](https://mooncakes.io/) 公开发布。当前源码版本为 `0.1.1`；注册表版本可用 `moon view midasilagan45-cyber/jsonpath --json` 查询。独立项目安装对应发行版无需注册表账号：
 
 ```sh
-moon add midasilagan45-cyber/jsonpath@0.1.0
+moon add midasilagan45-cyber/jsonpath@0.1.1
 ```
 
 也可手动在 `moon.mod` 写入：
 
 ```moonbit
-import { "midasilagan45-cyber/jsonpath@0.1.0", }
+import { "midasilagan45-cyber/jsonpath@0.1.1", }
 ```
 
 在 `moon.pkg` 导入需要的包：
@@ -149,7 +149,7 @@ python3 tools/verify_acceptance.py
 
 完整验收需提供固定的 CTS 和 Unicode 原始数据；工具记录真实退出状态、数量和每步日志，不修改原源码。参见[一键验收说明](docs/acceptance-runner.md)。
 
-性能比较采用相同输入和独立正确性检查；例如深层递归下降、重复动态正则、早停首值与混合筛选的结果各有取舍。保留所有轮次数字、测试复现及被拒绝的原型记录：[开发与验证记录](docs/development-history.md)、[性能与正确性总览](docs/validation.md)。
+性能比较采用相同输入和独立正确性检查；例如深层递归下降、重复动态正则、早停首值与混合筛选的结果各有取舍。保留所有轮次数字、测试复现及被拒绝的原型记录：[开发与验证记录](docs/development-history.md)、[性能与正确性总览](docs/validation.md)、[规范化路径输出对照](docs/normalized-path-formatting.md)。
 
 ## 许可与来源 / License and sources
 
