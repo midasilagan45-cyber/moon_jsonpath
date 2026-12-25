@@ -1,5 +1,13 @@
 # Registry release / 包发布与独立安装验证
 
+## 0.2.0
+
+- 包：`midasilagan45-cyber/jsonpath@0.2.0`，2026-12-25 14:35:25（北京时间）正式公开发布（HTTP 200）；0.1.0、0.1.1 仍可安装且未撤回。
+- 发行源码：[3e45d9bfc49b28942123648da7f88ca8f6d250cd](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/3e45d9bfc49b28942123648da7f88ca8f6d250cd)。注册表与上传包 SHA-256 `7ab361276f50a075960b54ce2cc7236cd8d62c9661d22e12bc9b60f465dd13e8`（206 条目、347920 字节）。
+- 新增 JSON Lines 逐行查询与编译查询 `Query::eval_first`、`Query::eval_exists`，原接口保持不变；详见 [CLI 说明](query-cli.md) 与 [JSON Lines 实测对照](jsonl-release.md)。
+- 发行快照独立完整验收四后端各 3668/3668 通过，旧 CLI 240/240、新 JSON Lines CLI 138/138；原有外部应用四端通过。[正式 GitHub CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/51740583453) 四个后端均成功，真实日志各 204/204。
+- 无登录凭据的新环境通过 `moon add midasilagan45-cyber/jsonpath@0.2.0` 从公共注册表实际下载，四后端独立应用 check/run 均输出 `CONSUMER_SMOKE_OK`，另核对新编译 API、null 与缺值。不是本地 workspace 路径映射。
+
 ## 0.1.1
 
 - 包：`midasilagan45-cyber/jsonpath@0.1.1`，2026-12-25 14:15:16（北京时间）正式公开发布，HTTP 200；注册表同时确认 0.1.0 未撤回。
@@ -23,7 +31,7 @@
 
 ```sh
 moon view midasilagan45-cyber/jsonpath --json
-moon add midasilagan45-cyber/jsonpath@0.1.0
+moon add midasilagan45-cyber/jsonpath@0.2.0
 ```
 
 在 `moon.pkg` 导入：

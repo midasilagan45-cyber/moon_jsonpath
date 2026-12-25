@@ -6,19 +6,19 @@
 
 ## 可复现的交付证据
 
-截至 2026-12-25，发布版本对应 [f9001ce](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/f9001ce17e2571aff182c2527bebf78daef11a07)。以下为本地与公开服务的工程验证；赛事审核及奖励状态须另行确认：
+截至 2026-12-25，发布版本对应 [3e45d9b](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/3e45d9bfc49b28942123648da7f88ca8f6d250cd)。以下为本地与公开服务的工程验证；赛事审核及奖励状态须另行确认：
 
 - [x] 主要实现语言为 MoonBit；运行时无外部软件包依赖。
 - [x] 公开仓库保留连续提交历史，历次优化与取舍有独立记录。
 - [x] 双语 README、可运行的 `cmd/main` 固定演示、`cmd/query` 实用查询CLI和API使用示例。
-- [x] 常规离线测试各 198/198；严格静态检查和格式检查通过。
-- [x] 生成固定上游测试与独立离线测试后，JS、Wasm、Wasm-GC、Native 各 3,662/3,662 通过。
-- [x] 独立外部 consumer 的真实模块导入、严格 check/build/run 与原 CLI 演示四目标通过；公开 API 函数签名不变；发布命名空间已与实际账号统一。
-- [x] 实际CLI进程四目标 240/240（含文件/stdin、JSON/查询诊断、Unicode、Null/缺值及输入限制）；独立日志/配置审计 consumer 四目标实际 check/build/run/report 通过。详见 [CLI 可复现验收](docs/query-cli.md)。
+- [x] 常规离线测试各 204/204；严格静态检查和格式检查通过。
+- [x] 生成固定上游测试与独立离线测试后，JS、Wasm、Wasm-GC、Native 各 3,668/3,668 通过。
+- [x] 独立外部 consumer 的真实模块导入、严格 check/build/run 与原 CLI 演示四目标通过；既有公开 API 函数签名不变，新增编译 Query 首值及存在性方法；发布命名空间已与实际账号统一。
+- [x] 原 CLI 进程四目标 240/240，新增 JSON Lines 进程 138/138（含文件/stdin、JSON/查询诊断、Unicode、Null/缺值及输入限制）；独立日志/配置审计 consumer 四目标实际 check/build/run/report 通过。详见 [CLI 可复现验收](docs/query-cli.md)。
 - [x] 外部基准、固定输入、正确性检查、失败原型和性能权衡见 [验证记录](docs/validation.md)、[Unicode 正则验证](docs/iregexp-unicode-integrity.md) 、[混合查询有序屏障](docs/mixed-filter-barriers.md) 与 [运行时类型契约](docs/runtime-type-contract.md)。
 - [x] [一键独立验收](docs/acceptance-runner.md) 从已提交的 Git 快照执行真实四后端检查/测试及外部消费者，保留机器可读报告和逐步日志，不改变现有工作树。
-- [x] [GitHub Actions 实际 CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/51737951794)：四个后端的 check、build、test 全部通过，持续运行由仓库工作流触发。
-- [x] 发布至 Mooncakes：`midasilagan45-cyber/jsonpath@0.1.1`，公共查询与下载校验和一致；匿名新消费者四后端实际 check/run 成功，见[发布记录](docs/registry-release.md)。
+- [x] [GitHub Actions 实际 CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/51740583453)：四个后端的 check、build、test 全部通过，持续运行由仓库工作流触发。
+- [x] 发布至 Mooncakes：`midasilagan45-cyber/jsonpath@0.2.0`，公共查询与下载校验和一致；匿名新消费者四后端实际 check/run 成功，见[发布记录](docs/registry-release.md)。
 - [x] 开发过程中的生成器与基准可复现；不会把本地测试结果宣称为比赛评分或官方认证。
 
 ```sh
@@ -28,6 +28,7 @@ moon check --deny-warn
 moon test
 moon run cmd/main
 python3 tools/query_cli_smoke.py --library .
+python3 tools/query_jsonl_smoke.py --library .
 python3 tools/consumer_workflows.py --library . --workdir /tmp/jsonpath-audit-consumer
 # 按 docs/validation.md、docs/iregexp-unicode-integrity.md 和 docs/mixed-filter-barriers.md 生成完整回归，再逐目标运行
 ```
