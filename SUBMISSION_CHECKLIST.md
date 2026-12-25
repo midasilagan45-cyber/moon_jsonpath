@@ -6,7 +6,7 @@
 
 ## 可复现的交付证据
 
-截至 2026-12-25，公开混合filter有序回调屏障 [af6e6f4](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/af6e6f48e2f1e92bd7706c271272748ad15d8732) 已核对；在该版本基础上验证运行时函数类型契约，完成以下本地工程验证。新提交的公开接收及赛事验收状态另行核对：
+截至 2026-12-25，公开运行时函数类型契约 [643e6c9](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/643e6c95234d996eef120a98a8669a6c0bf39386) 已核对；新增一键独立验收入口，以下均为本地工程验证，赛事审核及奖励状态须另行确认：
 
 - [x] 主要实现语言为 MoonBit；运行时无外部软件包依赖。
 - [x] 公开仓库保留连续提交历史，历次优化与取舍有独立记录。
@@ -16,9 +16,12 @@
 - [x] 独立外部 consumer 的真实模块导入、严格 check/build/run 与原 CLI 演示四目标通过；公开包接口摘要未变。
 - [x] 实际CLI进程四目标 240/240（含文件/stdin、JSON/查询诊断、Unicode、Null/缺值及输入限制）；独立日志/配置审计 consumer 四目标实际 check/build/run/report 通过。详见 [CLI 可复现验收](docs/query-cli.md)。
 - [x] 外部基准、固定输入、正确性检查、失败原型和性能权衡见 [验证记录](docs/validation.md)、[Unicode 正则验证](docs/iregexp-unicode-integrity.md) 、[混合查询有序屏障](docs/mixed-filter-barriers.md) 与 [运行时类型契约](docs/runtime-type-contract.md)。
+- [x] [一键独立验收](docs/acceptance-runner.md) 从已提交的 Git 快照执行真实四后端检查/测试及外部消费者，保留机器可读报告和逐步日志，不改变现有工作树。
 - [x] 开发过程中的生成器与基准可复现；不会把本地测试结果宣称为比赛评分或官方认证。
 
 ```sh
+python3 tools/verify_acceptance.py
+# 或分别执行：
 moon check --deny-warn
 moon test
 moon run cmd/main

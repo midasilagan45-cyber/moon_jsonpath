@@ -110,6 +110,25 @@ python3 tools/consumer_workflows.py --library . --workdir /tmp/jsonpath-audit-co
 
 ---
 
+## 一键独立验收 / Reproducible acceptance runner
+
+已安装 MoonBit SDK、Node.js、Git 和 Python 3.10+ 后，从 Git checkout 执行：
+
+```sh
+python3 tools/verify_acceptance.py
+```
+
+它只检出已提交的 `HEAD` 到新的外部目录，不修改原工作树、不下载依赖，逐一执行四目标严格检查和常规测试、实际 CLI 进程验收、两个独立消费者，并保留 `report.json` 与每步日志。若要生成固定上游及完整独立语料，提供本地的两份已固定输入：
+
+```sh
+python3 tools/verify_acceptance.py --cts /path/to/cts.json \
+  --unicode /path/to/DerivedGeneralCategory.txt --out /tmp/jsonpath-acceptance-new
+```
+
+查看 [一键验收说明](docs/acceptance-runner.md) 获取数据源、报告字段与失败复现方式。以上为可重复的本地工程验证，不是赛事评分或官方认证。
+
+---
+
 ## 作为独立项目依赖 / External consumer
 
 使用当前 MoonBit toolchain 的本地 workspace（无需发布或登录）。在独立项目 `moon.mod` 中声明 `import { "midasilagan/jsonpath@0.1.0", }`，在 `moon.pkg` 导入 `"midasilagan/jsonpath" @jsonpath` 以及需要时的 `"midasilagan/jsonpath/iregexp" @iregexp`，执行 `moon work init . /absolute/path/to/moon-jsonpath`。完整 manifest 示例与离线复现见 [独立消费者验收](docs/consumer-parser.md)。
