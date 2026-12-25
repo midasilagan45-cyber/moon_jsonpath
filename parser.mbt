@@ -51,22 +51,33 @@ fn Parser::require_adjacent(self : Parser) -> Unit raise JsonPathError {
 ///|
 /// Only called once the grammar requires a singular query. A general filter
 /// query used as an existence test may have spaces inside its brackets.
-fn Parser::check_singular_spacing(
+fn Parser::singular_spacing_violation(
   self : Parser,
   first : Int32,
   end : Int32,
-) -> Unit raise JsonPathError {
+) -> Int32? {
   for i = first + 1; i < end; i = i + 1 {
     if self.tokens[i].after_blank &&
       (
         self.tokens[i - 1].kind == TokenKind::LBracket ||
         self.tokens[i].kind == TokenKind::RBracket
       ) {
-      raise JsonPathError::ParseError(
-        self.tokens[i].pos,
-        "unexpected whitespace in singular selector",
-      )
+      return Some(self.tokens[i].pos)
     }
+  }
+  None
+}
+
+///|
+fn Parser::check_singular_spacing(
+  self : Parser,
+  first : Int32,
+  end : Int32,
+) -> Unit raise JsonPathError {
+  if self.singular_spacing_violation(first, end) is Some(pos) {
+    raise JsonPathError::ParseError(
+      pos, "unexpected whitespace in singular selector",
+    )
   }
 }
 
@@ -452,6 +463,23 @@ fn is_cmp_op(kind : TokenKind) -> CmpOp? {
 }
 
 ///|
+// ValueType arguments keep the FilterQuery AST. Check its shape without
+// allocating a separate SingularQuery that would immediately be discarded.
+fn has_singular_shape(fq : FilterQuery) -> Bool {
+  for seg in fq.segments {
+    match seg {
+      Segment::Child(sels) if sels.length() == 1 =>
+        match sels[0] {
+          Selector::Name(_) | Selector::Index(_) => ()
+          _ => return false
+        }
+      _ => return false
+    }
+  }
+  true
+}
+
+///|
 fn try_to_singular(fq : FilterQuery) -> SingularQuery? {
   let segs : Array[SingularSegment] = []
   for seg in fq.segments {
@@ -644,6 +672,25 @@ fn Parser::parse_function_call(
 }
 
 ///|
+// RFC 9535 function-name has a narrower grammar than member-name shorthand.
+// Registration/get remain unrestricted; enforce only at the RFC query
+// syntax boundary, including when a nonconforming name is registered.
+fn valid_function_name(name : String) -> Bool {
+  let mut first = true
+  for c in name {
+    if first {
+      if c < 'a' || c > 'z' {
+        return false
+      }
+      first = false
+    } else if !(c >= 'a' && c <= 'z') && !(c >= '0' && c <= '9') && c != '_' {
+      return false
+    }
+  }
+  !first
+}
+
+///|
 fn Parser::parse_function_call_uncached(
   self : Parser,
 ) -> (String, Array[FunctionArg], FuncType) raise JsonPathError {
@@ -651,6 +698,12 @@ fn Parser::parse_function_call_uncached(
   let fname = match name_tok.kind {
     TokenKind::Ident(s) => s
     _ => raise JsonPathError::ParseError(name_tok.pos, "expected function name")
+  }
+  if !valid_function_name(fname) {
+    raise JsonPathError::ParseError(
+      name_tok.pos,
+      "invalid function name '\{fname}'",
+    )
   }
   let spec = match self.registry.get(fname) {
     Some(s) => s
@@ -723,11 +776,21 @@ fn Parser::parse_function_arg(
     FuncType::ValueType =>
       if t.kind == TokenKind::At || t.kind == TokenKind::Dollar {
         let q_pos = t.pos
+        let first = self.pos
         let fq = self.parse_filter_query()
-        if try_to_singular(fq) is None {
+        if !has_singular_shape(fq) {
           raise JsonPathError::TypeError(
             q_pos,
             "function '\{caller}' expects ValueType; non-singular query must be wrapped with value()",
+          )
+        }
+        // A general filter-query allowing blanks inside square brackets is
+        // syntactically a query, but not the RFC's singular-query and
+        // therefore not a well-typed ValueType argument.
+        if self.singular_spacing_violation(first, self.pos) is Some(pos) {
+          raise JsonPathError::TypeError(
+            pos,
+            "function '\{caller}' expects ValueType; whitespace inside singular selector",
           )
         }
         FunctionArg::FilterQuery(fq)

@@ -38,36 +38,33 @@ priv struct Token {
 
 ///|
 priv struct Lexer {
-  chars : Array[Char]
+  remaining : Iter[Char]
+  mut current : Char?
   mut pos : Int32
 }
 
 ///|
 fn Lexer::new(input : String) -> Lexer {
-  let chars : Array[Char] = []
-  for c in input {
-    chars.push(c)
-  }
-  { chars, pos: 0, }
+  // Only one scalar of lookahead is needed. Avoid copying the whole input
+  // into Array[Char], especially a long string or a trailing invalid query.
+  let remaining = input.iter()
+  { remaining, current: remaining.next(), pos: 0, }
 }
 
 ///|
 fn Lexer::peek(self : Lexer) -> Char? {
-  if self.pos < self.chars.length() {
-    Some(self.chars[self.pos])
-  } else {
-    None
-  }
+  self.current
 }
 
 ///|
 fn Lexer::next(self : Lexer) -> Char? {
-  if self.pos < self.chars.length() {
-    let c = self.chars[self.pos]
-    self.pos += 1
-    Some(c)
-  } else {
-    None
+  match self.current {
+    Some(c) => {
+      self.current = self.remaining.next()
+      self.pos += 1
+      Some(c)
+    }
+    None => None
   }
 }
 

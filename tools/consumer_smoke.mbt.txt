@@ -1,0 +1,137 @@
+///|
+fn require_ok(ok : Bool, label : String) -> Unit {
+  if !ok {
+    abort("consumer check failed: " + label)
+  }
+}
+
+///|
+fn main {
+  // A genuinely external module uses the same API and aliases as the README.
+  let raw_json =
+    #|{"store":{"book":[
+    #|{"title":"The Alpha","author":"Ada","price":9.5,"isbn":"A","published":"2026-12-24"},
+    #|{"title":"Beta","author":"Bo","price":25,"published":"2025-01-01"},
+    #|{"title":"The Last","author":"Chen","price":12,"isbn":"C","published":"2026-01-31"}
+    #|],"bicycle":{"color":"red"}}, "flag":null}
+  let doc = try! @json.parse(raw_json)
+  let titles = try! @jsonpath.query_values(
+    "$.store.book[?@.price < 15].title", doc,
+  )
+  let paths = try! @jsonpath.query_paths("$.store.book[?@.isbn].title", doc)
+  let first = try! @jsonpath.query_first("$..book[-1].author", doc)
+  let has_it = try! @jsonpath.exists("$.store.bicycle.color", doc)
+  require_ok(
+    titles == [Json::string("The Alpha"), Json::string("The Last")],
+    "one-shot values",
+  )
+  require_ok(
+    paths ==
+    ["$['store']['book'][0]['title']", "$['store']['book'][2]['title']"],
+    "normalized paths",
+  )
+  require_ok(first == Some(Json::string("Chen")) && has_it, "first and exists")
+  require_ok(
+    (try! @jsonpath.query_first("$.flag", doc)) == Some(Json::null()),
+    "present null",
+  )
+  require_ok(!(try! @jsonpath.exists("$.missing", doc)), "missing query")
+
+  let q = try! @jsonpath.parse(
+    "$.store.book[?match(@.published, '2026-[0-9]{2}-[0-9]{2}')].title",
+  )
+  let nodes = q.eval(doc)
+  require_ok(nodes.length() == 2, "compiled query node count")
+  require_ok(
+    nodes.map(fn(n) { n.value }) == titles &&
+    nodes.map(fn(n) { n.path.to_string() }) == paths,
+    "public Node fields",
+  )
+  require_ok(
+    q.eval_values(doc) == titles && q.eval_paths(doc) == paths,
+    "compiled conveniences",
+  )
+  let doc2 = try! @json.parse(
+    "{\"store\":{\"book\":[{\"published\":\"2026-08-01\",\"title\":\"Again\"}]}}",
+  )
+  require_ok(q.eval_values(doc2) == [Json::string("Again")], "compiled reuse")
+  let node_path = nodes[0].path
+  require_ok(node_path.segments.length() == 4, "public path segments")
+  require_ok(
+    @jsonpath.NormalizedPath::root().push_name("a'b").push_index(0).to_string() ==
+    "$['a\\'b'][0]",
+    "public path builder",
+  )
+
+  let reg = @jsonpath.FuncRegistry::default()
+  reg.register(
+    "has_prefix",
+    [@jsonpath.FuncType::ValueType, @jsonpath.FuncType::ValueType],
+    @jsonpath.FuncType::LogicalType,
+    fn(args) {
+      match (args[0], args[1]) {
+        (
+          @jsonpath.FuncValue::Value(Some(Json::String(s))),
+          @jsonpath.FuncValue::Value(Some(Json::String(prefix))),
+        ) => @jsonpath.FuncValue::Logical(s.has_prefix(prefix))
+        _ => @jsonpath.FuncValue::Logical(false)
+      }
+    },
+  )
+  let matched = try! @jsonpath.query_values(
+    "$.store.book[?has_prefix(@.title, 'The ')].title",
+    doc,
+    registry=reg,
+  )
+  require_ok(matched == titles, "custom registry")
+  let spec = reg.get("has_prefix").unwrap()
+  require_ok(
+    spec.param_types ==
+    [@jsonpath.FuncType::ValueType, @jsonpath.FuncType::ValueType] &&
+    spec.return_type == @jsonpath.FuncType::LogicalType,
+    "public function spec",
+  )
+  let qc = try! @jsonpath.parse(
+    "$.store.book[?has_prefix(@.title, 'The ')].title",
+    registry=reg,
+  )
+  require_ok(
+    qc.eval(doc, registry=reg).map(fn(n) { n.value }) == titles,
+    "compiled registry evaluation",
+  )
+
+  // Independent subpackage and its opaque compiled Regex representation.
+  let ok1 = try! @iregexp.full_match("[0-9]{4}-[0-9]{2}-[0-9]{2}", "2026-12-24")
+  let ok2 = try! @iregexp.search("\\p{Lo}+", "MoonBit 黑客松 2026")
+  let re = try! @iregexp.compile("\\p{L}+")
+  require_ok(
+    ok1 && ok2 && !re.full_match("हिन्दी"),
+    "README I-Regexp examples",
+  )
+  require_ok(
+    re.full_match("MoonBit") &&
+    re.search("123Hello456") &&
+    !re.full_match("123"),
+    "compiled regex reuse",
+  )
+  require_ok(
+    @iregexp.is_valid_category("Lo") && @iregexp.matches_category('汉', "Lo"),
+    "public Unicode category helpers",
+  )
+  let json_error = try {
+    ignore(@jsonpath.parse("$[x]"))
+    false
+  } catch {
+    @jsonpath.JsonPathError::ParseError(pos, _) => pos == 2
+    _ => false
+  }
+  let regex_error = try {
+    ignore(@iregexp.compile("("))
+    false
+  } catch {
+    @iregexp.RegexError::UnclosedGroup(_) => true
+    _ => false
+  }
+  require_ok(json_error && regex_error, "typed errors from both packages")
+  println("CONSUMER_SMOKE_OK")
+}

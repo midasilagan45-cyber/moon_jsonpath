@@ -89,6 +89,19 @@ moon run cmd/main
 
 ---
 
+## 作为独立项目依赖 / External consumer
+
+使用当前 MoonBit toolchain 的本地 workspace（无需发布或登录）。在独立项目 `moon.mod` 中声明 `import { "midasilagan/jsonpath@0.1.0", }`，在 `moon.pkg` 导入 `"midasilagan/jsonpath" @jsonpath` 以及需要时的 `"midasilagan/jsonpath/iregexp" @iregexp`，执行 `moon work init . /absolute/path/to/moon-jsonpath`。完整 manifest 示例与离线复现见 [独立消费者验收](docs/consumer-parser.md)。
+
+```sh
+# 在库的干净副本执行，独立 consumer 目录必须尚不存在
+python3 tools/consumer_smoke.py --library . --workdir /tmp/jsonpath-consumer-smoke
+```
+
+脚本真正构建并运行四目标 consumer、测试 README API、CLI 与公开接口；不依赖远程 registry，不代表已发布 package。
+
+---
+
 ## API 使用示例 / Usage Examples
 
 ```moonbit
@@ -170,8 +183,9 @@ let ok3 = re.full_match("हिन्दी") // false: vowel signs are marks, n
 - 默认match/search共享私有有界per-registry编译缓存，保留12条目、512长度键、单项8192/总32768保守状态上界和16候选槽；大NFA不retain，原编译限制/错误false/注册覆盖原样。特定4,000行固定模式JS release约3.34×，重复动态1.85×；unique等有小幅代价，并非通用加速。该轮常规离线 **116项**，含固定CTS和五套独立holdout生成器，四目标各 **1611/1611**。
 - 带路径的纯查询新增私有单轨迹游标；仅最终 Node 物化独立路径数组，保序/重复/公开接口不变。浅层密集末段、单段、短纯参数及含filter的查询自身仍使用原直接求值，必要时完整生成纯子查询后才交给回调。固定CPU的4,000层具体路径 JS release 样本45,003.51→837.35 µs（约53.75×），30,000行稀疏路径约3.87×；并非通用加速承诺。该轮常规离线 **125项**，含固定CTS及六套独立holdout生成器，四目标各 **1900/1900**。
 - 过滤器内部纯存在测试与实际 LogicalType/ValueType 实参，不再物化无用 Node 路径；确定前缀直接读，首项或前两项归约且保留重复、Nothing/null及运行期类型切换。任何可达filter与NodesType仍完整执行回调及真实路径，既有纯值游标源码不变。固定CPU JS release 的20,000行简单存在8,572.37→3,139.44 µs，100行×1,000子项早存在12,020.33→364.82 µs（约32.95×），非通用倍数。该轮常规离线 **134项**，含固定CTS与七套独立holdout，四目标各 **2149/2149**。
-- 修复 RFC 9535 Unicode scalar 字典序：MoonBit String 默认长度优先 UTF-16 shortlex 在 ASCII 反长度和 BMP/补充平面边界的真实父版四后端均失败；采用首差标量顺序与安全前缀块，父版新328组独立oracle仅143通过，候选328/328。普通标量等价、宽结构连续标量比较与非JS SDK长度计数优化；无规范化、无身份捷径、原有回调及API不变。Native长ASCII长度计数持续守门4,918.92→794.16µs（约6.19×，特定样本），JS保留原长度计数。当前常规离线 **145项**，含固定CTS及八套独立holdout，四目标各 **2488/2488**。
-- [总体复现与既有验收](docs/validation.md)；[深层遍历](docs/deep-traversal.md)；[I-Regexp闭包和预算](docs/iregexp-robustness.md)；[正则深分组](docs/iregexp-nesting.md)；[JSONPath深逻辑/过滤/函数](docs/jsonpath-filter-depth.md)；[首值/存在性/纯值流](docs/value-stream.md)；[有界编译复用](docs/regex-cache.md)；[单轨迹路径设计](docs/path-stream.md)；[过滤器实参/存在归约](docs/filter-reduction.md)；[最新Unicode标量排序、结构比较与独立真实性能](docs/comparison.md)。
+- 修复 RFC 9535 Unicode scalar 字典序：MoonBit String 默认长度优先 UTF-16 shortlex 在 ASCII 反长度和 BMP/补充平面边界的真实父版四后端均失败；采用首差标量顺序与安全前缀块，父版新328组独立oracle仅143通过，候选328/328。普通标量等价、宽结构连续标量比较与非JS SDK长度计数优化；无规范化、无身份捷径、原有回调及API不变。Native长ASCII长度计数持续守门4,918.92→794.16µs（约6.19×，特定样本），JS保留原长度计数。该轮常规离线 **145项**，含固定CTS及八套独立holdout，四目标各 **2488/2488**。
+- 独立 consumer 本地 workspace 实际导入两个子包，四目标严格 check/build/run、原CLI及公开声明均通过。修复 RFC ValueType 参数内部 bracket 空白误接受与非 RFC 扩展函数名误接受（register/get 原接口保留，非 RFC 拼写改名后调用）；新8项父版四端各5/8，Python 独立172组父JS37/172、候选172/172。Lexer 单标量 lookahead 减少早词法失败时整输入复制，特定附300,000 emoji 的早非法查询 JS release 18,623.85→113.12µs，RSS112,104→58,856KiB；并非通用加速。一次长有效分段样本有退化，另七次复测未见持续显著回退。当前常规离线 **153项**，含固定CTS与九套独立holdout，四目标各 **2668/2668**。公开 API 声明不变。
+- [总体复现与既有验收](docs/validation.md)；[深层遍历](docs/deep-traversal.md)；[I-Regexp闭包和预算](docs/iregexp-robustness.md)；[正则深分组](docs/iregexp-nesting.md)；[JSONPath深逻辑/过滤/函数](docs/jsonpath-filter-depth.md)；[首值/存在性/纯值流](docs/value-stream.md)；[有界编译复用](docs/regex-cache.md)；[单轨迹路径设计](docs/path-stream.md)；[过滤器实参/存在归约](docs/filter-reduction.md)；[Unicode标量排序、结构比较与独立真实性能](docs/comparison.md)；[独立消费者、最新解析语法边界及长输入](docs/consumer-parser.md)。
 
 ---
 
