@@ -40,17 +40,78 @@ pub fn NormalizedPath::push_index(
 }
 
 ///|
-fn write_hex4(buf : StringBuilder, code : Int32) -> Unit {
-  let hex = "0123456789abcdef"
-  let digits : Array[Char] = []
-  for c in hex {
-    digits.push(c)
+// RFC 9535 §2.7 prescribes exactly one spelling for every C0 control.
+let normalized_control_escapes : FixedArray[String] = [
+  "\\u0000", "\\u0001", "\\u0002", "\\u0003", "\\u0004", "\\u0005", "\\u0006", "\\u0007",
+  "\\b", "\\t", "\\n", "\\u000b", "\\f", "\\r", "\\u000e", "\\u000f", "\\u0010",
+  "\\u0011", "\\u0012", "\\u0013", "\\u0014", "\\u0015", "\\u0016", "\\u0017", "\\u0018",
+  "\\u0019", "\\u001a", "\\u001b", "\\u001c", "\\u001d", "\\u001e", "\\u001f",
+]
+
+///|
+// Only ASCII control, apostrophe and backslash units need escaping. A UTF-16
+// delimiter cannot split a surrogate pair; unchanged runs can be copied as-is.
+fn write_normalized_name(buf : StringBuilder, name : String) -> Unit {
+  let len = name.length()
+  let mut begin = 0
+  let mut i = 0
+  while i < len {
+    let c = name[i].to_int()
+    if c >= 32 && c != 39 && c != 92 {
+      i += 1
+      continue
+    }
+    if i > begin {
+      buf.write_view(name[begin:i])
+    }
+    let escaped = match c {
+      39 => "\\'"
+      92 => "\\\\"
+      _ => normalized_control_escapes[c]
+    }
+    // Repeated escape units need no scalar decoding. Coalesce a run of
+    // identical units so a heavily escaped member does not append once per unit.
+    let start = i
+    i += 1
+    while i < len && name[i].to_int() == c {
+      i += 1
+    }
+    if i == start + 1 {
+      buf.write_string(escaped)
+    } else {
+      // The SDK's String::repeat writes once per repetition and allocates the
+      // entire result. Instead double a block at most six times (<=384
+      // code units), then reuse that bounded block for the rest of the run.
+      let mut count = i - start
+      let mut block = escaped
+      let mut size = 1
+      while count > 1 && size < 64 {
+        if (count & 1) == 1 {
+          buf.write_string(block)
+        }
+        count = count >> 1
+        block = block + block
+        size = size * 2
+      }
+      for _ in 0..<count {
+        buf.write_string(block)
+      }
+    }
+    begin = i
   }
-  buf.write_char(digits[(code >> 12) & 0xF])
-  buf.write_char(digits[(code >> 8) & 0xF])
-  buf.write_char(digits[(code >> 4) & 0xF])
-  buf.write_char(digits[code & 0xF])
+  if begin == 0 {
+    buf.write_string(name)
+  } else if begin < len {
+    buf.write_view(name[begin:len])
+  }
 }
+
+///|
+// Common array positions can be emitted as a complete segment without
+// a temporary decimal string or three separate builder operations.
+let single_digit_index_segments : FixedArray[String] = [
+  "[0]", "[1]", "[2]", "[3]", "[4]", "[5]", "[6]", "[7]", "[8]", "[9]",
+]
 
 ///|
 /// Format a NormalizedPath according to RFC 9535 §2.7 canonical single-quoted form.
@@ -59,30 +120,17 @@ pub fn NormalizedPath::to_string(self : NormalizedPath) -> String {
   buf.write_char('$')
   for seg in self.segments {
     match seg {
-      PathSegment::Index(i) => {
-        buf.write_char('[')
-        buf.write_string(i.to_string())
-        buf.write_char(']')
-      }
+      PathSegment::Index(i) =>
+        if i.reinterpret_as_uint() < 10U {
+          buf.write_string(single_digit_index_segments[i])
+        } else {
+          buf.write_char('[')
+          buf.write_string(i.to_string())
+          buf.write_char(']')
+        }
       PathSegment::Name(name) => {
         buf.write_string("['")
-        for c in name {
-          let cp = c.to_int()
-          match c {
-            '\b' => buf.write_string("\\b")
-            '\f' => buf.write_string("\\f")
-            '\n' => buf.write_string("\\n")
-            '\r' => buf.write_string("\\r")
-            '\t' => buf.write_string("\\t")
-            '\'' => buf.write_string("\\'")
-            '\\' => buf.write_string("\\\\")
-            _ if cp >= 0x00 && cp <= 0x1F => {
-              buf.write_string("\\u")
-              write_hex4(buf, cp)
-            }
-            _ => buf.write_char(c)
-          }
-        }
+        write_normalized_name(buf, name)
         buf.write_string("']")
       }
     }

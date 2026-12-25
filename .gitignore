@@ -38,3 +38,6 @@ __pycache__/
 
 # Independent mixed-query ordered callback barriers
 /generated_mixed_barrier_oracle_test.mbt
+
+# Independent RFC normalized-path encoding and public re-selection oracle
+/generated_normalized_path_holdout_test.mbt
