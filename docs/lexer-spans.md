@@ -75,5 +75,20 @@ Unicode, escapes, wide unions and deep functions:
 
     taskset -c 3 python3 tools/benchmark_parser_spans.py --base 31c9d7b --out /tmp/parser-spans
 
-See the separately retained local audit report for observed medians,
-including losses. Timing is not an official contest score.
+## Measured scope and tradeoffs
+
+The isolated parser candidate `f5b5022` and stable `31c9d7b` were measured
+in randomized, paired JS/Native processes. Across 30 workloads on each
+backend, 58 of 60 initial paired medians favored the candidate. The two
+unfavorable JS controls (wide numeric union 0.895×, short invalid escape
+0.983×) were retested with 13 pairs: 1.006× and 1.109× respectively. Both
+initial losses are retained; neither establishes a universal speedup.
+Dense escapes improved 1.33× JS / 1.31× Native, and a long astral literal
+11.21× / 4.39× in the isolated parser workload. A 70,000-scalar stress
+query parsed 180 times reduced measured Node peak RSS 185,876→52,028 KiB
+and elapsed time 392.88→92.44 ms; Native time 95.05→21.61 ms, with no
+meaningful peak RSS change. Actual Native CLI paired medians for long
+ASCII, astral and invalid escape inputs were 1.25×, 1.11× and 1.14×;
+JSON Lines was near unchanged. These are measured workloads, not contest
+scores or general performance guarantees. The released combined version
+was separately checked across all four backends and independent consumers.

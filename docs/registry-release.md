@@ -1,5 +1,13 @@
 # Registry release / 包发布与独立安装验证
 
+## 0.2.1
+
+- 包：`midasilagan45-cyber/jsonpath@0.2.1`，2026-12-25 15:21:54（北京时间）正式公开发布（HTTP 200）。0.2.0、0.1.1、0.1.0 均未撤回。
+- 发行源码：[99698158da09a23c6c64b61d8b7ef61f80e38f34](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/99698158da09a23c6c64b61d8b7ef61f80e38f34)。注册表与包 SHA-256 `014520ec2fe82494af4975894cd3a2bbc258d1abe186f51d2ca10f54f14ca019`（225条目、378988字节）。
+- 修复非 RFC 的宿主孤立 UTF-16 代理码元被接受的问题，保留合法标量和错误位置；优化长查询词法前缀及无回调的单成员比较首值/存在性查询。具体适用范围、复现和不利场景见 [lexer](lexer-spans.md) 与 [first/exists](callback-free-first.md)。公开接口不变。
+- 同一发行提交的完整本地矩阵 JS/Wasm/Wasm-GC/Native 各 4642/4642，旧 CLI 240/240、JSON Lines 138/138、长 Unicode CLI 54/54，两独立消费应用四端通过。[正式 GitHub CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/51746666111) 四端成功，真实日志各 215/215。
+- 无凭据新环境实际执行 `moon add midasilagan45-cyber/jsonpath@0.2.1`，从公共注册表下载；独立应用四后端 check/run 均输出 `CONSUMER_SMOKE_OK`，包含公开 API 的 Unicode 孤立代理精确拒绝和4096标量键首值/存在性检查。
+
 ## 0.2.0
 
 - 包：`midasilagan45-cyber/jsonpath@0.2.0`，2026-12-25 14:35:25（北京时间）正式公开发布（HTTP 200）；0.1.0、0.1.1 仍可安装且未撤回。
@@ -31,7 +39,7 @@
 
 ```sh
 moon view midasilagan45-cyber/jsonpath --json
-moon add midasilagan45-cyber/jsonpath@0.2.0
+moon add midasilagan45-cyber/jsonpath@0.2.1
 ```
 
 在 `moon.pkg` 导入：
