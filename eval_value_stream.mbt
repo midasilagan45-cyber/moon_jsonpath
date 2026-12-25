@@ -1,7 +1,7 @@
 ///|
 // Filters are the only selectors that can evaluate a logical expression or
-// invoke a user registry extension. If any segment has one, keep the
-// existing breadth-by-segment materialization and all of its callbacks.
+// invoke a user registry extension. Pure streams never contain a filter;
+// mixed queries materialize every filter barrier in breadth-by-segment order.
 fn filter_free_segments(segments : Array[Segment]) -> Bool {
   for segment in segments {
     if segment_has_filter(segment) {

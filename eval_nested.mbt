@@ -122,36 +122,19 @@ fn FilterSession::segments(
       return
     }
     let segment = segments[index]
-    let next_nodes : Array[Node] = []
-    // A segment without filters cannot re-enter logical evaluation.
     if !segment_has_filter(segment) {
-      match segment {
-        Segment::Child(selectors) =>
-          for node in nodes {
-            for sel in selectors {
-              eval_selector(
-                sel,
-                node.value,
-                node.path,
-                self.root,
-                self.registry,
-                next_nodes,
-              )
-            }
-          }
-        Segment::Descendant(selectors) =>
-          for node in nodes {
-            eval_descendant(
-              selectors,
-              node,
-              self.root,
-              self.registry,
-              next_nodes,
-            )
-          }
-      }
-      self.segments(segments, index + 1, next_nodes, done)
+      let end = pure_span_end(segments, index)
+      let next_nodes = eval_pure_path_span(
+        segments,
+        index,
+        end,
+        nodes,
+        self.root,
+        self.registry,
+      )
+      self.segments(segments, end, next_nodes, done)
     } else {
+      let next_nodes : Array[Node] = []
       self.nodes(segment, nodes, 0, next_nodes, fn() {
         self.segments(segments, index + 1, next_nodes, done)
       })
@@ -425,6 +408,10 @@ fn FilterSession::function_args(
   done : (FuncValue) -> Unit,
 ) -> Unit {
   self.jobs.push(fn() {
+    if spec.param_types.length() != args.length() {
+      self.deliver(FuncValue::Value(None), done)
+      return
+    }
     if index == args.length() {
       self.deliver((spec.invoke)(evaluated), done)
       return

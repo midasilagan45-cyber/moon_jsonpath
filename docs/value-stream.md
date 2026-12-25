@@ -1,6 +1,6 @@
 # 首值、存在性与纯值流 / First match, existence and value-only traversal
 
-本页保留64a85ce历史验收。后续默认正则函数有界编译复用与最新1611项矩阵见 [regex-cache.md](regex-cache.md)。
+本页保留64a85ce历史验收。混合 filter 查询的更新见 [有序回调屏障](mixed-filter-barriers.md)：现在完整执行每个 filter 屏障，但可省去顶层路径并仅在最后屏障之后的纯后缀早停。原本的“任何 filter 全部回退”仅描述该历史修订。后续默认正则函数有界编译复用与最新1611项矩阵见 [regex-cache.md](regex-cache.md)。
 
 该轮直接基于 f15a723。此前 query_first 与 exists 总是先运行完整 Query::eval、构造全部 Node 和规范化路径，再取首值或判断非空；eval_values 也先物化这些路径。它们在合法输入上的结果本来正确，本轮是**按真实基准驱动的优化**，不是修改 RFC 语义或替换公开 API。
 

@@ -9,24 +9,30 @@ fn path_is_single_child(selectors : Array[Selector]) -> Bool {
 // child-only queries ending in fan-out, the final output dominates and the
 // direct loops avoid per-selection continuation overhead. A descendant is
 // not necessarily shallow even when there are few query segments.
-fn path_stream_eligible(segments : Array[Segment]) -> Bool {
-  if segments.length() <= 1 {
+fn path_span_eligible(
+  segments : Array[Segment],
+  start : Int32,
+  end : Int32,
+) -> Bool {
+  if end - start <= 1 {
     return false
   }
-  if segments.length() <= 8 &&
-    segments[segments.length() - 1] is Segment::Child(selectors) &&
+  if end - start <= 8 &&
+    segments[end - 1] is Segment::Child(selectors) &&
     !path_is_single_child(selectors) {
-    let mut has_descent = false
-    for segment in segments {
-      if segment is Segment::Descendant(_) {
-        has_descent = true
-        break
+    for i in start..<end {
+      if segments[i] is Segment::Descendant(_) {
+        return true
       }
     }
-    if !has_descent {
-      return false
-    }
+    return false
   }
+  true
+}
+
+///|
+fn path_stream_eligible(segments : Array[Segment]) -> Bool {
+  path_span_eligible(segments, 0, segments.length()) &&
   filter_free_segments(segments)
 }
 
@@ -261,12 +267,17 @@ fn start_path_stage(
 }
 
 ///|
-fn collect_path_stream(segments : Array[Segment], root : Json) -> Array[Node] {
-  let trail : Array[PathSegment] = []
+fn collect_path_span(
+  segments : Array[Segment],
+  start : Int32,
+  end : Int32,
+  root : Json,
+  trail : Array[PathSegment],
+  out : Array[Node],
+) -> Unit {
   let pending : Array[ResumePathStage] = []
-  let out : Array[Node] = []
-  for value = root, index = 0 {
-    if index == segments.length() {
+  for value = root, index = start {
+    if index == end {
       // No suspended stages means this is the last result. In this case
       // ownership of the otherwise-private trail can be transferred safely.
       if pending.is_empty() {
@@ -304,5 +315,11 @@ fn collect_path_stream(segments : Array[Segment], root : Json) -> Array[Node] {
       None => break
     }
   }
+}
+
+///|
+fn collect_path_stream(segments : Array[Segment], root : Json) -> Array[Node] {
+  let out : Array[Node] = []
+  collect_path_span(segments, 0, segments.length(), root, [], out)
   out
 }

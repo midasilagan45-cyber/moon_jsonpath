@@ -35,3 +35,6 @@ __pycache__/
 # Independent Unicode 17 scalar/regex/JSONPath differential corpus
 /iregexp/generated_unicode_integrity_holdout_test.mbt
 /generated_regex_integrity_holdout_test.mbt
+
+# Independent mixed-query ordered callback barriers
+/generated_mixed_barrier_oracle_test.mbt

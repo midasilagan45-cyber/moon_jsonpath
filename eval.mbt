@@ -402,6 +402,84 @@ fn eval_selector(
 }
 
 ///|
+fn eval_path_stage(
+  seg : Segment,
+  current : Array[Node],
+  root : Json,
+  registry : FuncRegistry,
+  next : Array[Node],
+  depth~ : Int32 = 0,
+) -> Unit {
+  match seg {
+    Segment::Child(selectors) =>
+      for node in current {
+        for sel in selectors {
+          eval_selector(
+            sel,
+            node.value,
+            node.path,
+            root,
+            registry,
+            next,
+            depth~,
+          )
+        }
+      }
+    Segment::Descendant(selectors) =>
+      for node in current {
+        eval_descendant(selectors, node, root, registry, next, depth~)
+      }
+  }
+}
+
+///|
+// A filter-containing segment is a barrier, including all other selectors
+// in that segment. Pure spans start only after the preceding barrier has
+// completed; never interleave their consumers with callbacks.
+fn pure_span_end(segments : Array[Segment], start : Int32) -> Int32 {
+  let mut i = start
+  while i < segments.length() && !segment_has_filter(segments[i]) {
+    i += 1
+  }
+  i
+}
+
+///|
+fn eval_pure_path_span(
+  segments : Array[Segment],
+  start : Int32,
+  end : Int32,
+  input : Array[Node],
+  root : Json,
+  registry : FuncRegistry,
+) -> Array[Node] {
+  if path_span_eligible(segments, start, end) {
+    let out : Array[Node] = []
+    for node in input {
+      collect_path_span(
+        segments,
+        start,
+        end,
+        node.value,
+        node.path.segments.copy(),
+        out,
+      )
+    }
+    return out
+  }
+  let mut current = input
+  for i in start..<end {
+    let next : Array[Node] = []
+    eval_path_stage(segments[i], current, root, registry, next)
+    current = next
+    if current.is_empty() {
+      break
+    }
+  }
+  current
+}
+
+///|
 fn eval_segments(
   segments : Array[Segment],
   start_node : Node,
@@ -410,31 +488,21 @@ fn eval_segments(
   depth~ : Int32 = 0,
 ) -> Array[Node] {
   let mut current : Array[Node] = [start_node]
-  for seg in segments {
-    let next : Array[Node] = []
-    match seg {
-      Segment::Child(selectors) =>
-        for node in current {
-          for sel in selectors {
-            eval_selector(
-              sel,
-              node.value,
-              node.path,
-              root,
-              registry,
-              next,
-              depth~,
-            )
-          }
-        }
-      Segment::Descendant(selectors) =>
-        for node in current {
-          eval_descendant(selectors, node, root, registry, next, depth~)
-        }
+  let mut i = 0
+  while i < segments.length() && !current.is_empty() {
+    let end = if i + 1 < segments.length() {
+      pure_span_end(segments, i)
+    } else {
+      i
     }
-    current = next
-    if current.length() == 0 {
-      break
+    if end > i + 1 {
+      current = eval_pure_path_span(segments, i, end, current, root, registry)
+      i = end
+    } else {
+      let next : Array[Node] = []
+      eval_path_stage(segments[i], current, root, registry, next, depth~)
+      current = next
+      i += 1
     }
   }
   current
@@ -519,8 +587,16 @@ fn eval_function_call(
     Some(s) => s
     None => return FuncValue::Value(None)
   }
+  if spec.param_types.length() != args.length() {
+    return FuncValue::Value(None)
+  }
   let evaluated : Array[FuncValue] = []
   for i = 0; i < args.length(); i = i + 1 {
+    // Registry metadata may be supplied by a different host than the
+    // parser's registry, and earlier callbacks can mutate its type array.
+    if spec.param_types.length() != args.length() {
+      return FuncValue::Value(None)
+    }
     let expected = spec.param_types[i]
     let arg_val = match args[i] {
       FunctionArg::Literal(j) => FuncValue::Value(Some(j))
@@ -570,7 +646,11 @@ fn eval_function_call(
     }
     evaluated.push(arg_val)
   }
-  (spec.invoke)(evaluated)
+  if spec.param_types.length() == args.length() {
+    (spec.invoke)(evaluated)
+  } else {
+    FuncValue::Value(None)
+  }
 }
 
 ///|
@@ -739,6 +819,8 @@ fn eval_logical(
 ///|
 /// Evaluate this compiled JSONPath query against a root JSON value, returning matched nodes
 /// (each containing its JSON value and RFC 9535 §2.7 Normalized Path).
+/// The runtime registry supplies extensions; a missing name or mismatched
+/// argument count yields Nothing rather than invoking an incompatible function.
 pub fn Query::eval(
   self : Query,
   root : Json,
@@ -765,7 +847,7 @@ pub fn Query::eval_values(
   if filter_free_segments(self.segments) {
     collect_value_stream(self.segments, root)
   } else {
-    self.eval(root, registry~).map(fn(n) { n.value })
+    eval_mixed_values(self.segments, root, registry, self.segments.length())
   }
 }
 
@@ -820,14 +902,7 @@ pub fn query_first(
   if filter_free_segments(compiled.segments) {
     return ValueQueryCursor::new(compiled.segments, root).next()
   }
-  // Full evaluation is intentional when a filter can invoke a registry
-  // extension. Even a later match may have observable callbacks.
-  let nodes = compiled.eval(root, registry~)
-  if nodes.length() > 0 {
-    Some(nodes[0].value)
-  } else {
-    None
-  }
+  first_after_filters(compiled.segments, root, registry)
 }
 
 ///|
@@ -841,6 +916,6 @@ pub fn exists(
   if filter_free_segments(compiled.segments) {
     ValueQueryCursor::new(compiled.segments, root).next() is Some(_)
   } else {
-    compiled.eval(root, registry~).length() > 0
+    first_after_filters(compiled.segments, root, registry) is Some(_)
   }
 }
