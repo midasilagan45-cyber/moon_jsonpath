@@ -413,7 +413,7 @@ fn FilterSession::function_args(
       return
     }
     if index == args.length() {
-      self.deliver((spec.invoke)(evaluated), done)
+      self.deliver(invoke_checked(spec, evaluated), done)
       return
     }
     self.function_arg(args[index], spec.param_types[index], current, fn(value) {

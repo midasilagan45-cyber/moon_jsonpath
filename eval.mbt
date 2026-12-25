@@ -646,10 +646,15 @@ fn eval_function_call(
     }
     evaluated.push(arg_val)
   }
-  if spec.param_types.length() == args.length() {
-    (spec.invoke)(evaluated)
+  // A single bare @/$ query is converted to the requested type without
+  // evaluating any host callback; its runtime signature cannot have changed
+  // between the checked read and invocation.
+  if args.length() == 1 &&
+    args[0] is FunctionArg::FilterQuery(query) &&
+    query.segments.is_empty() {
+    invoke_result_checked(spec, evaluated)
   } else {
-    FuncValue::Value(None)
+    invoke_checked(spec, evaluated)
   }
 }
 
@@ -820,7 +825,8 @@ fn eval_logical(
 /// Evaluate this compiled JSONPath query against a root JSON value, returning matched nodes
 /// (each containing its JSON value and RFC 9535 §2.7 Normalized Path).
 /// The runtime registry supplies extensions; a missing name or mismatched
-/// argument count yields Nothing rather than invoking an incompatible function.
+/// argument count or value type yields Nothing instead of invoking an incompatible
+/// function. An incompatible callback result likewise yields Nothing.
 pub fn Query::eval(
   self : Query,
   root : Json,

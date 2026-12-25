@@ -26,6 +26,48 @@ pub struct FuncSpec {
 }
 
 ///|
+// Guard host callback boundaries after argument evaluation. A runtime
+// registry can differ from the parsing registry, and its public parameter
+// array can be modified by an earlier callback. Nothing is still a valid
+// ValueType value; a mismatched type is not passed to the host.
+#inline
+fn func_value_has_type(value : FuncValue, expected : FuncType) -> Bool {
+  match (value, expected) {
+    (Value(_), ValueType) | (Logical(_), LogicalType) | (Nodes(_), NodesType) =>
+      true
+    _ => false
+  }
+}
+
+///|
+fn invoke_checked(spec : FuncSpec, values : Array[FuncValue]) -> FuncValue {
+  let len = values.length()
+  if spec.param_types.length() != len {
+    return FuncValue::Value(None)
+  }
+  for i in 0..<len {
+    if !func_value_has_type(values[i], spec.param_types[i]) {
+      return FuncValue::Value(None)
+    }
+  }
+  invoke_result_checked(spec, values)
+}
+
+///|
+#inline
+fn invoke_result_checked(
+  spec : FuncSpec,
+  values : Array[FuncValue],
+) -> FuncValue {
+  let result = (spec.invoke)(values)
+  if func_value_has_type(result, spec.return_type) {
+    result
+  } else {
+    FuncValue::Value(None)
+  }
+}
+
+///|
 /// Registry holding the 5 RFC 9535 built-in functions plus any user-defined custom extensions.
 pub struct FuncRegistry {
   funcs : Map[String, FuncSpec]

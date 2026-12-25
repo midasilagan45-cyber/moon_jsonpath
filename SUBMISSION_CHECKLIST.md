@@ -6,16 +6,16 @@
 
 ## 可复现的交付证据
 
-截至 2026-12-25，公开实用查询CLI与独立审计应用 [ffcd71b](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/ffcd71b116124c7a2a069051e1757736c6e0fd85) 已核对；在该版本基础上集成混合filter有序回调屏障，完成以下本地工程验证。新提交的公开接收及赛事验收状态另行核对：
+截至 2026-12-25，公开混合filter有序回调屏障 [af6e6f4](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/af6e6f48e2f1e92bd7706c271272748ad15d8732) 已核对；在该版本基础上验证运行时函数类型契约，完成以下本地工程验证。新提交的公开接收及赛事验收状态另行核对：
 
 - [x] 主要实现语言为 MoonBit；运行时无外部软件包依赖。
 - [x] 公开仓库保留连续提交历史，历次优化与取舍有独立记录。
 - [x] 双语 README、可运行的 `cmd/main` 固定演示、`cmd/query` 实用查询CLI和API使用示例。
-- [x] 常规离线测试各 190/190；严格静态检查和格式检查通过。
-- [x] 生成固定上游测试与独立离线测试后，JS、Wasm、Wasm-GC、Native 各 3,426/3,426 通过。
+- [x] 常规离线测试各 193/193；严格静态检查和格式检查通过。
+- [x] 生成固定上游测试与独立离线测试后，JS、Wasm、Wasm-GC、Native 各 3,429/3,429 通过。
 - [x] 独立外部 consumer 的真实模块导入、严格 check/build/run 与原 CLI 演示四目标通过；公开包接口摘要未变。
 - [x] 实际CLI进程四目标 240/240（含文件/stdin、JSON/查询诊断、Unicode、Null/缺值及输入限制）；独立日志/配置审计 consumer 四目标实际 check/build/run/report 通过。详见 [CLI 可复现验收](docs/query-cli.md)。
-- [x] 外部基准、固定输入、正确性检查、失败原型和性能权衡见 [验证记录](docs/validation.md)、[Unicode 正则验证](docs/iregexp-unicode-integrity.md) 与 [混合查询有序屏障](docs/mixed-filter-barriers.md)。
+- [x] 外部基准、固定输入、正确性检查、失败原型和性能权衡见 [验证记录](docs/validation.md)、[Unicode 正则验证](docs/iregexp-unicode-integrity.md) 、[混合查询有序屏障](docs/mixed-filter-barriers.md) 与 [运行时类型契约](docs/runtime-type-contract.md)。
 - [x] 开发过程中的生成器与基准可复现；不会把本地测试结果宣称为比赛评分或官方认证。
 
 ```sh
