@@ -76,6 +76,22 @@ priv enum EqualityFrame {
 }
 
 ///|
+// None asks the iterative structural evaluator to visit a pair of containers.
+// Scalars, including mismatched types, can be compared without a frame.
+fn scalar_json_equal(a : Json, b : Json) -> Bool? {
+  match (a, b) {
+    (Json::Null, Json::Null)
+    | (Json::True, Json::True)
+    | (Json::False, Json::False) => Some(true)
+    (Json::Number(x, ..), Json::Number(y, ..)) => Some(x == y)
+    (Json::String(x), Json::String(y)) => Some(x == y)
+    (Json::Array(_), Json::Array(_)) | (Json::Object(_), Json::Object(_)) =>
+      None
+    _ => Some(false)
+  }
+}
+
+///|
 /// Deep structural equality of JSON values per RFC 9535 §2.3.5.2.2.
 fn json_equal(a : Json, b : Json) -> Bool {
   // Each frame is a cursor over one pair of containers. Unlike pushing all
@@ -121,28 +137,48 @@ fn json_equal(a : Json, b : Json) -> Bool {
     while pending.last() is Some(frame) {
       match frame {
         Arrays(cursor) => {
-          let i = cursor.index
-          if i < cursor.lhs.length() {
+          // Scan scalar siblings together; only a nested container pair
+          // needs to suspend this cursor and return to the outer DFS.
+          while cursor.index < cursor.lhs.length() {
+            let i = cursor.index
             cursor.index = i + 1
-            next = Some((cursor.lhs[i], cursor.rhs[i]))
-            if cursor.index == cursor.lhs.length() {
-              ignore(pending.pop())
+            let x = cursor.lhs[i]
+            let y = cursor.rhs[i]
+            match scalar_json_equal(x, y) {
+              Some(true) => ()
+              Some(false) => return false
+              None => {
+                next = Some((x, y))
+                if cursor.index == cursor.lhs.length() {
+                  ignore(pending.pop())
+                }
+                break
+              }
             }
+          }
+          if next is Some(_) {
             break
           }
         }
-        Objects(cursor, other) =>
-          match cursor.next() {
-            Some((key, x)) =>
-              match other.get(key) {
-                Some(y) => {
-                  next = Some((x, y))
-                  break
+        Objects(cursor, other) => {
+          while cursor.next() is Some((key, x)) {
+            match other.get(key) {
+              Some(y) =>
+                match scalar_json_equal(x, y) {
+                  Some(true) => ()
+                  Some(false) => return false
+                  None => {
+                    next = Some((x, y))
+                    break
+                  }
                 }
-                None => return false
-              }
-            None => ()
+              None => return false
+            }
           }
+          if next is Some(_) {
+            break
+          }
+        }
       }
       ignore(pending.pop())
     }
@@ -158,6 +194,11 @@ fn json_equal(a : Json, b : Json) -> Bool {
 fn cmp_eq(lhs : Json?, rhs : Json?) -> Bool {
   match (lhs, rhs) {
     (None, None) => true
+    (Some(Json::Null), Some(Json::Null))
+    | (Some(Json::True), Some(Json::True))
+    | (Some(Json::False), Some(Json::False)) => true
+    (Some(Json::Number(a, ..)), Some(Json::Number(b, ..))) => a == b
+    (Some(Json::String(a)), Some(Json::String(b))) => a == b
     (Some(a), Some(b)) => json_equal(a, b)
     _ => false
   }
@@ -168,8 +209,21 @@ fn cmp_eq(lhs : Json?, rhs : Json?) -> Bool {
 fn cmp_lt(lhs : Json?, rhs : Json?) -> Bool {
   match (lhs, rhs) {
     (Some(Json::Number(a, ..)), Some(Json::Number(b, ..))) => a < b
-    (Some(Json::String(a)), Some(Json::String(b))) => a < b
+    (Some(Json::String(a)), Some(Json::String(b))) =>
+      scalar_string_compare(a, b) < 0
     _ => false
+  }
+}
+
+///|
+// Use a single scalar comparison for <= / >= rather than first ordering
+// and then traversing the same strings again for equality.
+fn cmp_le(lhs : Json?, rhs : Json?) -> Bool {
+  match (lhs, rhs) {
+    (Some(Json::Number(a, ..)), Some(Json::Number(b, ..))) => a <= b
+    (Some(Json::String(a)), Some(Json::String(b))) =>
+      scalar_string_compare(a, b) <= 0
+    _ => cmp_eq(lhs, rhs)
   }
 }
 
@@ -179,9 +233,9 @@ fn eval_cmp(lhs : Json?, op : CmpOp, rhs : Json?) -> Bool {
     CmpOp::Eq => cmp_eq(lhs, rhs)
     CmpOp::Ne => !cmp_eq(lhs, rhs)
     CmpOp::Lt => cmp_lt(lhs, rhs)
-    CmpOp::Le => cmp_lt(lhs, rhs) || cmp_eq(lhs, rhs)
+    CmpOp::Le => cmp_le(lhs, rhs)
     CmpOp::Gt => cmp_lt(rhs, lhs)
-    CmpOp::Ge => cmp_lt(rhs, lhs) || cmp_eq(lhs, rhs)
+    CmpOp::Ge => cmp_le(rhs, lhs)
   }
 }
 

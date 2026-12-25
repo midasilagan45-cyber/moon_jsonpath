@@ -32,6 +32,26 @@ pub struct FuncRegistry {
 }
 
 ///|
+// The existing direct Char loop is competitive on JS; the current SDK's
+// char_length uses a faster long-string path on Native/Wasm.
+#cfg(target="js")
+#inline
+fn jsonpath_scalar_length(s : String) -> Int32 {
+  let mut count = 0
+  for _c in s {
+    count += 1
+  }
+  count
+}
+
+///|
+#cfg(not(target="js"))
+#inline
+fn jsonpath_scalar_length(s : String) -> Int32 {
+  s.char_length()
+}
+
+///|
 /// Create a registry pre-populated with all 5 RFC 9535 §2.4.4–2.4.8 standard functions:
 /// `length`, `count`, `match`, `search`, and `value`.
 pub fn FuncRegistry::default() -> FuncRegistry {
@@ -42,13 +62,10 @@ pub fn FuncRegistry::default() -> FuncRegistry {
   // RFC 9535 §2.4.4: length(ValueType) -> ValueType
   reg.register("length", [FuncType::ValueType], FuncType::ValueType, fn(args) {
     match args[0] {
-      FuncValue::Value(Some(Json::String(s))) => {
-        let mut count = 0
-        for _c in s {
-          count += 1
-        }
-        FuncValue::Value(Some(Json::number(count.to_double())))
-      }
+      FuncValue::Value(Some(Json::String(s))) =>
+        FuncValue::Value(
+          Some(Json::number(jsonpath_scalar_length(s).to_double())),
+        )
       FuncValue::Value(Some(Json::Array(arr))) =>
         FuncValue::Value(Some(Json::number(arr.length().to_double())))
       FuncValue::Value(Some(Json::Object(obj))) =>

@@ -1,6 +1,6 @@
 # 过滤器的存在性与实参归约 / Filter-query presence and argument reduction
 
-本轮直接基于 370520da665ecf4e747ffeb06cf07c09a7cc553b。此前 `TestExpr::FilterQuery` 总是完整生成 Node 数组再判断非空；`FunctionArg::FilterQuery` 也总先生成 Node，再根据实际函数签名转换成 NodesType、LogicalType 或 ValueType。这在 RFC 9535 结果上原本正确，但诸如 `$[?@.flag]`、`$[?length(@.name)>0]` 逐行重复创建无用路径，而 `$[?@.items[*].hit]` 即使第一项已证明存在也仍遍历整个纯子查询。本轮优化的是过滤器内部真正的消费需求，而不是再次改变公开路径表示或正则引擎。
+本页保留715356a第九轮验收；随后Unicode标量排序与结构比较修正（最新2488项矩阵）见 [comparison.md](comparison.md)。本轮直接基于 370520da665ecf4e747ffeb06cf07c09a7cc553b。此前 `TestExpr::FilterQuery` 总是完整生成 Node 数组再判断非空；`FunctionArg::FilterQuery` 也总先生成 Node，再根据实际函数签名转换成 NodesType、LogicalType 或 ValueType。这在 RFC 9535 结果上原本正确，但诸如 `$[?@.flag]`、`$[?length(@.name)>0]` 逐行重复创建无用路径，而 `$[?@.items[*].hit]` 即使第一项已证明存在也仍遍历整个纯子查询。本轮优化的是过滤器内部真正的消费需求，而不是再次改变公开路径表示或正则引擎。
 
 ## 语义依据 / Semantics
 
