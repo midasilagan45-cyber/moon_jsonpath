@@ -12,7 +12,7 @@
 name = "local/jsonpath-consumer-smoke"
 version = "0.1.0"
 import {
-  "midasilagan45-cyber/jsonpath@0.1.0",
+  "midasilagan45-cyber/jsonpath@0.1.1",
 }
 preferred_target = "wasm-gc"
 ```

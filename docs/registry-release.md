@@ -1,6 +1,14 @@
 # Registry release / 包发布与独立安装验证
 
-## 0.1.0
+## 0.1.1
+
+- 包：`midasilagan45-cyber/jsonpath@0.1.1`，2026-12-25 14:15:16（北京时间）正式公开发布，HTTP 200；注册表同时确认 0.1.0 未撤回。
+- 版本源码：[f9001ce17e2571aff182c2527bebf78daef11a07](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/f9001ce17e2571aff182c2527bebf78daef11a07)；实际注册表与包校验和 SHA-256 `8e1e9fd38ee933096536ebf50ee2ed4641501b029478af6d03a8a9914f4316cb`（200条目、334883字节）。
+- 规范化路径批量输出，完整同条件性能收益及短键回退：[对照报告](normalized-path-formatting.md)。公开 API 不变。
+- 实际完整验收四后端各 3662/3662，CLI 240/240，两独立外部应用四目标成功。[正式 GitHub CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/51737951794) 四端 check/build/test 成功，日志确认常规 198/198 每端。
+- 匿名新环境执行 `moon add midasilagan45-cyber/jsonpath@0.1.1`，从正式公共注册表下载后，JS、Wasm、Wasm-GC、Native 独立应用全部实际 check/run，均输出 `CONSUMER_SMOKE_OK`。不依赖本地 workspace 或登录凭据。
+
+## 0.1.0（历史发行版）
 
 - 包：`midasilagan45-cyber/jsonpath@0.1.0`，Apache-2.0，公开发布。
 - 源版本：[8385bbe36b8ebf40a6de318e7a621a310a0248fa](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/8385bbe36b8ebf40a6de318e7a621a310a0248fa)。
