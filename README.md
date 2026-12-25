@@ -4,7 +4,7 @@
 [![RFC 9535](https://img.shields.io/badge/RFC-9535%20JSONPath-blue)](https://www.rfc-editor.org/rfc/rfc9535)
 [![RFC 9485](https://img.shields.io/badge/RFC-9485%20I--Regexp-teal)](https://www.rfc-editor.org/rfc/rfc9485)
 [![License](https://img.shields.io/badge/License-Apache--2.0-green)](LICENSE)
-[![Mooncakes](https://img.shields.io/badge/Mooncakes-registry-blue)](docs/registry-release.md)
+[![Mooncakes 0.2.6](https://img.shields.io/badge/Mooncakes-0.2.6-blue)](docs/registry-release.md)
 [![MoonBit CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/workflows/ci.yml/badge.svg)](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/workflows/ci.yml)
 
 MoonBit 的 JSONPath 查询库，支持 [RFC 9535](https://www.rfc-editor.org/rfc/rfc9535) 语法。可以直接查询标准库 `Json`；返回值、对应路径、首个结果或是否存在均有独立接口。`iregexp/` 子包可以单独使用，实现 [RFC 9485](https://www.rfc-editor.org/rfc/rfc9485) 的 I-Regexp 匹配。
