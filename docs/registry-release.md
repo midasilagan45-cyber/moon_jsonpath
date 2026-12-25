@@ -1,5 +1,13 @@
 # Registry release / 包发布与独立安装验证
 
+## 0.2.2
+
+- 包：`midasilagan45-cyber/jsonpath@0.2.2`，2026-12-25 15:47:39（北京时间）正式公开发布（HTTP 200）。0.2.1、0.2.0、0.1.1、0.1.0 均未撤回。
+- 发行源码：[52306e16ec5ca7432f90e71356a282ddfb1491ab](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/52306e16ec5ca7432f90e71356a282ddfb1491ab)。注册表与包 SHA-256 `10ba7e6a43744f25fd7b742d9492ab75dc7b7581917078cfc6fefd14d647bf12`（228条目、382091字节）。
+- [I-Regexp 模式标量边界](iregexp-pattern-scalars.md)：拒绝孤立宿主 UTF-16 代理码元作为模式；保留合法成对字符、错误类型、公共接口以及原匹配引擎。本补丁仅为标准正确性修复。
+- 发行快照完整本地四端各4644/4644；CLI 240+138+54=432/432，两套独立消费者四端通过。[正式 GitHub CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/51750021280) 四端成功，实际日志各217/217。
+- 从无登录凭据的新环境 `moon add midasilagan45-cyber/jsonpath@0.2.2` 实际下载安装，四目标 check/run 都输出 `CONSUMER_SMOKE_OK`，包含正则原始非法代理拒绝的精确错误位置，以及合法补充平面匹配。
+
 ## 0.2.1
 
 - 包：`midasilagan45-cyber/jsonpath@0.2.1`，2026-12-25 15:21:54（北京时间）正式公开发布（HTTP 200）。0.2.0、0.1.1、0.1.0 均未撤回。
@@ -39,7 +47,7 @@
 
 ```sh
 moon view midasilagan45-cyber/jsonpath --json
-moon add midasilagan45-cyber/jsonpath@0.2.1
+moon add midasilagan45-cyber/jsonpath@0.2.2
 ```
 
 在 `moon.pkg` 导入：
