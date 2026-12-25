@@ -426,6 +426,13 @@ fn eval_filter_query(
   registry : FuncRegistry,
   depth~ : Int32 = 0,
 ) -> Array[Node] {
+  let base = if fq.relative { current } else { root }
+  // A pure argument is fully evaluated before the receiving function runs.
+  // No callback occurs inside that argument, so path streaming preserves
+  // argument lookup order, path snapshots, and mutations between arguments.
+  if fq.segments.length() > 1 && path_stream_argument_eligible(fq.segments) {
+    return collect_path_stream(fq.segments, base)
+  }
   // A query with a filter selector can mutually recurse into logical
   // evaluation, other queries and function arguments. Use the explicit
   // continuation scheduler after a small bounded direct-call prefix.
@@ -433,7 +440,6 @@ fn eval_filter_query(
   if depth >= 32 && filter_query_has_filter(fq) {
     return evaluate_nested_filter_query(fq, root, current, registry)
   }
-  let base = if fq.relative { current } else { root }
   eval_segments(
     fq.segments,
     { value: base, path: NormalizedPath::root(), },
@@ -670,6 +676,9 @@ pub fn Query::eval(
   root : Json,
   registry~ : FuncRegistry = FuncRegistry::default(),
 ) -> Array[Node] {
+  if self.segments.length() > 1 && path_stream_eligible(self.segments) {
+    return collect_path_stream(self.segments, root)
+  }
   eval_segments(
     self.segments,
     { value: root, path: NormalizedPath::root(), },

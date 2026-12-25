@@ -164,8 +164,9 @@ let ok3 = re.full_match("हिन्दी") // false: vowel signs are marks, n
 - I-Regexp 分组解析与 AST 编译改为显式帧，保持公开 AST、精确错误位置与 Thompson 状态布局；4000层原先 parser 和 compiler 都溢出的测试已修复，并在四后端实测20,000层纯分组、8,000层真实Seq AST。该轮常规59项，含固定CTS及两套holdout，四目标各 **1074/1074**。不是无限深度或全部资源安全承诺。
 - JSONPath自身逻辑分组/否定及真实嵌套过滤、类型化函数语法与求值改用显式帧、按依赖缓存和深层续帧调度。四后端实测4000层逻辑、2000真实过滤/函数、1200嵌套count与4000层直接函数AST。保持公开AST/API、精确静态诊断、短路、重复路径和原正则实现。该轮常规84项，含固定CTS和三套holdout，四目标各 **1255/1255**。
 - 首值、存在性及纯值列表在无filter的查询使用保序值游标，避免全部规范化路径物化；有任何filter则完整求值以保留用户函数行为。特定30,000行早首值JS release 14,255.63→35.89 µs（约397×，非通用倍数），完整纯值列表12,171.08→1,232.12 µs。该轮常规99项，含固定CTS及四套holdout，四目标各 **1546/1546**。
-- 默认match/search共享私有有界per-registry编译缓存，保留12条目、512长度键、单项8192/总32768保守状态上界和16候选槽；大NFA不retain，原编译限制/错误false/注册覆盖原样。特定4,000行固定模式JS release约3.34×，重复动态1.85×；unique等有小幅代价，并非通用加速。当前常规离线 **116项**，含固定CTS和五套独立holdout生成器，四目标各 **1611/1611**。
-- [总体复现与既有验收](docs/validation.md)；[深层遍历](docs/deep-traversal.md)；[I-Regexp闭包和预算](docs/iregexp-robustness.md)；[正则深分组](docs/iregexp-nesting.md)；[JSONPath深逻辑/过滤/函数](docs/jsonpath-filter-depth.md)；[首值/存在性/纯值流](docs/value-stream.md)；[最新有界编译复用设计、独立验收与真实性能](docs/regex-cache.md)。
+- 默认match/search共享私有有界per-registry编译缓存，保留12条目、512长度键、单项8192/总32768保守状态上界和16候选槽；大NFA不retain，原编译限制/错误false/注册覆盖原样。特定4,000行固定模式JS release约3.34×，重复动态1.85×；unique等有小幅代价，并非通用加速。该轮常规离线 **116项**，含固定CTS和五套独立holdout生成器，四目标各 **1611/1611**。
+- 带路径的纯查询新增私有单轨迹游标；仅最终 Node 物化独立路径数组，保序/重复/公开接口不变。浅层密集末段、单段、短纯参数及含filter的查询自身仍使用原直接求值，必要时完整生成纯子查询后才交给回调。固定CPU的4,000层具体路径 JS release 样本45,003.51→837.35 µs（约53.75×），30,000行稀疏路径约3.87×；并非通用加速承诺。当前常规离线 **125项**，含固定CTS及六套独立holdout生成器，四目标各 **1900/1900**。
+- [总体复现与既有验收](docs/validation.md)；[深层遍历](docs/deep-traversal.md)；[I-Regexp闭包和预算](docs/iregexp-robustness.md)；[正则深分组](docs/iregexp-nesting.md)；[JSONPath深逻辑/过滤/函数](docs/jsonpath-filter-depth.md)；[首值/存在性/纯值流](docs/value-stream.md)；[有界编译复用](docs/regex-cache.md)；[最新单轨迹路径设计、独立验收和真实性能](docs/path-stream.md)。
 
 ---
 

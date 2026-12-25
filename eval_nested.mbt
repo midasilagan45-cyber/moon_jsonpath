@@ -94,6 +94,12 @@ fn FilterSession::query(
   done : (Array[Node]) -> Unit,
 ) -> Unit {
   let base = if fq.relative { current } else { self.root }
+  if fq.segments.length() > 1 && path_stream_argument_eligible(fq.segments) {
+    // Produce the full argument now, then schedule its consumer exactly as
+    // an exhausted ordinary query does. No filter or callback runs inside.
+    self.deliver(collect_path_stream(fq.segments, base), done)
+    return
+  }
   self.segments(
     fq.segments,
     0,

@@ -1,6 +1,6 @@
 # 默认正则函数的有界编译复用 / Bounded compiled regex reuse
 
-本轮直接基于64a85ce。旧默认 JSONPath registry 的 match/search 每次调用独立的 I-Regexp 一次性入口，因而为每个节点重新编译相同模式；I-Regexp 的 Regex 已提供可重复使用的匹配方法。本改动仅优化默认的两个包装闭包，不替换正则语言、错误政策或公开接口。
+本页保留 a293a1b 的第七轮验收；后续路径评估的最新1900项矩阵见 [path-stream.md](path-stream.md)。本轮直接基于64a85ce。旧默认 JSONPath registry 的 match/search 每次调用独立的 I-Regexp 一次性入口，因而为每个节点重新编译相同模式；I-Regexp 的 Regex 已提供可重复使用的匹配方法。本改动仅优化默认的两个包装闭包，不替换正则语言、错误政策或公开接口。
 
 ## 策略与边界
 
