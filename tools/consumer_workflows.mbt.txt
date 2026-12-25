@@ -1,0 +1,105 @@
+///|
+fn require_workflow(ok : Bool, label : String) -> Unit {
+  if !ok {
+    abort("consumer workflow failed: \{label}")
+  }
+}
+
+///|
+fn as_json_strings(values : Array[String]) -> Json {
+  Json::array(values.map(fn(s) { Json::string(s) }))
+}
+
+///|
+fn main {
+  let logs = load_audit_logs()
+  let config = load_service_config()
+  let alert_expr = "$[?(@.level=='WARN' || @.level=='ERROR') && @.latency_ms>=250].message"
+
+  // Parse once; evaluate over independent input documents.
+  let compiled = try! @jsonpath.parse(alert_expr)
+  let alerts = compiled.eval(logs)
+  let paths = compiled.eval_paths(logs)
+  let values = compiled.eval_values(logs)
+  require_workflow(
+    paths == ["$[1]['message']", "$[2]['message']"] &&
+    values == [Json::string("队列延迟 🚦"), Json::string("disk write failed")],
+    "alert filter",
+  )
+  require_workflow(
+    paths == (try! @jsonpath.query_paths(alert_expr, logs)),
+    "compiled vs one-shot paths",
+  )
+
+  // Normalized result paths can be re-applied to the same source document.
+  for node in alerts {
+    require_workflow(
+      (try! @jsonpath.query_first(node.path.to_string(), logs)) == Some(node.value),
+      "normalized path round trip",
+    )
+  }
+  let batch_text =
+    #|[{"level":"WARN","latency_ms":260,"message":"second batch 🧭"},
+    #| {"level":"INFO","latency_ms":900,"message":"ignored"}]
+  let another_batch = try! @json.parse(batch_text)
+  let second = compiled.eval_values(another_batch)
+  require_workflow(second == [Json::string("second batch 🧭")], "compiled reuse")
+
+  // Root references, nested existence tests and missing vs explicit null.
+  let timeouts = try! @jsonpath.query_values(
+    "$.services[?@.enabled==true && @.timeout_ms>$.defaults.timeout_ms].name",
+    config,
+  )
+  let timeout_paths = try! @jsonpath.query_paths(
+    "$.services[?@.enabled==true && @.timeout_ms>$.defaults.timeout_ms].timeout_ms",
+    config,
+  )
+  let missing_owner = try! @jsonpath.query_values(
+    "$.services[?!@.owner].name",
+    config,
+  )
+  let null_owner = try! @jsonpath.query_values(
+    "$.services[?@.owner==null].name",
+    config,
+  )
+  let port_users = try! @jsonpath.query_values(
+    "$.services[?@.ports[?@==8080]].name",
+    config,
+  )
+  let disabled = try! @jsonpath.query_values(
+    "$.services[?@.enabled==false].name",
+    config,
+  )
+  require_workflow(
+    timeouts == [Json::string("worker")] &&
+    timeout_paths == ["$['services'][1]['timeout_ms']"] &&
+    missing_owner == [Json::string("legacy")] &&
+    null_owner == [Json::string("worker")] &&
+    port_users == [Json::string("worker"), Json::string("legacy")] &&
+    disabled == [Json::string("legacy")],
+    "configuration audit",
+  )
+
+  // The independently imported I-Regexp package is usable on its own.
+  let re = try! @iregexp.compile("QUEUE_[A-Z]+")
+  let matched = re.full_match("QUEUE_DELAY") && !re.full_match("QUEUE_123")
+  require_workflow(matched, "standalone strict I-Regexp")
+  let report = Json::object({
+    "alerts": Json::array(alerts.map(fn(node) {
+      Json::object({
+        "path": Json::string(node.path.to_string()),
+        "value": node.value,
+      })
+    })),
+    "timeout_services": Json::array(timeouts),
+    "timeout_paths": as_json_strings(timeout_paths),
+    "missing_owner": Json::array(missing_owner),
+    "null_owner": Json::array(null_owner),
+    "port_8080": Json::array(port_users),
+    "disabled_services": Json::array(disabled),
+    "reused_query_values": Json::array(second),
+    "regex_code_match": Json::boolean(matched),
+    "path_roundtrip": Json::boolean(true),
+  })
+  println(report.stringify())
+}

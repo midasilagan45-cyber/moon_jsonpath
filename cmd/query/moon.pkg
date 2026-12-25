@@ -1,0 +1,24 @@
+import {
+  "moonbitlang/core/env",
+  "moonbitlang/core/json",
+  "moonbitlang/core/encoding/utf8",
+  "midasilagan/jsonpath" @jp,
+}
+
+#cfg(any(target="native", target="wasm"))
+import {
+  "moonbitlang/core/async",
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/io",
+  "moonbitlang/core/async/stdio",
+  "moonbitlang/core/buffer",
+}
+
+options(
+  targets: {
+    "main_inline.mbt": [ "js", "wasm-gc" ],
+    "main_io.mbt": [ "native", "wasm" ],
+  },
+)
+
+pkgtype(kind: "executable")

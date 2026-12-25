@@ -1,0 +1,180 @@
+# 可运行 JSONPath 命令行 / Runnable query CLI
+
+本功能最初独立基于 `b15e34d`，后在已公开 `a2ed204`（Unicode正则谓词索引）之上集成，添加 `cmd/query`，相对于原先展示固定书店示例的 `cmd/main` 提供真正的用户参数、文件/标准输入和机器可读查询输出。原 demo 本来可正常运行：在父版实际运行，有/无任意附加查询参数均输出同一固定示例，并非先前功能故障。原库、demo、既有公开声明均不改变，无新增 MoonBit 外部依赖。
+
+## 1. 从零运行 / Quick start
+
+从仓库根目录（当前测试工具链 `moon 0.1.20261218` / `moonc 1.0.0-rc3+59b6157b9`，Linux + Node 24.24）。示例中日志与配置都是自行构造的**合成样例**，不是用户日志、官方评测数据或真实事故记录。下面命令均实际执行过：
+
+```sh
+moon run --release --target native --frozen --deny-warn -j1 cmd/query -- \
+  --query '$[?(@.level=="WARN" || @.level=="ERROR") && @.latency_ms>=250].message' \
+  --file examples/audit-log.json --mode nodes --pretty
+```
+
+```json
+[
+  {
+    "path": "$[1]['message']",
+    "value": "队列延迟 🚦"
+  },
+  {
+    "path": "$[2]['message']",
+    "value": "disk write failed"
+  }
+]
+```
+
+从管道过滤配置文件，查已启用且超过默认超时时间的服务：
+
+```sh
+cat examples/service-config.json | \
+  moon run --release --target native --frozen --deny-warn -j1 cmd/query -- \
+  --query '$.services[?@.enabled==true && @.timeout_ms>$.defaults.timeout_ms].name' \
+  --stdin --mode values
+# ["worker"]
+```
+
+Node/JS 命令行：
+
+```sh
+moon run --target js --frozen cmd/query -- \
+  --query '$.x' --json '{"x":null}' --mode first
+# {"found":true,"value":null}
+```
+
+区别缺值（found=false）、真实 null（found=true，value=null）。命令示例采用 Linux/POSIX shell 的单引号；Windows/PowerShell 原生运行没有在本次环境中实际测试。
+
+只校验查询语法及静态类型，不需要 JSON 文档：
+
+```sh
+moon run --target wasm-gc --frozen cmd/query -- \
+  --query '$.services[?@.enabled==true].name' --mode check
+# {"valid":true}
+```
+
+`--help`（或 `-h`）独立使用；通过 `moon run ... cmd/query -- --help` 将选项传给应用而不是构建工具。
+
+## 2. Interface and output contract
+
+必需 `--query PATH`；除 check 模式外，必须恰好使用一项输入 `--json TEXT`、`--file PATH`、`--stdin`。将字段和参数以**独立 argv 项**传入；不重复指定，也不隐式读取环境变量。可选 `--mode MODE`，默认 nodes；`--pretty` 将成功 JSON 输出按2空格缩进。
+
+| Mode | Success output | No matches |
+|---|---|---|
+| nodes | Array of `{"path": normalizedPath, "value": value}` | `[]` |
+| paths | Array of normalized path strings | `[]` |
+| values | Array of selected JSON values | `[]` |
+| first | `{"found":true,"value":...}` | `{"found":false}` |
+| exists | `true` or `false` | `false` |
+| check | `{"valid":true}`, no document input accepted | N/A |
+
+选择顺序、重复节点、对象成员顺序的规范约束与库本身一致，不排序、不去重。默认函数扩展由原 registry 提供；自定义函数仍可通过公开 MoonBit API 注册（原固定 demo 和独立 consumer 都有示例），CLI 不暴露任意代码执行或注册机制。首值/exists 使用原独立公开API及其既有保序早停止优化；其他模式调用原API。
+
+### Backend support (actually observed)
+
+| Target/host | Inline argv JSON | Stdin/file | CLI error channel | Exit status |
+|---|---|---|---|---|
+| native, Linux | yes | yes | stderr | actual nonzero status |
+| wasm, linear Wasm under moonrun | yes | yes, host access policy permitting | stderr | actual nonzero status |
+| js under Node | yes | no | stderr | actual nonzero status |
+| wasm-gc under moonrun | yes | no | **stdout fallback** | actual nonzero status |
+
+Host differences are intentionally not hidden: the current SDK's standard async filesystem/stdio API supports native and linear Wasm; it supplies unsupported polyfills on JS/Wasm-GC. Those latter targets reject `--file`/ `--stdin` with exit3 and a clear diagnostic, instead of attempting I/O. The SDK explicitly documents `eprintln` falling back to stdout on Wasm-GC; this behavior was observed directly. Programs consuming output must check exit status first. No browser host, arbitrary WASI host, Windows-specific behavior or JS file I/O is asserted verified.
+
+For restricted Wasm file access, use the checked-in minimal read-only Moonrun policy (relative read root is the examples directory; other permission surfaces omitted). The exact command below was exercised against it:
+
+```sh
+moon run --release --target wasm --wasm-policy examples/read-only-policy.json \
+  --frozen --deny-warn -j1 cmd/query -- \
+  --query '$[?@.level=="ERROR"].message' \
+  --file examples/audit-log.json --mode values
+# ["disk write failed"]
+```
+
+Direct release artifacts are also executable (Linux native builds have SDK filename extension .exe). If invoking `moonrun` directly, use the delimiter after the module path to prevent the host from intercepting guest flags such as `--help`:
+
+```sh
+moon build --release --target wasm --frozen cmd/query
+moonrun _build/wasm/release/build/cmd/query/query.wasm -- --help
+```
+
+### Diagnostics, input policies, and limits
+
+| Exit | Meaning |
+|---:|---|
+| 0 | successful query (no match is not a failure), syntax check or help |
+| 2 | invalid arguments or conflicting input options |
+| 3 | input mode unsupported, open/read failure, invalid UTF-8, or input size exceeded |
+| 4 | invalid JSON document, including duplicate object members |
+| 5 | invalid JSONPath query or static type/function error |
+
+The CLI emits a JSON diagnostic envelope `{"error":{"kind":...,"message":...,"exit_code":...}}`. In particular, query errors add the lexer/parser's zero-based **Unicode scalar** `position`. For current SDK JSON-data parse errors with positions, `line` (1-based) and `column` (0-based UTF-16 unit offset) come from the public SDK error representation. Unknown representations use a generic data error, not a panic. JSON errors disclose neither raw document tokens nor repeated member names; I/O errors do not include the file path. Query diagnostics retain the original library message (which can quote a query token). A host error, e.g. Moonrun policy denial, may additionally put a human-readable line on stderr before the CLI's JSON; both the nonzero status and guest structured error were tested. Do not ignore a host permission error.
+
+Example (tested lex error after a supplementary character):
+
+```sh
+moon run --target js --frozen cmd/query -- --query '$["😀"]#' --mode check
+# exit 5; stderr JSON error kind query_lex, position 6
+```
+
+File/stdin reads are read-only, chunked with an explicit **16 MiB byte input cap** (16,777,216 bytes, including any BOM). At exactly the cap a valid document is accepted; larger input is an error, not truncated. Stream input must reach EOF. File/stdin bytes are decoded strictly as UTF-8, accepting one leading BOM like inline input. Inline input uses valid host Unicode argv, counts UTF-8 bytes, and is subject to the OS/host command-line limits (often much lower than 16 MiB). Prefer file/stdin on supported backends for substantial or private data; do not put secrets in command-line arguments, where shell history/process lists may expose them. Output can include whatever values the caller selected.
+
+CLI input uses the installed SDK's JSON parser with duplicate member rejection and original numerical representation preservation. JSON value comparisons are still the library's binary64 policy, not arbitrary precision even if original number spelling is retained in output. The installed SDK transitions to an explicit stack on deeply nested input; the CLI does not impose another nesting limit. Tests used 4,000 nested arrays for actual query and compact serialization. The input byte cap is **not a bound on evaluation/result size, runtime, pretty-print expansion or memory**: duplicated node selections, complex filters, and large results remain subject to host resources. This is a local CLI, not a sandbox for untrusted queries or a claim of unlimited resource safety.
+
+For invalid documents as well as invalid queries, the order is argument/host input validation, JSON parsing, then JSONPath parsing/evaluation. Use check mode to validate a query independently of any document.
+
+## 3. Independent application consumer: log and config audit
+
+Beyond the existing README API and regex integration test (`tools/consumer_smoke.py`), a new actual standalone module consumes the public `midasilagan/jsonpath` and `midasilagan/jsonpath/iregexp` with local workspace mapping and the same checked-in synthetic log/config fixtures. The application:
+
+- compiles an alert query once and reuses it on a second independent input batch;
+- compares one-shot/compiled normalized paths, re-applies every returned path to the same document and verifies its value;
+- audits enabled services against root-config defaults, identifies port8080 usage and disabled services, distinguishes missing owner vs explicit null;
+- imports and compiles an independent I-Regexp expression.
+
+```sh
+# Workdir must not exist; leave it out to use a temporary workspace.
+python3 tools/consumer_workflows.py --library . --workdir /tmp/jsonpath-audit-consumer
+```
+
+The script creates an actual external `moon.mod` and `moon.work` with the local checkout, generates its fixture source from the two example JSON files, then performs strict check, build and run on JS/Wasm/Wasm-GC/Native. It compares the real JSON report to an independent expected report. Expected key excerpts:
+
+```json
+{
+  "timeout_services": ["worker"],
+  "timeout_paths": ["$['services'][1]['timeout_ms']"],
+  "missing_owner": ["legacy"],
+  "null_owner": ["worker"],
+  "port_8080": ["worker", "legacy"],
+  "disabled_services": ["legacy"],
+  "reused_query_values": ["second batch 🧭"],
+  "regex_code_match": true,
+  "path_roundtrip": true
+}
+```
+
+The actual report additionally contains both normalized alert nodes. The independent module, per-target command logs, full expected/report JSON remain in the specified directory. No registry lookup, login, published package or external service required. This is genuine local consumer validation, not official acceptance or prize scoring.
+
+## 4. Process-level regression and existing suite
+
+```sh
+# Python standard library; checks actual pre-built command artifacts, argv,
+# stdin/file, parsed output, stdout/stderr routing and exit code.
+python3 tools/query_cli_smoke.py --library .
+# Optional --targets js native  (or any subset)
+```
+
+Actual process tests on the current SDK: JS **56/56**, linear Wasm **65/65**, Wasm-GC **56/56**, Native **63/63**, total **240/240**. Examples cover all modes, normalized paths, Unicode control/astral keys, duplicates, null vs missing, number spellings/long exponent cancellation, 100,000-byte inline data, 4,000 nesting compact output, invalid syntax/type/unknown function and scalar positions, duplicate JSON keys with redacted source, malformed JSON, invalid UTF-8, 1 MiB UTF-8 file and stdin, exactly 16 MiB versus one-byte-over input, unsupported IO routes, and Wasm host read-scope allow/deny. Shell-free Python subprocess invocations check actual emitted channels, and run `moon run` as well as built artifact entrypoints. The host's extra policy-denial line is verified explicitly rather than ignored. No external test data or remote runner.
+
+Eight additional CLI package whitebox tests check option combinations and structured output/error conversions. The original standalone b15-based CLI branch retained fixed 753-case CTS and ten independent holdout generators. Its independently verified local matrix was:
+
+| Backend | Prior | CLI whitebox | Total |
+|---|---:|---:|---:|
+| JS | 3002 | 8 | **3010/3010** |
+| Wasm | 3002 | 8 | **3010/3010** |
+| Wasm-GC | 3002 | 8 | **3010/3010** |
+| Native | 3002 | 8 | **3010/3010** |
+
+The original independent branch had 172 regular tests without generated CTS/holdouts. The integrated a2ed204-based version retains all eleven independent holdouts and the original 3290 Unicode-integrity tests; the new CLI adds 8 (total 3298 and 182 regular). Strict check, all prior tests, the original consumer check/build/run, fixed demo CLI and original two public declarations remain verified; the new external audit-report check/build/run also passes on the four targets. Reproduction with the fixed standard tests: [validation.md](validation.md). No old tests were removed; prior generated inputs were reproduced with identical hashes. These observations are local engineering acceptance, not certification by RFC authors or contest organizers.
+
+Integrated acceptance (a2ed204 + CLI): four targets each **3298/3298**, actual CLI process suite **240/240**, original and new external consumers on all four; prior Max files unchanged. Generate the fixed CTS and all ten old holdouts, plus the Unicode oracle as in [iregexp-unicode-integrity.md](iregexp-unicode-integrity.md), before running the complete matrix.

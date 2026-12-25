@@ -41,7 +41,7 @@ let actual = @jsonpath.query_paths("$[?@==" + literal + "]", doc)
 | Wasm-GC | 2668 | 11 | 323 | **3002/3002** |
 | Native | 2668 | 11 | 323 | **3002/3002** |
 
-无额外生成数据时常规164项。严格检查、fmt、公开声明、CLI、原求值/正则代码保持。真正独立本地 workspace consumer 的既有 README 与 I-Regexp 验收继续执行；新增10万位级准确抵消与I-JSON宽步长，父版实际 JS consumer 在 `long exact exponent cancellation` 断言失败，候选四目标 consumer 严格check/build/run/CLI、两根公开声明散列不变。此为真实本地外部模块集成，不是 registry 发布、远端安装或比赛评分。
+当轮无额外生成数据时常规164项。最新独立实用CLI、外部审计应用及集成3298项矩阵见 [query-cli.md](query-cli.md)。严格检查、fmt、公开声明、CLI、原求值/正则代码保持。真正独立本地 workspace consumer 的既有 README 与 I-Regexp 验收继续执行；新增10万位级准确抵消与I-JSON宽步长，父版实际 JS consumer 在 `long exact exponent cancellation` 断言失败，候选四目标 consumer 严格check/build/run/CLI、两根公开声明散列不变。此为真实本地外部模块集成，不是 registry 发布、远端安装或比赛评分。
 
 ## 4. Actual performance and limits
 

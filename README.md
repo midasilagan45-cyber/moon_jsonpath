@@ -83,8 +83,29 @@ moon test --target wasm
 moon test --target js
 moon test --target native
 
-# 运行内置演示程序 / Run interactive demo CLI
+# 运行固定示例 / Run fixed demo CLI
 moon run cmd/main
+```
+
+---
+
+## 实际查询命令行 / Query CLI
+
+独立 `cmd/query` 支持调用方提供 JSONPath 查询和 JSON 输入，提供 nodes / paths / values / first / exists / check 六种模式；原书店固定 demo 保持不变：
+
+```bash
+moon run --target native --frozen cmd/query -- \
+  --query '$[?@.level=="ERROR"].message' \
+  --file examples/audit-log.json --mode nodes --pretty
+```
+
+示例输出：`[{"path":"$[2]['message']","value":"disk write failed"}]`。文件及stdin实测支持 native/线性Wasm；JS/Wasm-GC 从 `--json` 参数输入。CLI 用明确非零退出码和 JSON 诊断区分错误，first 模式区分缺失与显式 null。更多实际日志/配置示例、权限范围、输入上限和平台诊断差异见 [查询 CLI](docs/query-cli.md)。
+
+```bash
+# 实际执行四后端的命令行输入/输出/状态码验收
+python3 tools/query_cli_smoke.py --library .
+# 真正独立外部模块的日志/配置审计、路径回查及编译复用
+python3 tools/consumer_workflows.py --library . --workdir /tmp/jsonpath-audit-consumer
 ```
 
 ---
@@ -186,8 +207,9 @@ let ok3 = re.full_match("हिन्दी") // false: vowel signs are marks, n
 - 修复 RFC 9535 Unicode scalar 字典序：MoonBit String 默认长度优先 UTF-16 shortlex 在 ASCII 反长度和 BMP/补充平面边界的真实父版四后端均失败；采用首差标量顺序与安全前缀块，父版新328组独立oracle仅143通过，候选328/328。普通标量等价、宽结构连续标量比较与非JS SDK长度计数优化；无规范化、无身份捷径、原有回调及API不变。Native长ASCII长度计数持续守门4,918.92→794.16µs（约6.19×，特定样本），JS保留原长度计数。该轮常规离线 **145项**，含固定CTS及八套独立holdout，四目标各 **2488/2488**。
 - 独立 consumer 本地 workspace 实际导入两个子包，四目标严格 check/build/run、原CLI及公开声明均通过。修复 RFC ValueType 参数内部 bracket 空白误接受与非 RFC 扩展函数名误接受（register/get 原接口保留，非 RFC 拼写改名后调用）；新8项父版四端各5/8，Python 独立172组父JS37/172、候选172/172。Lexer 单标量 lookahead 减少早词法失败时整输入复制，特定附300,000 emoji 的早非法查询 JS release 18,623.85→113.12µs，RSS112,104→58,856KiB；并非通用加速。一次长有效分段样本有退化，另七次复测未见持续显著回退。该轮常规离线 **153项**，含固定CTS与九套独立holdout，四目标各 **2668/2668**。公开 API 声明不变。
 - 修复真实合法可互操作的长指数抵消：SDK 对指数过早钳位可能误读数学值恰为1的超长小数。精确规整科学十进制后交原SDK舍入；常规整数首次扫描直接累积精确Int64，保持索引/切片范围、负零、符号、非互操作 Double 策略及公开API不变。新11项公开回归、323独立Python组，父版首8项四端各6/8，独立组各320/323；候选全部通过。真实独立consumer新增准确数值回归，父JS失败、候选四端通过。特定25,000宽整数union JS release 25,077.77→17,161.52µs、峰RSS212,964→138,508KiB；实际收益/波动见文档，不是通用速度承诺。该轮常规离线 **164项**，含固定CTS及十套独立holdout，四目标各 **3002/3002**。
-- I-Regexp 宽类保留原 AST 和匹配语言，私有区间并集/密集位集、Unicode17 分类分页与每步一次标量分类、流式量词数字扫描。独立 DP oracle 的180模式11,520断言、全部1,112,064合法标量分类及18组动态JSONPath，未改父版已通过新278组，故本轮为真实性能/资源改进。最新同输入JS release 对3000项宽类未命中20.25×、末端命中8.72×（另七次25.79×）、混合类别5.08×、真实Unicode JSONPath筛选1.44×；普通短匹配与单次编译存在波动/代价，参见完整数据与失败分支。当前常规离线 **174项**，固定CTS及十一套独立holdout完整四端各 **3290/3290**，真实外部 consumer 和原CLI 四端验证通过，公共接口不变。
-- [总体复现与既有验收](docs/validation.md)；[深层遍历](docs/deep-traversal.md)；[I-Regexp闭包和预算](docs/iregexp-robustness.md)；[正则深分组](docs/iregexp-nesting.md)；[JSONPath深逻辑/过滤/函数](docs/jsonpath-filter-depth.md)；[首值/存在性/纯值流](docs/value-stream.md)；[有界编译复用](docs/regex-cache.md)；[单轨迹路径设计](docs/path-stream.md)；[过滤器实参/存在归约](docs/filter-reduction.md)；[Unicode标量排序、结构比较与独立真实性能](docs/comparison.md)；[独立消费者、解析语法边界及长输入](docs/consumer-parser.md)；[数字语法、精确位移和整数快路径](docs/numeric-boundaries.md)；[Unicode正则谓词索引、独立语义证据](docs/iregexp-unicode-integrity.md)。
+- I-Regexp 宽类保留原 AST 和匹配语言，私有区间并集/密集位集、Unicode17 分类分页与每步一次标量分类、流式量词数字扫描。独立 DP oracle 的180模式11,520断言、全部1,112,064合法标量分类及18组动态JSONPath，未改父版已通过新278组，故本轮为真实性能/资源改进。该轮同输入JS release 对3000项宽类未命中20.25×、末端命中8.72×（另七次25.79×）、混合类别5.08×、真实Unicode JSONPath筛选1.44×；普通短匹配与单次编译存在波动/代价，参见完整数据与失败分支。该轮常规离线 **174项**，固定CTS及十一套独立holdout完整四端各 **3290/3290**，真实外部 consumer 和原CLI 四端验证通过，公共接口不变。
+- 新增独立实用 `cmd/query` 与真正外部日志/配置审计 consumer，四目标实际命令行进程验收 **240/240**（JS56、Wasm65、Wasm-GC56、Native63），含真实文件/stdin、16MiB边界、4000层深输入/输出、Unicode与错误通道/非零状态。8项CLI package常规回归，原b15独立分支四端各3010/3010；在已公开Unicode正则谓词索引版本a2ed204上集成后，既有固定CTS、十一套生成holdout及原消费接口/demo全部保留，当前常规离线 **182项**、四目标各 **3298/3298**。新外部审计应用独立 check/build/run/report 四端通过，未改变库公开声明；本地验证不是赛方验收。
+- [总体复现与既有验收](docs/validation.md)；[深层遍历](docs/deep-traversal.md)；[I-Regexp闭包和预算](docs/iregexp-robustness.md)；[正则深分组](docs/iregexp-nesting.md)；[JSONPath深逻辑/过滤/函数](docs/jsonpath-filter-depth.md)；[首值/存在性/纯值流](docs/value-stream.md)；[有界编译复用](docs/regex-cache.md)；[单轨迹路径设计](docs/path-stream.md)；[过滤器实参/存在归约](docs/filter-reduction.md)；[Unicode标量排序、结构比较与独立真实性能](docs/comparison.md)；[独立消费者、解析语法边界及长输入](docs/consumer-parser.md)；[数字语法、精确位移和整数快路径](docs/numeric-boundaries.md)；[Unicode正则谓词索引、独立语义证据](docs/iregexp-unicode-integrity.md)；[最新实用查询CLI与外部审计应用](docs/query-cli.md)。
 
 ---
 

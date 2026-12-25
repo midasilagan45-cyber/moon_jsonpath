@@ -1,0 +1,10 @@
+{
+  "environment": "staging",
+  "services": [
+    {"name":"frontend","enabled":true,"ports":[443],"owner":"web","timeout_ms":1500},
+    {"name":"worker","enabled":true,"ports":[8080,8081],"owner":null,"timeout_ms":8000},
+    {"name":"legacy","enabled":false,"ports":[8080],"timeout_ms":2000}
+  ],
+  "defaults":{"timeout_ms":3000},
+  "labels":{"区域":"合肥","release":"2026-12"}
+}
