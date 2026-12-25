@@ -125,7 +125,7 @@ For invalid documents as well as invalid queries, the order is argument/host inp
 
 ## 3. Independent application consumer: log and config audit
 
-Beyond the existing README API and regex integration test (`tools/consumer_smoke.py`), a new actual standalone module consumes the public `midasilagan/jsonpath` and `midasilagan/jsonpath/iregexp` with local workspace mapping and the same checked-in synthetic log/config fixtures. The application:
+Beyond the existing README API and regex integration test (`tools/consumer_smoke.py`), a new actual standalone module consumes the public `midasilagan45-cyber/jsonpath` and `midasilagan45-cyber/jsonpath/iregexp` with local workspace mapping and the same checked-in synthetic log/config fixtures. The application:
 
 - compiles an alert query once and reuses it on a second independent input batch;
 - compares one-shot/compiled normalized paths, re-applies every returned path to the same document and verifies its value;

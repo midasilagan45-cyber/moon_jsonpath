@@ -29,18 +29,18 @@ def check_consumer(repo, work, moon):
     work = work.resolve()
     manifest = (repo / "moon.mod").read_text()
     version = re.search(r'^version\s*=\s*"([^"]+)"', manifest, re.M)
-    if not version or not re.search(r'^name\s*=\s*"midasilagan/jsonpath"', manifest, re.M):
-        raise ValueError("expected the midasilagan/jsonpath module")
+    if not version or not re.search(r'^name\s*=\s*"midasilagan45-cyber/jsonpath"', manifest, re.M):
+        raise ValueError("expected the midasilagan45-cyber/jsonpath module")
     logdir = work / "logs"
     logdir.mkdir()
     (work / "moon.mod").write_text(
         'name = "local/jsonpath-consumer-smoke"\n\nversion = "0.1.0"\n\nimport {\n'
-        + "  " + json.dumps("midasilagan/jsonpath@" + version.group(1)) + ",\n}\n\n"
+        + "  " + json.dumps("midasilagan45-cyber/jsonpath@" + version.group(1)) + ",\n}\n\n"
         'preferred_target = "wasm-gc"\n'
     )
     (work / "moon.pkg").write_text(
-        'import {\n  "moonbitlang/core/json",\n  "midasilagan/jsonpath" @jsonpath,\n'
-        '  "midasilagan/jsonpath/iregexp" @iregexp,\n}\n\npkgtype(kind: "executable")\n'
+        'import {\n  "moonbitlang/core/json",\n  "midasilagan45-cyber/jsonpath" @jsonpath,\n'
+        '  "midasilagan45-cyber/jsonpath/iregexp" @iregexp,\n}\n\npkgtype(kind: "executable")\n'
     )
     (work / "main.mbt").write_text((HERE / "consumer_smoke.mbt.txt").read_text())
     # Since the current moon.mod no longer accepts inline local path deps,

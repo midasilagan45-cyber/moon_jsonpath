@@ -46,17 +46,17 @@ def check_workflows(library, work, moon):
     work = work.resolve()
     manifest = (library / "moon.mod").read_text()
     version = re.search(r'^version\s*=\s*"([^"]+)"', manifest, re.M)
-    if not version or not re.search(r'^name\s*=\s*"midasilagan/jsonpath"', manifest, re.M):
-        raise ValueError("expected midasilagan/jsonpath module")
+    if not version or not re.search(r'^name\s*=\s*"midasilagan45-cyber/jsonpath"', manifest, re.M):
+        raise ValueError("expected midasilagan45-cyber/jsonpath module")
     logs = work / "logs"
     logs.mkdir()
     (work / "moon.mod").write_text(
         'name = "local/jsonpath-audit-consumer"\nversion = "0.1.0"\nimport {\n  '
-        + json.dumps("midasilagan/jsonpath@" + version.group(1)) + ',\n}\npreferred_target = "wasm-gc"\n'
+        + json.dumps("midasilagan45-cyber/jsonpath@" + version.group(1)) + ',\n}\npreferred_target = "wasm-gc"\n'
     )
     (work / "moon.pkg").write_text(
-        'import {\n  "moonbitlang/core/json",\n  "midasilagan/jsonpath" @jsonpath,\n'
-        '  "midasilagan/jsonpath/iregexp" @iregexp,\n}\npkgtype(kind: "executable")\n'
+        'import {\n  "moonbitlang/core/json",\n  "midasilagan45-cyber/jsonpath" @jsonpath,\n'
+        '  "midasilagan45-cyber/jsonpath/iregexp" @iregexp,\n}\npkgtype(kind: "executable")\n'
     )
     (work / "main.mbt").write_text(
         fixture("load_audit_logs", "audit-log.json", library)

@@ -1,8 +1,8 @@
 import {
   "moonbitlang/core/bench",
   "moonbitlang/core/env",
-  "midasilagan/jsonpath" @jp,
-  "midasilagan/jsonpath/iregexp",
+  "midasilagan45-cyber/jsonpath" @jp,
+  "midasilagan45-cyber/jsonpath/iregexp",
 }
 
 pkgtype(kind: "executable")

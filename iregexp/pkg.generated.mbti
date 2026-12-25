@@ -1,5 +1,5 @@
 // Generated file, DON'T EDIT IT
-package "midasilagan/jsonpath/iregexp"
+package "midasilagan45-cyber/jsonpath/iregexp"
 
 import {
   "moonbitlang/core/debug",

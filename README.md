@@ -47,10 +47,10 @@ moon run --target native --frozen cmd/query -- \
 
 ## 作为库使用 / Library API
 
-目前示例使用本地 Git checkout 的 workspace 方式。独立项目的 `moon.mod` 写入：
+模块将发布为 `midasilagan45-cyber/jsonpath@0.1.0`。在 Mooncakes 正式发布后，可以在独立项目运行 `moon add midasilagan45-cyber/jsonpath@0.1.0`；也可手动在 `moon.mod` 写入：
 
 ```moonbit
-import { "midasilagan/jsonpath@0.1.0", }
+import { "midasilagan45-cyber/jsonpath@0.1.0", }
 ```
 
 在 `moon.pkg` 导入需要的包：
@@ -58,12 +58,12 @@ import { "midasilagan/jsonpath@0.1.0", }
 ```moonbit
 import {
   "moonbitlang/core/json",
-  "midasilagan/jsonpath" @jsonpath,
-  "midasilagan/jsonpath/iregexp" @iregexp,
+  "midasilagan45-cyber/jsonpath" @jsonpath,
+  "midasilagan45-cyber/jsonpath/iregexp" @iregexp,
 }
 ```
 
-在独立项目目录运行 `moon work init . /absolute/path/to/moon-jsonpath`。该方式不需要登录、发布或远程包；[完整可运行外部示例](docs/consumer-parser.md)包含工作区、manifest 和四目标实测命令。
+如果使用本地 Git checkout 而不是注册表版本，在独立项目目录运行 `moon work init . /absolute/path/to/moon-jsonpath`。本地方式不需要登录、发布或远程包；[完整可运行外部示例](docs/consumer-parser.md)包含工作区、manifest 和四目标实测命令。
 
 ```moonbit
 let doc = @json.parse(raw_json)

@@ -1,6 +1,6 @@
 import {
   "moonbitlang/core/bench",
-  "midasilagan/jsonpath" @jp,
+  "midasilagan45-cyber/jsonpath" @jp,
 }
 
 pkgtype(kind: "executable")

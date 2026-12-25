@@ -1,4 +1,4 @@
 import {
   "moonbitlang/core/json",
-  "midasilagan/jsonpath/iregexp",
+  "midasilagan45-cyber/jsonpath/iregexp",
 }

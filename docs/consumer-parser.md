@@ -12,7 +12,7 @@
 name = "local/jsonpath-consumer-smoke"
 version = "0.1.0"
 import {
-  "midasilagan/jsonpath@0.1.0",
+  "midasilagan45-cyber/jsonpath@0.1.0",
 }
 preferred_target = "wasm-gc"
 ```
@@ -22,8 +22,8 @@ preferred_target = "wasm-gc"
 ```moonbit
 import {
   "moonbitlang/core/json",
-  "midasilagan/jsonpath" @jsonpath,
-  "midasilagan/jsonpath/iregexp" @iregexp,
+  "midasilagan45-cyber/jsonpath" @jsonpath,
+  "midasilagan45-cyber/jsonpath/iregexp" @iregexp,
 }
 pkgtype(kind: "executable")
 ```

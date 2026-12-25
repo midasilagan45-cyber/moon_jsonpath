@@ -1,4 +1,4 @@
-name = "midasilagan/jsonpath"
+name = "midasilagan45-cyber/jsonpath"
 
 version = "0.1.0"
 

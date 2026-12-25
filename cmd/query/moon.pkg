@@ -2,7 +2,7 @@ import {
   "moonbitlang/core/env",
   "moonbitlang/core/json",
   "moonbitlang/core/encoding/utf8",
-  "midasilagan/jsonpath" @jp,
+  "midasilagan45-cyber/jsonpath" @jp,
 }
 
 #cfg(any(target="native", target="wasm"))
