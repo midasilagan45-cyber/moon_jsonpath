@@ -1,5 +1,13 @@
 # Registry release / 包发布与独立安装验证
 
+## 0.2.3
+
+- 包：`midasilagan45-cyber/jsonpath@0.2.3`，2026-12-25 16:53:41（北京时间）正式公开发布（HTTP 200），包括0.2.2及全部历史版本均未撤回。
+- 发行源码：[704c8500bf8f0e129ab2870cc51af5d6fe8b70e4](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/704c8500bf8f0e129ab2870cc51af5d6fe8b70e4)。注册表与发布包 SHA-256 `b99e0ab9ffe9a254a67762c73016f802e7a1b1c1c56a95291120ebcd79229279`，235条目、394590字节。
+- [CLI超长十进制文档兼容性](cli-document-numbers.md)：修正合法十进制指数抵消的输入边界，保留原始数字拼写、SDK语法与重复键校验、原有公开API；稳定0.2.2同一真实CLI独立矩阵340/612→612/612。
+- 发行快照完整四端各4649/4649，旧CLI432/432、新612/612，两个独立真实消费者四端通过；额外118/118边界验证。[GitHub CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/51758496180) 四端成功，实际各222/222。
+- 新无凭据环境执行 `moon add midasilagan45-cyber/jsonpath@0.2.3` 从公共注册表下载，四目标 check/run 均输出 `CONSUMER_SMOKE_OK`；下载的 `cmd/query/document_numbers.mbt` 与精确发行源逐字节相同。
+
 ## 0.2.2
 
 - 包：`midasilagan45-cyber/jsonpath@0.2.2`，2026-12-25 15:47:39（北京时间）正式公开发布（HTTP 200）。0.2.1、0.2.0、0.1.1、0.1.0 均未撤回。
@@ -47,7 +55,7 @@
 
 ```sh
 moon view midasilagan45-cyber/jsonpath --json
-moon add midasilagan45-cyber/jsonpath@0.2.2
+moon add midasilagan45-cyber/jsonpath@0.2.3
 ```
 
 在 `moon.pkg` 导入：
