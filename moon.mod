@@ -1,6 +1,6 @@
 name = "midasilagan45-cyber/jsonpath"
 
-version = "0.2.5"
+version = "0.2.6"
 
 readme = "README.md"
 

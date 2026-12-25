@@ -135,6 +135,32 @@ fn RegexCache::find_recent(
 }
 
 ///|
+// On JS an ordinary substring may share the backing storage of a much
+// larger document. A short retained key must not keep that whole document
+// alive. Construct from individual UTF-16 units, not a slice/view (and not
+// a Unicode conversion that could replace an isolated host surrogate).
+// Only called at the bounded probation retention point, never on a hit.
+#cfg(target="js")
+fn owned_regex_cache_key(pattern : String) -> String {
+  let mut key = ""
+  // Every i is in 0..<pattern.length(), so raw code-unit access is in bounds.
+  // Build directly from individual unit values: avoid a mutable builder and
+  // never append a slice of the source string.
+  for i in 0..<pattern.length() {
+    key += pattern.unsafe_get(i).unsafe_to_char().to_string()
+  }
+  key
+}
+
+///|
+#cfg(not(target="js"))
+#inline
+fn owned_regex_cache_key(pattern : String) -> String {
+  // Other MoonBit backends' strings do not use JS substring views.
+  pattern
+}
+
+///|
 fn RegexCache::note_new_recent(self : RegexCache, pattern : String) -> Unit {
   let slots = match self.recent {
     Some(slots) => slots
@@ -147,14 +173,16 @@ fn RegexCache::note_new_recent(self : RegexCache, pattern : String) -> Unit {
       slots
     }
   }
-  slots[self.recent_cursor] = Some({ pattern, bypass: false, })
+  slots[self.recent_cursor] = Some({
+    pattern: owned_regex_cache_key(pattern),
+    bypass: false,
+  })
   self.recent_cursor = (self.recent_cursor + 1) % regex_cache_recent_limit
 }
 
 ///|
 fn RegexCache::admit(
   self : RegexCache,
-  pattern : String,
   compiled : @iregexp.Regex?,
   state_bound : Int32,
   recent_index : Int32,
@@ -178,11 +206,14 @@ fn RegexCache::admit(
     entries.remove(key)
     self.reserved_states -= entry.state_bound
   }
-  entries[pattern] = { compiled, state_bound, }
+  // find_recent identified this exact key; compilation and state accounting
+  // run no extensions. Transfer the already-owned probation key instead of
+  // retaining the caller's new, possibly document-backed, equal string.
+  let slots = self.recent.unwrap()
+  let retained_key = slots[recent_index].unwrap().pattern
+  entries[retained_key] = { compiled, state_bound, }
   self.reserved_states += state_bound
-  if self.recent is Some(slots) {
-    slots[recent_index] = None
-  }
+  slots[recent_index] = None
 }
 
 ///|
@@ -206,15 +237,19 @@ fn RegexCache::compiled_for(
     Some((_, true)) => ()
     Some((index, false)) =>
       match compiled {
-        None => self.admit(pattern, None, 0, index)
+        None => self.admit(None, 0, index)
         Some(_) =>
           match regex_cache_state_bound(pattern) {
-            Some(bound) => self.admit(pattern, compiled, bound, index)
+            Some(bound) => self.admit(compiled, bound, index)
             None =>
               // A valid oversized automaton is used for this invocation,
               // not retained. Avoid re-estimating it within this window.
               if self.recent is Some(slots) {
-                slots[index] = Some({ pattern, bypass: true, })
+                // Keep the owned key when marking an oversized entry.
+                slots[index] = Some({
+                  pattern: slots[index].unwrap().pattern,
+                  bypass: true,
+                })
               }
           }
       }
