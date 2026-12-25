@@ -44,3 +44,6 @@ __pycache__/
 
 # Independent single-filter first/exists semantic holdout
 /generated_callback_free_first_holdout_test.mbt
+
+# Independent scalar name/string lexer and diagnostics holdout
+/generated_lexer_span_holdout_test.mbt

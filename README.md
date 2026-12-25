@@ -48,16 +48,16 @@ moon run --target native --frozen cmd/query -- \
 
 ## 作为库使用 / Library API
 
-模块已在 [Mooncakes](https://mooncakes.io/) 公开发布。最新版 `0.2.0` 已公开发布，历史版本 `0.1.1`、`0.1.0` 仍可安装；实际发布及匿名下载验证见[发行记录](docs/registry-release.md)；注册表版本可用 `moon view midasilagan45-cyber/jsonpath --json` 查询。独立项目安装对应发行版无需注册表账号：
+模块已在 [Mooncakes](https://mooncakes.io/) 公开发布。此源码对应 `0.2.1`，版本实际发布状态及匿名下载验证见[发行记录](docs/registry-release.md)；历史版本 `0.2.0`、`0.1.1`、`0.1.0` 仍可安装；注册表版本可用 `moon view midasilagan45-cyber/jsonpath --json` 查询。独立项目安装对应发行版无需注册表账号：
 
 ```sh
-moon add midasilagan45-cyber/jsonpath@0.2.0
+moon add midasilagan45-cyber/jsonpath@0.2.1
 ```
 
 也可手动在 `moon.mod` 写入：
 
 ```moonbit
-import { "midasilagan45-cyber/jsonpath@0.2.0", }
+import { "midasilagan45-cyber/jsonpath@0.2.1", }
 ```
 
 在 `moon.pkg` 导入需要的包：
@@ -134,13 +134,14 @@ let letters = re.full_match("हिन्दी") // false: vowel signs are mark
 
 | 测试 | JS | Wasm | Wasm-GC | Native |
 | --- | ---: | ---: | ---: | ---: |
-| 仓库常规测试 | 204/204 | 204/204 | 204/204 | 204/204 |
-| 固定 CTS 与生成的独立测试全集 | 3668/3668 | 3668/3668 | 3668/3668 | 3668/3668 |
+| 仓库常规测试 | 215/215 | 215/215 | 215/215 | 215/215 |
+| 固定 CTS 与生成的独立测试全集 | 4642/4642 | 4642/4642 | 4642/4642 | 4642/4642 |
 | 原 CLI 实际进程 | 56/56 | 65/65 | 56/56 | 63/63 |
 | JSON Lines 实际进程 | 29/29 | 41/41 | 29/29 | 39/39 |
+| 长查询 Unicode CLI | 13/13 | 14/14 | 13/13 | 14/14 |
 | 外部 API consumer、日志与配置审计应用 | 通过 | 通过 | 通过 | 通过 |
 
-其中上游固定 JSONPath CTS 为753例，已包含在3668例中。该版本用值和规范化路径同时验证，不代表所有输入的形式化证明，也不是赛事官方评分。
+其中上游固定 JSONPath CTS 为753例，已包含在4642例中。该版本用值和规范化路径同时验证，不代表所有输入的形式化证明，也不是赛事官方评分。
 
 用一条命令在隔离的已提交 Git 快照中复现常规验收（需 Git、Python 3.10+、Node.js、MoonBit SDK）：
 
@@ -150,7 +151,7 @@ python3 tools/verify_acceptance.py
 
 完整验收需提供固定的 CTS 和 Unicode 原始数据；工具记录真实退出状态、数量和每步日志，不修改原源码。参见[一键验收说明](docs/acceptance-runner.md)。
 
-性能比较采用相同输入和独立正确性检查；例如深层递归下降、重复动态正则、早停首值与混合筛选的结果各有取舍。保留所有轮次数字、测试复现及被拒绝的原型记录：[开发与验证记录](docs/development-history.md)、[性能与正确性总览](docs/validation.md)、[规范化路径输出对照](docs/normalized-path-formatting.md)、[JSON Lines 实测对照](docs/jsonl-release.md)。
+性能比较采用相同输入和独立正确性检查；例如深层递归下降、重复动态正则、早停首值与混合筛选的结果各有取舍。保留所有轮次数字、测试复现及被拒绝的原型记录：[开发与验证记录](docs/development-history.md)、[性能与正确性总览](docs/validation.md)、[规范化路径输出对照](docs/normalized-path-formatting.md)、[JSON Lines 实测对照](docs/jsonl-release.md)、[首值查询](docs/callback-free-first.md)、[Unicode 词法](docs/lexer-spans.md)。
 
 ## 许可与来源 / License and sources
 

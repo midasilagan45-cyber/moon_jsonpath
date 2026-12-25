@@ -1,0 +1,82 @@
+///|
+let sink : @bench.Bench = @bench.Bench()
+
+///|
+fn parse_code(src : String, error_kind : String, expected : Int) -> Int {
+  try {
+    let query = @jp.parse(src)
+    guard error_kind == "" && query.segments.length() == expected else {
+      abort("unexpected parse")
+    }
+    sink.keep(query)
+    expected
+  } catch {
+    e => {
+      let (kind,pos) = match e {
+        @jp.JsonPathError::LexError(pos,_) => ("lex",pos)
+        @jp.JsonPathError::ParseError(pos,_) => ("parse",pos)
+        @jp.JsonPathError::TypeError(pos,_) => ("type",pos)
+        @jp.JsonPathError::UnknownFunction(pos,_) => ("func",pos)
+      }
+      guard error_kind == kind && pos == expected else {
+        abort("unexpected parse diagnostic \{kind} \{pos} vs \{error_kind} \{expected}")
+      }
+      pos
+    }
+  }
+}
+
+///|
+fn run(label : String, text : String, error_kind : String, expected : Int, n : Int, key~ : String? = None) -> Unit {
+  if @env.get_env_var("PARSER_BENCH_CASE") is Some(chosen) && chosen != label {
+    return
+  }
+  ignore(parse_code(text,error_kind,expected))
+  if key is Some(name) {
+    let parsed = try! @jp.parse(text)
+    guard parsed.eval_values(Json::object(Map([(name,Json::number(7))]))) == [Json::number(7)] else {
+      abort("wrong key")
+    }
+  }
+  for _ in 0..<(n/8+1) { sink.keep(parse_code(text,error_kind,expected)) }
+  let ts=@bench.monotonic_clock_start()
+  let mut sum=0L
+  for _ in 0..<n { sum += parse_code(text,error_kind,expected).to_int64() }
+  let elapsed=@bench.monotonic_clock_end(ts)
+  guard sum==n.to_int64()*expected.to_int64() else { abort("checksum") }
+  println("\{label} \{n} \{sum} \{elapsed}")
+}
+
+///|
+fn main {
+  let long_ascii="deployment_column_".repeat(4096)
+  let long_bmp="配置字段🀄".repeat(12000)
+  let long_astral="🙂🧪".repeat(35000)
+  if @env.get_env_var("PARSER_BENCH_PROFILE") is Some(_) {
+    run("profile_plain", "$['"+long_astral+"']", "", 1, 180, key=Some(long_astral))
+    return
+  }
+  run("short_dot","$.store.book[0].title","",4,180000)
+  run("short_quoted","$['plain']","",1,220000,key=Some("plain"))
+  run("short_filter","$.rows[?@.status=='ERROR' && length(@.label)>2].id","",3,85000)
+  run("short_bad","$['🙂'][#]","lex",7,120000)
+  run("long_plain_ascii","$['"+long_ascii+"']","",1,75,key=Some(long_ascii))
+  run("long_plain_mixed","$['"+long_bmp+"']","",1,75,key=Some(long_bmp))
+  run("long_plain_astral","$['"+long_astral+"']","",1,75,key=Some(long_astral))
+  run("long_dot_ascii","$."+long_ascii,"",1,75,key=Some(long_ascii))
+  run("long_dot_mixed","$."+long_bmp,"",1,75,key=Some(long_bmp))
+  run("long_dot_astral","$."+long_astral,"",1,75,key=Some(long_astral))
+  let esc="a\\uD83D\\uDE42\\n".repeat(4500)
+  let esc_key="a🙂\n".repeat(4500)
+  run("long_escape","$['"+esc+"']","",1,100,key=Some(esc_key))
+  let dense="\\n\\t\\'\\\\".repeat(8000)
+  run("dense_escape","$['"+dense+"']","",1,70,key=Some("\n\t'\\".repeat(8000)))
+  run("prefix_then_escape","$['"+long_astral+"\\n']","",1,60,key=Some(long_astral+"\n"))
+  run("mixed_raw_escape","$['"+("中文🙂\\u0061").repeat(9000)+"']","",1,70,key=Some(("中文🙂a").repeat(9000)))
+  run("wide_union","$["+ "'key',".repeat(7000)+"'key']","",1,80)
+  run("many_segments","$"+".field".repeat(10000),"",10000,70)
+  run("early_invalid","$#"+long_astral,"lex",1,100000)
+  run("late_invalid","$['"+long_astral+"\\q']","lex",3+long_astral.char_length(),75)
+  run("unterminated","$['"+long_ascii,"lex",2,75)
+  run("deep_function","$[?"+ "length(".repeat(1000) + "@" + ")".repeat(1000) +"==1]","",1,100)
+}

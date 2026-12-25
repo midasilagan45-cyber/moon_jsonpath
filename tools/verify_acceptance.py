@@ -167,6 +167,18 @@ def main() -> int:
         e.require("jsonl-process-matrix", len(batch_summary) == 1 and batch_summary[0]["jsonl_passed"] >= 100
                   and batch_summary[0]["status"] == "PASS" and tuple(batch_summary[0]["targets"]) == TARGETS)
         report["jsonl_cli_processes"] = batch_summary[0]["jsonl_passed"]
+        # Lexer-specific process cases remain additional to the original 240
+        # and JSON Lines 138 cases; expected counts are per target.
+        lexer_cmd = [sys.executable, str(work / "tools/query_lexer_span_smoke.py"), "--library", str(work),
+                     "--moon", moon, "--moonrun", moonrun, "--node", node]
+        lexer_cli = e.run("query-lexer-spans", lexer_cmd, work)
+        lexer_summary = [json.loads(line) for line in lexer_cli.splitlines() if line.startswith('{"lexer_cli_passed":')]
+        minima = {"js": 13, "wasm": 14, "wasm-gc": 13, "native": 14}
+        e.require("lexer-cli-process-matrix", len(lexer_summary) == 1 and lexer_summary[0]["status"] == "PASS"
+                  and tuple(lexer_summary[0]["targets"]) == TARGETS
+                  and all(lexer_summary[0]["targets"][t] >= minima[t] for t in TARGETS)
+                  and lexer_summary[0]["lexer_cli_passed"] == sum(lexer_summary[0]["targets"].values()))
+        report["lexer_cli_processes"] = lexer_summary[0]["lexer_cli_passed"]
         for script, dirname in (("consumer_smoke.py", "consumer"), ("consumer_workflows.py", "audit-application")):
             e.run(dirname, [sys.executable, str(work / "tools" / script), "--library", str(work), "--workdir", str(out / dirname), "--moon", moon], work)
         e.require("committed_snapshot_content_unchanged", all((work / path).is_file() and sha(work / path) == digest for path, digest in before.items()))

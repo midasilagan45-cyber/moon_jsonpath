@@ -38,17 +38,36 @@ priv struct Token {
 
 ///|
 priv struct Lexer {
-  remaining : Iter[Char]
+  input : String
+  mut offset : Int32
   mut current : Char?
   mut pos : Int32
 }
 
 ///|
+// Like the SDK's String iterator, combine only a valid UTF-16 pair.
+// A raw isolated unit remains observable as an invalid scalar, not EOF;
+// syntax-specific handling can report the exact scalar offset.
+#inline
+fn lexer_scalar_at(input : String, offset : Int32) -> Char? {
+  if offset >= input.length() {
+    return None
+  }
+  let first = input[offset]
+  if first.is_leading_surrogate() && offset < input.length() - 1 {
+    let second = input[offset + 1]
+    if second.is_trailing_surrogate() {
+      return Some(
+        (0x10000 + ((first.to_int() - 0xD800) << 10) + second.to_int() - 0xDC00).unsafe_to_char(),
+      )
+    }
+  }
+  Some(first.unsafe_to_char())
+}
+
+///|
 fn Lexer::new(input : String) -> Lexer {
-  // Only one scalar of lookahead is needed. Avoid copying the whole input
-  // into Array[Char], especially a long string or a trailing invalid query.
-  let remaining = input.iter()
-  { remaining, current: remaining.next(), pos: 0, }
+  { input, offset: 0, current: lexer_scalar_at(input, 0), pos: 0, }
 }
 
 ///|
@@ -60,12 +79,87 @@ fn Lexer::peek(self : Lexer) -> Char? {
 fn Lexer::next(self : Lexer) -> Char? {
   match self.current {
     Some(c) => {
-      self.current = self.remaining.next()
+      self.offset += c.utf16_len()
+      self.current = lexer_scalar_at(self.input, self.offset)
       self.pos += 1
       Some(c)
     }
     None => None
   }
+}
+
+///|
+// All callers establish an in-bounds offset at a scalar boundary.
+// Preserve the public diagnostic position as a scalar count, not UTF-16.
+fn Lexer::advance_span(self : Lexer, offset : Int32, count : Int32) -> Unit {
+  self.offset = offset
+  self.pos += count
+  self.current = lexer_scalar_at(self.input, offset)
+}
+
+///|
+// Scan the uninterrupted raw prefix without copying it. The caller uses
+// a substring for wholly unescaped literals or the existing escape loop.
+// Stop before an invalid unit so ordinary escape/control/error code
+// remains the only place that chooses the diagnostic.
+fn Lexer::skip_plain_prefix(self : Lexer, quote : Char) -> Unit {
+  let input = self.input
+  let start = self.offset
+  let len = input.length()
+  let quote_code = quote.to_int()
+  let mut i = start
+  let mut count = 0
+  while i < len {
+    let c = input[i].to_int()
+    if c < 32 || c == quote_code || c == 92 {
+      break
+    }
+    if c >= 0xD800 && c <= 0xDFFF {
+      if c >= 0xDC00 || i >= len - 1 || !input[i + 1].is_trailing_surrogate() {
+        break
+      }
+      i += 2
+    } else {
+      i += 1
+    }
+    count += 1
+  }
+  if i > start {
+    self.advance_span(i, count)
+  }
+}
+
+///|
+// A member-name shorthand contains only ASCII name/digit units or
+// non-ASCII Unicode scalars. The caller already checked name-first.
+fn Lexer::read_identifier(self : Lexer) -> String {
+  let input = self.input
+  let start = self.offset
+  let len = input.length()
+  let mut i = start
+  let mut count = 0
+  while i < len {
+    let c = input[i].to_int()
+    if c < 0x80 {
+      if !((c >= 0x41 && c <= 0x5A) ||
+        (c >= 0x61 && c <= 0x7A) ||
+        (c >= 0x30 && c <= 0x39) ||
+        c == 0x5F) {
+        break
+      }
+      i += 1
+    } else if c >= 0xD800 && c <= 0xDFFF {
+      if c >= 0xDC00 || i >= len - 1 || !input[i + 1].is_trailing_surrogate() {
+        break
+      }
+      i += 2
+    } else {
+      i += 1
+    }
+    count += 1
+  }
+  self.advance_span(i, count)
+  input.unsafe_substring(start~, end=i)
 }
 
 ///|
@@ -83,12 +177,6 @@ fn is_name_first(c : Char) -> Bool {
   cp == 0x5F ||
   (cp >= 0x80 && cp <= 0xD7FF) ||
   (cp >= 0xE000 && cp <= 0x10FFFF)
-}
-
-///|
-/// RFC 9535 §2.5.1.1 name-char: name-first / DIGIT
-fn is_name_char(c : Char) -> Bool {
-  is_name_first(c) || (c >= '0' && c <= '9')
 }
 
 ///|
@@ -124,7 +212,35 @@ fn Lexer::read_hex4(self : Lexer, err_pos : Int32) -> Int32 raise JsonPathError 
 ///|
 fn Lexer::read_string(self : Lexer, quote : Char) -> String raise JsonPathError {
   let start_pos = self.pos - 1
+  let begin = self.offset
+  self.skip_plain_prefix(quote)
+  let end = self.offset
+  match self.peek() {
+    Some(c) if c == quote => {
+      ignore(self.next())
+      return self.input.unsafe_substring(start=begin, end~)
+    }
+    None =>
+      raise JsonPathError::LexError(start_pos, "unterminated string literal")
+    Some(c) if c.to_int() < 0x20 =>
+      raise JsonPathError::LexError(
+        self.pos,
+        "unescaped control character in string literal",
+      )
+    Some(c) if c.to_int() >= 0xD800 && c.to_int() <= 0xDFFF =>
+      raise JsonPathError::LexError(
+        self.pos,
+        "unpaired surrogate in string literal",
+      )
+    _ => ()
+  }
+  // After the first backslash, retain the proven scalar escape decoder.
+  // In particular, dense escapes do not allocate or scan a separate view
+  // for every short raw fragment.
   let buf = StringBuilder()
+  if begin < end {
+    buf.write_view(self.input.unsafe_view(start=begin, end~))
+  }
   while true {
     match self.next() {
       None =>
@@ -191,6 +307,11 @@ fn Lexer::read_string(self : Lexer, quote : Char) -> String raise JsonPathError 
         raise JsonPathError::LexError(
           self.pos - 1,
           "unescaped control character in string literal",
+        )
+      Some(c) if c.to_int() >= 0xD800 && c.to_int() <= 0xDFFF =>
+        raise JsonPathError::LexError(
+          self.pos - 1,
+          "unpaired surrogate in string literal",
         )
       Some(c) => buf.write_char(c)
     }
@@ -588,21 +709,8 @@ fn tokenize(input : String) -> Array[Token] raise JsonPathError {
         tokens.push({ kind: num, pos, after_blank, })
       }
       Some(c) if is_name_first(c) => {
-        let buf = StringBuilder()
-        while true {
-          match lex.peek() {
-            Some(ch) if is_name_char(ch) => {
-              buf.write_char(ch)
-              let _ = lex.next()
-            }
-            _ => break
-          }
-        }
-        tokens.push({
-          kind: TokenKind::Ident(buf.to_string()),
-          pos,
-          after_blank,
-        })
+        let name = lex.read_identifier()
+        tokens.push({ kind: TokenKind::Ident(name), pos, after_blank, })
       }
       Some(c) =>
         raise JsonPathError::LexError(pos, "unexpected character '\{c}'")
