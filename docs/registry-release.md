@@ -55,7 +55,7 @@
 
 ```sh
 moon view midasilagan45-cyber/jsonpath --json
-moon add midasilagan45-cyber/jsonpath@0.2.3
+moon add midasilagan45-cyber/jsonpath@0.2.5
 ```
 
 在 `moon.pkg` 导入：
@@ -96,3 +96,11 @@ moon run --target native --frozen .
 - 正式修复为 checked CLI 输出交付；Node/Native/linear Wasm 在实际输出失败时返回 exit 3，不继续处理下一条 JSONL。核心库与公开 API 不变。真实故障测试、新48项及逐行确认的吞吐成本、Wasm-GC宿主边界见 [I/O 交付验证](cli-output-delivery.md)。
 
 所有记录仅为公开发布和工程测试事实，赛事验收与奖励以主办方确认为准。
+
+## 0.2.5 · scheduled array-filter callback consistency
+
+- 公共注册表发布：2026-12-25 18:35:23（北京时间），实际 Mooncakes HTTP 200，匿名查询最新未撤回版本 0.2.5；0.2.4 及旧版本仍可安装。
+- [精确源码 53bee13](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/53bee13b7f7abe4636b6b080ba5904bf418b5468)，注册表与发行 ZIP SHA256 `6053034206b9401ebfbefb815f18bba94c8fbdf2a28c24208865e8d21d101c33`，247 条目、418227 字节，CRC 与归档源文件逐字节一致。四端 [GitHub CI 51771393405](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/51771393405) 实际 success。
+- 修复现有深层过滤调度器接受数组元素后未重新读取被已注册宿主回调替换的实际索引槽，恢复与浅层求值一致的结果。对象迭代语义不改；不增加功能或公有 API，不承诺任意结构修改安全。见[混合过滤屏障](mixed-filter-barriers.md)。
+- 独立冻结 8 项宿主回归原版四端各 4 失败，新版各 8/8；180 项额外复杂组合四端全部通过。整套固定测试每端 4657/4657（含原4649及8常规回归），240+138+54+612+48 实际 CLI 进程和两个外部 consumer 均通过。长稳态部分极短 JS 负载约 0.03–0.04 µs 的局部耗时增加，保留测量，不宣称全面提速。
+- 新无登录凭据环境实际 `moon add midasilagan45-cyber/jsonpath@0.2.5` 下载后 JS、Wasm、Wasm-GC、Native 均严格 check/run 成功，输出 CONSUMER_SMOKE_OK；下载的 `eval_nested.mbt` SHA256 `726726af73e2d0625bac7a3a77300ce9a50b6cc457859a2d4dc1a10c33669467` 与正式源码逐字节相同。
