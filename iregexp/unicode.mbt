@@ -1,102 +1,95 @@
 ///|
+// The category codes are the fixed order in make_unicode_table.py. Mask
+// construction is independent of the scalar lookup, so one classification
+// can answer any number of positive/negative predicates.
+fn unicode_category_mask(name : String) -> Int32 {
+  match name {
+    "L" => 0x1f
+    "M" => 0xe0
+    "N" => 0x700
+    "P" => 0x3f800
+    "Z" => 0x1c0000
+    "S" => 0x1e00000
+    "C" => 0x3e000000
+    "Lu" => 1 << 0
+    "Ll" => 1 << 1
+    "Lt" => 1 << 2
+    "Lm" => 1 << 3
+    "Lo" => 1 << 4
+    "Mn" => 1 << 5
+    "Mc" => 1 << 6
+    "Me" => 1 << 7
+    "Nd" => 1 << 8
+    "Nl" => 1 << 9
+    "No" => 1 << 10
+    "Pc" => 1 << 11
+    "Pd" => 1 << 12
+    "Ps" => 1 << 13
+    "Pe" => 1 << 14
+    "Pi" => 1 << 15
+    "Pf" => 1 << 16
+    "Po" => 1 << 17
+    "Zs" => 1 << 18
+    "Zl" => 1 << 19
+    "Zp" => 1 << 20
+    "Sm" => 1 << 21
+    "Sc" => 1 << 22
+    "Sk" => 1 << 23
+    "So" => 1 << 24
+    "Cc" => 1 << 25
+    "Cf" => 1 << 26
+    "Co" => 1 << 27
+    "Cn" => 1 << 28
+    // General-category Cs is deliberately not an I-Regexp category name.
+    _ => 0
+  }
+}
+
+///|
 /// Valid RFC 9485 §3.1 Unicode general category names.
 pub fn is_valid_category(name : String) -> Bool {
-  match name {
-    "L"
-    | "Lu"
-    | "Ll"
-    | "Lt"
-    | "Lm"
-    | "Lo"
-    | "M"
-    | "Mn"
-    | "Mc"
-    | "Me"
-    | "N"
-    | "Nd"
-    | "Nl"
-    | "No"
-    | "P"
-    | "Pc"
-    | "Pd"
-    | "Ps"
-    | "Pe"
-    | "Pi"
-    | "Pf"
-    | "Po"
-    | "Z"
-    | "Zs"
-    | "Zl"
-    | "Zp"
-    | "S"
-    | "Sm"
-    | "Sc"
-    | "Sk"
-    | "So"
-    | "C"
-    | "Cc"
-    | "Cf"
-    | "Co"
-    | "Cn" => true
-    _ => false
+  unicode_category_mask(name) != 0
+}
+
+///|
+fn category_page_word(index : Int32) -> Int32 {
+  let row = category_page_chunks[index >> 6]
+  let offset = (index & 63) << 1
+  (row[offset].to_int() << 8) | row[offset + 1].to_int()
+}
+
+///|
+fn unicode_category_code(c : Char) -> Int32 {
+  let cp = c.to_int()
+  if cp < 128 {
+    return category_ascii[cp].to_int()
   }
+  let page = cp >> 8
+  let target = (cp << 5) | 31
+  let mut lo = category_page_word(page)
+  let mut hi = if page == 0x10ff {
+    category_count
+  } else {
+    category_page_word(page + 1) + 1
+  }
+  // Upper bound in the page's actual category runs, not the entire table.
+  // lo already contains the page start and cannot exceed the target.
+  while lo + 1 < hi {
+    let mid = lo + (hi - lo) / 2
+    if category_word(mid) <= target {
+      lo = mid
+    } else {
+      hi = mid
+    }
+  }
+  category_word(lo) & 31
 }
 
 ///|
 /// Check whether a scalar has a Unicode 17.0.0 general category (RFC 9485).
 pub fn matches_category(c : Char, cat : String) -> Bool {
-  let target = (c.to_int() << 5) | 31
-  let mut lo = 0
-  let mut hi = category_count
-  // Upper bound of packed (code point, category) keys.
-  while lo < hi {
-    let mid = lo + (hi - lo) / 2
-    if category_word(mid) <= target {
-      lo = mid + 1
-    } else {
-      hi = mid
-    }
-  }
-  let n = category_word(lo - 1) & 31
-  match cat {
-    "L" => n >= 0 && n <= 4
-    "M" => n >= 5 && n <= 7
-    "N" => n >= 8 && n <= 10
-    "P" => n >= 11 && n <= 17
-    "Z" => n >= 18 && n <= 20
-    "S" => n >= 21 && n <= 24
-    "C" => n >= 25 && n <= 29
-    "Lu" => n == 0
-    "Ll" => n == 1
-    "Lt" => n == 2
-    "Lm" => n == 3
-    "Lo" => n == 4
-    "Mn" => n == 5
-    "Mc" => n == 6
-    "Me" => n == 7
-    "Nd" => n == 8
-    "Nl" => n == 9
-    "No" => n == 10
-    "Pc" => n == 11
-    "Pd" => n == 12
-    "Ps" => n == 13
-    "Pe" => n == 14
-    "Pi" => n == 15
-    "Pf" => n == 16
-    "Po" => n == 17
-    "Zs" => n == 18
-    "Zl" => n == 19
-    "Zp" => n == 20
-    "Sm" => n == 21
-    "Sc" => n == 22
-    "Sk" => n == 23
-    "So" => n == 24
-    "Cc" => n == 25
-    "Cf" => n == 26
-    "Co" => n == 27
-    "Cn" => n == 28
-    _ => false
-  }
+  let mask = unicode_category_mask(cat)
+  mask != 0 && (mask & (1 << unicode_category_code(c))) != 0
 }
 
 ///|

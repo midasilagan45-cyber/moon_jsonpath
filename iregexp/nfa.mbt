@@ -4,7 +4,7 @@ priv enum Transition {
   Split(Int32, Int32)
   Char(Char, Int32)
   Dot(Int32)
-  Class(Bool, Array[ClassItem], Int32)
+  Class(Bool, ClassPlan, Int32)
   Category(String, Bool, Int32)
   Accept
 }
@@ -20,11 +20,14 @@ struct Regex {
 ///|
 priv struct Builder {
   states : Array[Transition]
+  mut class_cache : Array[(Array[ClassItem], ClassPlan)]?
+  mut class_budget : Int32
+  mut class_cursor : Int32
 }
 
 ///|
 fn Builder::new() -> Builder {
-  { states: [], }
+  { states: [], class_cache: None, class_budget: 200_000, class_cursor: 0, }
 }
 
 ///|
@@ -103,7 +106,9 @@ fn Builder::compile_expr(self : Builder, expr : Expr) -> (Int32, Int32) {
         }
         Expr::CharClass(neg, items) => {
           let end = self.add(Transition::Accept)
-          let start = self.add(Transition::Class(neg, items, end))
+          let start = self.add(
+            Transition::Class(neg, self.class_plan(items), end),
+          )
           break (start, end)
         }
         Expr::UnicodeCat(cat, neg) => {
@@ -296,35 +301,23 @@ pub fn compile(pattern : String) -> Regex raise RegexError {
 }
 
 ///|
-fn match_class_items(c : Char, items : Array[ClassItem]) -> Bool {
-  for item in items {
-    match item {
-      ClassItem::Single(target) => if c == target { return true }
-      ClassItem::Range(lo, hi) =>
-        if c.to_int() >= lo.to_int() && c.to_int() <= hi.to_int() {
-          return true
-        }
-      ClassItem::Category(cat, neg) => {
-        let hit = matches_category(c, cat)
-        if (hit && !neg) || (!hit && neg) {
-          return true
-        }
-      }
-    }
-  }
-  false
-}
-
-///|
 priv struct MatchScratch {
   seen_epoch : Array[Int32]
   mut epoch : Int32
   pending : Array[Int32]
+  mut category_code : Int32
+  mut category_epoch : Int32
 }
 
 ///|
 fn MatchScratch::new(size : Int32) -> MatchScratch {
-  { seen_epoch: Array::make(size, 0), epoch: 1, pending: [], }
+  {
+    seen_epoch: Array::make(size, 0),
+    epoch: 1,
+    pending: [],
+    category_code: -1,
+    category_epoch: 0,
+  }
 }
 
 ///|
@@ -335,9 +328,19 @@ fn MatchScratch::advance(self : MatchScratch) -> Unit {
       self.seen_epoch[i] = 0
     }
     self.epoch = 1
+    self.category_epoch = 0
   } else {
     self.epoch += 1
   }
+}
+
+///|
+fn MatchScratch::category(self : MatchScratch, c : Char) -> Int32 {
+  if self.category_epoch != self.epoch {
+    self.category_code = unicode_category_code(c)
+    self.category_epoch = self.epoch
+  }
+  self.category_code
 }
 
 ///|
@@ -396,18 +399,19 @@ fn Regex::step(
           self.add_state(next_list, scratch, target)
         }
       Transition::Dot(target) =>
-        // RFC 9485 §3.2: '.' matches any char except '\n' (U+000A) and '\r' (U+000D)
+        // RFC 9485 §4 (XSD semantics): '.' matches any char except '\n' (U+000A) and '\r' (U+000D)
         if c != '\n' && c != '\r' {
           self.add_state(next_list, scratch, target)
         }
       Transition::Class(negated, items, target) => {
-        let matched = match_class_items(c, items)
+        let matched = items.matches(c, scratch)
         if (matched && !negated) || (!matched && negated) {
           self.add_state(next_list, scratch, target)
         }
       }
       Transition::Category(cat, negated, target) => {
-        let matched = matches_category(c, cat)
+        let matched = (unicode_category_mask(cat) & (1 << scratch.category(c))) !=
+          0
         if (matched && !negated) || (!matched && negated) {
           self.add_state(next_list, scratch, target)
         }

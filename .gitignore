@@ -31,3 +31,7 @@ __pycache__/
 /generated_consumer_holdout_test.mbt
 
 /generated_numeric_holdout_test.mbt
+
+# Independent Unicode 17 scalar/regex/JSONPath differential corpus
+/iregexp/generated_unicode_integrity_holdout_test.mbt
+/generated_regex_integrity_holdout_test.mbt

@@ -1,5 +1,6 @@
 """Regenerate RFC 9485 general-category lookup (offline, exact input digest)."""
 import argparse
+from bisect import bisect_right
 import hashlib
 from pathlib import Path
 
@@ -40,6 +41,19 @@ lines = ["// Unicode 17.0.0; Unicode License v3 (third_party/unicode/LICENSE.txt
 for i in range(0,len(packed),128):
     lines.append('  b"' + ''.join(octet(x) for x in packed[i:i+128]) + '",')
 lines.extend(["]", "", "///|", f"let category_count : Int32 = {len(ranges)}", ""])
+# Direct ASCII category indices and an index for each 256-scalar page.
+# Each page entry is the run containing its first scalar; the next page
+# entry bounds the last possible run, including a run that crosses pages.
+starts = [first for first, _ in ranges]
+ascii_codes = bytes(ranges[bisect_right(starts, i) - 1][1] for i in range(128))
+page_indices = [bisect_right(starts, cp) - 1 for cp in range(0, 0x110001, 256)]
+assert len(page_indices) == 4353 and len(ranges) < 65536
+page_packed = b"".join(i.to_bytes(2, "big") for i in page_indices)
+lines.extend(["///|", 'let category_ascii : Bytes = b"' + ''.join(octet(x) for x in ascii_codes) + '"',
+              "", "///|", "let category_page_chunks : FixedArray[Bytes] = ["])
+for i in range(0, len(page_packed), 128):
+    lines.append('  b"' + ''.join(octet(x) for x in page_packed[i:i+128]) + '",')
+lines.extend(["]", ""])
 root = Path(__file__).resolve().parent.parent
 (root / "iregexp" / "unicode_data.mbt").write_text("\n".join(lines))
 print(f"{len(ranges)} general-category runs, {len(packed)} packed bytes")

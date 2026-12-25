@@ -211,30 +211,27 @@ fn Parser::parse_brace_quantifier(
 
 ///|
 fn Parser::parse_uint(self : Parser, err_pos : Int32) -> Int32 raise RegexError {
-  let buf = StringBuilder()
+  let mut seen = false
+  let mut acc = 0
   while true {
     match self.peek() {
       Some(c) if c >= '0' && c <= '9' => {
-        buf.write_char(c)
-        let _ = self.next()
+        ignore(self.next())
+        seen = true
+        acc = acc * 10 + (c.to_int() - '0'.to_int())
+        if acc > 1000 {
+          raise RegexError::InvalidQuantifier(
+            err_pos, "implementation resource limit: individual quantifier exceeds 1000",
+          )
+        }
       }
       _ => break
     }
   }
-  let s = buf.to_string()
-  if s.length() == 0 {
+  if !seen {
     raise RegexError::InvalidQuantifier(
       err_pos, "expected digits in quantifier",
     )
-  }
-  let mut acc = 0
-  for ch in s {
-    acc = acc * 10 + (ch.to_int() - '0'.to_int())
-    if acc > 1000 {
-      raise RegexError::InvalidQuantifier(
-        err_pos, "implementation resource limit: individual quantifier exceeds 1000",
-      )
-    }
   }
   acc
 }

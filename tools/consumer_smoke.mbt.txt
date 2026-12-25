@@ -144,5 +144,15 @@ fn main {
     (try! @jsonpath.query_paths("$[::-9007199254740991]", numbers)) == ["$[2]"],
     "I-JSON exact wide index step",
   )
+  // Exact Unicode scalar and mixed-class behavior through the public
+  // reusable matcher, in an independent module (not a private whitebox).
+  let unicode_class = try! @iregexp.compile("[a-cb-d\\p{Lu}\\p{Nd}\\p{Mn}\\p{So}\\p{Co}\\p{Sm}]+")
+  require_ok(unicode_class.full_match("a𐐀𝟎🙂") && !unicode_class.full_match("漢"), "mixed Unicode class")
+  require_ok(unicode_class.search("漢🙂字") && !unicode_class.search("漢字"), "Unicode search scalar boundary")
+  let unicode_rows = try! @json.parse("[{\"s\":\"x𐐀y\",\"p\":\"\\\\p{Lu}\"},{\"s\":\"𐐀\",\"p\":\"\\\\p{Lu}\"},{\"s\":{},\"p\":\"\"}]")
+  require_ok(
+    (try! @jsonpath.query_paths("$[?search(@.s,@.p)&&!match(@.s,@.p)]", unicode_rows)) == ["$[0]"],
+    "external RFC match/search distinction",
+  )
   println("CONSUMER_SMOKE_OK")
 }
