@@ -123,6 +123,95 @@ CLI input uses the installed SDK's JSON parser with duplicate member rejection a
 
 For invalid documents as well as invalid queries, the order is argument/host input validation, JSON parsing, then JSONPath parsing/evaluation. Use check mode to validate a query independently of any document.
 
+## 2.1 JSON Lines batch queries (optional)
+
+Use the additive `--jsonl` flag with any of `nodes`, `paths`, `values`,
+`first`, or `exists`. The default single-document behavior is unchanged.
+Each physical source line must contain exactly one UTF-8 JSON value, including
+scalar values. LF and CRLF are accepted, and the final line may omit its LF.
+A completely empty source succeeds with no output; blank or whitespace-only
+records are errors, even between valid records. In this mode a byte order mark
+at the start of any record is rejected, as required by
+[JSON Lines](https://jsonlines.org/). Ordinary single-document BOM policy is
+unchanged. No `--pretty` or `check` combination is valid.
+
+The following synthetic example groups each request's nested events into a
+separate JSON Lines record; the query selects slow warning/error messages
+inside each group.
+
+```sh
+moon run --release --target native --frozen --deny-warn -j1 cmd/query -- \
+  --jsonl --query '$.events[?(@.level=="WARN" || @.level=="ERROR") && @.latency_ms>=250].message' \
+  --mode values --file examples/request-audit.jsonl
+```
+
+```jsonl
+{"line":1,"result":["队列延迟 🚦"]}
+{"line":2,"result":["disk write failed"]}
+{"line":3,"result":[]}
+```
+
+The same mode can read `--stdin`; no need to wrap log records into one giant
+JSON array. The output has one compact JSON envelope per successful record,
+in input order. Each `result` is exactly the result that the ordinary command
+would produce for that single document. Paths and the absolute root are
+relative to that record, not to a file-wide array.
+
+A syntax/type error is reported before parsing records, even on an empty
+source. In file/stdin mode the query is checked before opening the stream.
+On a malformed record, the command stops at that record, emits the usual
+structured error with the **1-based physical input line** plus the SDK's
+optional 0-based column, and returns exit 4 for invalid JSON or exit 3 for
+invalid encoding or read/size failures. Earlier successful records remain
+on stdout, with no later records. An invalid query uses exit 5 and query
+scalar position, not a document line. An output-writer failure returns exit 3
+(`output_write`); a partially emitted record cannot be promised complete
+if the destination itself fails. A failed file open reports line 1.
+As with ordinary input, diagnostics never include raw data tokens or file paths.
+
+Consumer programs must check the process exit status, not silently treat a
+successful prefix as a whole-file success. Native, linear Wasm and Node
+report errors on stderr. Wasm-GC uses the existing stdout fallback: one
+final `{"error":...}` line follows any earlier successes. Distinguish it
+from `{"line":...,"result":...}` and check the nonzero exit.
+
+Native/linear Wasm read chunks from the SDK binary reader; records split
+across chunks (including split Unicode bytes) are reconstructed and validated
+before each query. Their async stdout writer emits a result before the next
+record is needed, without waiting for EOF. The tests actually keep stdin
+open while receiving the first output. JS/Wasm-GC still support only inline
+`--json`; the inline argv is already materialized, so this is not an inline
+streaming claim. Node batch errors return naturally with a nonzero exit code
+rather than force-exiting while earlier pipe writes are pending.
+
+The same **16 MiB total input byte cap** includes delimiters, and therefore
+also bounds every individual input record. One line is decoded/parsed and
+queried at a time; no list of all parsed input records/outputs is accumulated.
+The partial-record buffer may retain capacity of the longest record, and each
+record's decoded text, JSON tree, results, serialized output and SDK/host
+buffers still require memory. This is not a fixed-memory or output-size
+guarantee. If a stream exceeds the cap, complete records ending within the
+budget may already have been emitted; an unfinished record crossing the cap
+is never truncated into a result. Inline argv size is preflighted as a whole
+(as before), with no output for an oversized inline argument. OS argv limits
+are normally much smaller. Use files/stdin on supported targets.
+
+The query is compiled once and its bounded regex cache reused across records.
+In addition to the existing library methods, the same implementation now
+exposes the compiled conveniences `Query::eval_first(root, registry~)` and
+`Query::eval_exists(root, registry~)`. They reuse the existing early-stop /
+filter-callback-preserving algorithms instead of materializing all values;
+the older `query_first` and `exists` helpers still have their original
+signatures and semantics. No third-party dependency was added.
+
+Run the independent CLI-process suite, keeping the established 240 single-
+document process checks separate:
+
+```sh
+python3 tools/query_jsonl_smoke.py
+python3 tools/query_cli_smoke.py
+```
+
 ## 3. Independent application consumer: log and config audit
 
 Beyond the existing README API and regex integration test (`tools/consumer_smoke.py`), a new actual standalone module consumes the public `midasilagan45-cyber/jsonpath` and `midasilagan45-cyber/jsonpath/iregexp` with local workspace mapping and the same checked-in synthetic log/config fixtures. The application:

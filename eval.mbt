@@ -898,30 +898,45 @@ pub fn query_paths(
 }
 
 ///|
-/// Return the first matched JSON value, or `None` if the query matches no nodes.
+/// Evaluate the compiled query and return its first matched value, or None.
+/// As with query_first, potentially observable filter callbacks are not skipped.
+pub fn Query::eval_first(
+  self : Query,
+  root : Json,
+  registry~ : FuncRegistry = FuncRegistry::default(),
+) -> Json? {
+  if filter_free_segments(self.segments) {
+    return ValueQueryCursor::new(self.segments, root).next()
+  }
+  first_after_filters(self.segments, root, registry)
+}
+
+///|
+/// Return whether the compiled query matches any node, including JSON null.
+pub fn Query::eval_exists(
+  self : Query,
+  root : Json,
+  registry~ : FuncRegistry = FuncRegistry::default(),
+) -> Bool {
+  self.eval_first(root, registry~) is Some(_)
+}
+
+///|
+/// Return the first matched JSON value, or None if the query matches no nodes.
 pub fn query_first(
   path : String,
   root : Json,
   registry~ : FuncRegistry = FuncRegistry::default(),
 ) -> Json? raise JsonPathError {
-  let compiled = parse(path, registry~)
-  if filter_free_segments(compiled.segments) {
-    return ValueQueryCursor::new(compiled.segments, root).next()
-  }
-  first_after_filters(compiled.segments, root, registry)
+  parse(path, registry~).eval_first(root, registry~)
 }
 
 ///|
-/// Return `true` if the JSONPath query matches at least one node in `root`.
+/// Return true if the JSONPath query matches at least one node in root.
 pub fn exists(
   path : String,
   root : Json,
   registry~ : FuncRegistry = FuncRegistry::default(),
 ) -> Bool raise JsonPathError {
-  let compiled = parse(path, registry~)
-  if filter_free_segments(compiled.segments) {
-    ValueQueryCursor::new(compiled.segments, root).next() is Some(_)
-  } else {
-    first_after_filters(compiled.segments, root, registry) is Some(_)
-  }
+  parse(path, registry~).eval_exists(root, registry~)
 }

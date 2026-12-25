@@ -8,6 +8,10 @@ fn main {
         render_result(check_query(opts.query), opts.pretty)
       } else {
         match opts.source {
+          Inline(raw) if opts.jsonl =>
+            if inline_batch(opts, raw) is Err(e) {
+              render_batch_error(e)
+            }
           Inline(raw) =>
             match inline_data(raw) {
               Err(error) => render_error(error)

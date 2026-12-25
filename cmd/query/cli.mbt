@@ -25,6 +25,7 @@ priv struct Options {
   mode : Mode
   source : InputSource
   pretty : Bool
+  jsonl : Bool
 }
 
 ///|
@@ -77,7 +78,7 @@ fn help_text() -> String {
   (
     #|moon_jsonpath query CLI (RFC 9535)
     #|
-    #|Usage: moon run --target native cmd/query -- --query PATH [--mode MODE] INPUT [--pretty]
+    #|Usage: moon run --target native cmd/query -- --query PATH [--mode MODE] INPUT [--pretty | --jsonl]
     #|
     #|Input (choose exactly one except check mode):
     #|  --json TEXT   Inline JSON (all four targets)
@@ -92,6 +93,8 @@ fn help_text() -> String {
     #|  exists: JSON boolean
     #|  check: validate the query without any JSON input
     #|
+    #|--jsonl    Query each line as one JSON value, emit a compact {line,result} per record
+    #|           Reject blank records and BOM; stop at first error, retain prior output
     #|--pretty   Indent the JSON output
     #|--help     Show this help
     #|
@@ -123,6 +126,7 @@ fn parse_cli(args : ArrayView[String]) -> Result[Command, CliError] {
   let mut mode : Mode? = None
   let mut source : InputSource? = None
   let mut pretty = false
+  let mut jsonl = false
   let mut i = 0
   while i < args.length() {
     match args[i] {
@@ -180,6 +184,13 @@ fn parse_cli(args : ArrayView[String]) -> Result[Command, CliError] {
         source = Some(Stdin)
         i += 1
       }
+      "--jsonl" => {
+        if jsonl {
+          return Err(usage_error("--jsonl may be supplied only once"))
+        }
+        jsonl = true
+        i += 1
+      }
       "--pretty" => {
         if pretty {
           return Err(usage_error("--pretty may be supplied only once"))
@@ -196,16 +207,21 @@ fn parse_cli(args : ArrayView[String]) -> Result[Command, CliError] {
     return Err(usage_error("--query is required"))
   }
   let mode = mode.unwrap_or(Mode::Nodes)
+  if jsonl && (pretty || mode is Mode::Check) {
+    return Err(
+      usage_error("--jsonl cannot be combined with --pretty or check mode"),
+    )
+  }
   if mode is Mode::Check {
     if source is Some(_) {
       return Err(usage_error("check mode does not accept JSON input"))
     }
-    return Ok(Run({ query, mode, source: NoInput, pretty, }))
+    return Ok(Run({ query, mode, source: NoInput, pretty, jsonl, }))
   }
   guard source is Some(source) else {
     return Err(usage_error("choose exactly one of --json, --file, or --stdin"))
   }
-  Ok(Run({ query, mode, source, pretty, }))
+  Ok(Run({ query, mode, source, pretty, jsonl, }))
 }
 
 ///|
@@ -289,34 +305,45 @@ fn query_document(opts : Options, raw : String) -> Result[Json, CliError] {
   ) catch {
     e => return Err(json_data_error(e))
   }
-  try {
-    let result = match opts.mode {
-      Nodes =>
-        Json::array(
-          @jp.query(opts.query, doc).map(fn(node) {
-            Json::object({
-              "path": Json::string(node.path.to_string()),
-              "value": node.value,
-            })
-          }),
-        )
-      Paths =>
-        Json::array(
-          @jp.query_paths(opts.query, doc).map(fn(path) { Json::string(path) }),
-        )
-      Values => Json::array(@jp.query_values(opts.query, doc))
-      First =>
-        match @jp.query_first(opts.query, doc) {
-          Some(value) =>
-            Json::object({ "found": Json::boolean(true), "value": value })
-          None => Json::object({ "found": Json::boolean(false) })
-        }
-      Exists => Json::boolean(@jp.exists(opts.query, doc))
-      Check => abort("internal error: check is handled without a document")
-    }
-    Ok(result)
-  } catch {
-    e => Err(query_error(e))
+  let registry = @jp.FuncRegistry::default()
+  let compiled = @jp.parse(opts.query, registry~) catch {
+    e => return Err(query_error(e))
+  }
+  Ok(evaluate_document(opts.mode, compiled, registry, doc))
+}
+
+///|
+fn evaluate_document(
+  mode : Mode,
+  compiled : @jp.Query,
+  registry : @jp.FuncRegistry,
+  doc : Json,
+) -> Json {
+  match mode {
+    Nodes =>
+      Json::array(
+        compiled
+        .eval(doc, registry~)
+        .map(fn(node) {
+          Json::object({
+            "path": Json::string(node.path.to_string()),
+            "value": node.value,
+          })
+        }),
+      )
+    Paths =>
+      Json::array(
+        compiled.eval_paths(doc, registry~).map(fn(path) { Json::string(path) }),
+      )
+    Values => Json::array(compiled.eval_values(doc, registry~))
+    First =>
+      match compiled.eval_first(doc, registry~) {
+        Some(value) =>
+          Json::object({ "found": Json::boolean(true), "value": value })
+        None => Json::object({ "found": Json::boolean(false) })
+      }
+    Exists => Json::boolean(compiled.eval_exists(doc, registry~))
+    Check => abort("internal error: check is handled without a document")
   }
 }
 

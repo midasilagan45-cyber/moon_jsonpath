@@ -124,6 +124,8 @@ pub struct Query {
   segments : Array[Segment]
 }
 pub fn Query::eval(Self, @json.Json, registry? : FuncRegistry) -> Array[Node]
+pub fn Query::eval_exists(Self, @json.Json, registry? : FuncRegistry) -> Bool
+pub fn Query::eval_first(Self, @json.Json, registry? : FuncRegistry) -> @json.Json?
 pub fn Query::eval_paths(Self, @json.Json, registry? : FuncRegistry) -> Array[String]
 pub fn Query::eval_values(Self, @json.Json, registry? : FuncRegistry) -> Array[@json.Json]
 

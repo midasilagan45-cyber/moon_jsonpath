@@ -1,0 +1,3 @@
+{"batch":"request-a","events":[{"timestamp":"2026-12-24T09:00:00Z","service":"api","level":"INFO","latency_ms":22,"message":"request complete"},{"timestamp":"2026-12-24T09:00:01Z","service":"worker","level":"WARN","latency_ms":530,"message":"队列延迟 🚦","code":"QUEUE_DELAY"}]}
+{"batch":"request-b","events":[{"timestamp":"2026-12-24T09:00:02Z","service":"storage","level":"ERROR","latency_ms":890,"message":"disk write failed","code":null},{"timestamp":"2026-12-24T09:00:03Z","service":"api","level":"WARN","latency_ms":70,"message":"retry scheduled"}]}
+{"batch":"request-c","events":[{"timestamp":"2026-12-24T09:00:04Z","service":"worker","level":"INFO","latency_ms":31,"message":"job complete"}]}

@@ -42,7 +42,7 @@ moon run --target native --frozen cmd/query -- \
 # ["worker"]
 ```
 
-`cmd/query` 支持 `nodes`、`paths`、`values`、`first`、`exists`、`check` 六种模式。所有目标支持 `--json`；Native 和线性 Wasm 实测支持文件与标准输入。无匹配是正常结果，错误返回非零退出码。`first` 区分缺少结果与实际 JSON `null`。
+`cmd/query` 支持 `nodes`、`paths`、`values`、`first`、`exists`、`check` 六种模式。所有目标支持 `--json`；Native 和线性 Wasm 实测支持文件与标准输入。无匹配是正常结果，错误返回非零退出码。 使用 `--jsonl` 对日志逐行查询，一行一个 JSON 文档，每个成功记录输出一行带原物理行号的 JSON；Native / 线性 Wasm 支持真实流式文件和标准输入，首个错误即停。`first` 区分缺少结果与实际 JSON `null`。
 
 [命令行完整说明、实际用例和错误格式](docs/query-cli.md)。
 

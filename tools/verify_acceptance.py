@@ -159,6 +159,14 @@ def main() -> int:
         summaries = [json.loads(line) for line in cli.splitlines() if line.startswith('{"total_passed":')]
         e.require("cli-process-matrix", len(summaries) == 1 and summaries[0]["total_passed"] >= 240 and summaries[0]["status"] == "PASS" and tuple(summaries[0]["targets"]) == TARGETS)
         report["cli_processes"] = summaries[0]["total_passed"]
+        # Keep the established single-document CLI matrix separately comparable.
+        batch_cmd = [sys.executable, str(work / "tools/query_jsonl_smoke.py"), "--library", str(work),
+                     "--moon", moon, "--moonrun", moonrun, "--node", node]
+        batch = e.run("query-jsonl", batch_cmd, work)
+        batch_summary = [json.loads(line) for line in batch.splitlines() if line.startswith('{"jsonl_passed":')]
+        e.require("jsonl-process-matrix", len(batch_summary) == 1 and batch_summary[0]["jsonl_passed"] >= 100
+                  and batch_summary[0]["status"] == "PASS" and tuple(batch_summary[0]["targets"]) == TARGETS)
+        report["jsonl_cli_processes"] = batch_summary[0]["jsonl_passed"]
         for script, dirname in (("consumer_smoke.py", "consumer"), ("consumer_workflows.py", "audit-application")):
             e.run(dirname, [sys.executable, str(work / "tools" / script), "--library", str(work), "--workdir", str(out / dirname), "--moon", moon], work)
         e.require("committed_snapshot_content_unchanged", all((work / path).is_file() and sha(work / path) == digest for path, digest in before.items()))
