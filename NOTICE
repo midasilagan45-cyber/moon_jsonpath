@@ -1,0 +1,10 @@
+moon_jsonpath
+Copyright 2026 Midas Ilagan
+
+The project is distributed under Apache License, Version 2.0.
+See LICENSE for the complete license text.
+
+The independent JSONPath compliance test suite is distributed under its own
+BSD-2-Clause license; see third_party/jsonpath-cts/LICENSE.
+The Unicode data is distributed under the Unicode License v3; see
+third_party/unicode/LICENSE.txt.
