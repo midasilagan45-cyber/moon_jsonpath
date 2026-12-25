@@ -199,23 +199,123 @@ fn Lexer::read_string(self : Lexer, quote : Char) -> String raise JsonPathError 
 }
 
 ///|
+// The input is an ASCII number whose full RFC grammar is already checked.
+// Preserve its exact decimal value while eliminating insignificant zeros and
+// absorbing the decimal-point position into the explicit exponent before
+// asking the SDK to round it to Double. This avoids an SDK exponent cap
+// being applied before cancellation by a long fractional prefix.
+fn normalized_long_number(text : String) -> String {
+  let len = text.length()
+  let negative = text[0] == '-'
+  let start = if negative { 1 } else { 0 }
+  let mut i = start
+  // These counts cannot exceed the ASCII token length, an Int32.
+  let mut integer_digits = 0
+  let mut digit_index = 0
+  let mut point = -1
+  let mut first = -1
+  let mut first_digit = 0
+  let mut last = -1
+  while i < len {
+    let c = text[i]
+    if c == 'e' || c == 'E' {
+      break
+    }
+    if c == '.' {
+      point = i
+    } else {
+      if point < 0 {
+        integer_digits += 1
+      }
+      if c != '0' {
+        if first < 0 {
+          first = i
+          first_digit = digit_index
+        }
+        last = i
+      }
+      digit_index += 1
+    }
+    i += 1
+  }
+  if first < 0 {
+    return if negative { "-0" } else { "0" }
+  }
+  let mut exp = 0L
+  let mut exp_negative = false
+  if i < len {
+    i += 1
+    if text[i] == '+' || text[i] == '-' {
+      exp_negative = text[i] == '-'
+      i += 1
+    }
+    // The point displacement is bounded by the length of the ASCII
+    // token. Beyond len+1000, no cancellation could bring the value
+    // into the binary64 range. Int64 multiplication is bounded here.
+    let cap = len.to_int64() + 1000L
+    while i < len {
+      let digit = text[i].to_int() - '0'.to_int()
+      // Leading exponent zeros do not require boxed Int64 arithmetic.
+      if exp < cap && (exp != 0L || digit != 0) {
+        let next = exp * 10L + digit.to_int64()
+        exp = if next > cap { cap } else { next }
+      }
+      i += 1
+    }
+  }
+  let e = (if exp_negative { -exp } else { exp }) +
+    integer_digits.to_int64() -
+    first_digit.to_int64() -
+    1L
+  // At decimal orders outside these bounds every nonzero significand
+  // rounds to infinity or signed zero under the existing Double policy.
+  // Delegate even these to the same SDK parser; do not invent a new
+  // non-finite-number comparison policy.
+  if e > 308L {
+    return if negative { "-1e309" } else { "1e309" }
+  }
+  if e < -324L {
+    return if negative { "-1e-325" } else { "1e-325" }
+  }
+  let buf = StringBuilder()
+  if negative {
+    buf.write_char('-')
+  }
+  buf.write_view(text[first:first + 1])
+  if last > first {
+    buf.write_char('.')
+    if point > first && point <= last {
+      // Both slices contain only digits. A StringView avoids copying the
+      // potentially long significant coefficient before writing it.
+      buf.write_view(text[first + 1:point])
+      buf.write_view(text[point + 1:last + 1])
+    } else {
+      buf.write_view(text[first + 1:last + 1])
+    }
+  }
+  buf.write_char('e')
+  buf.write_string(e.to_string())
+  buf.to_string()
+}
+
+///|
 fn Lexer::read_number(
   self : Lexer,
   start_pos : Int32,
 ) -> TokenKind raise JsonPathError {
-  let buf = StringBuilder()
-  let mut is_float = false
-  let mut negative = false
-  if self.peek() == Some('-') {
-    negative = true
-    buf.write_char('-')
+  let negative = self.peek() == Some('-')
+  if negative {
     let _ = self.next()
   }
+  // An exact selector integer is the common path. Accumulate it during
+  // lexing instead of constructing and then rescanning its decimal string.
+  // Once the exact range is exceeded, retain the original digits for
+  // a possible fractional/exponent literal (which can still be finite).
+  let mut magnitude = 0L
+  let mut wide : StringBuilder? = None
   match self.peek() {
     Some('0') => {
-      buf.write_char('0')
       let _ = self.next()
-      // RFC 9535 forbids leading zeros like 01 or -01, and -0 is disallowed as int index
       match self.peek() {
         Some(c) if c >= '0' && c <= '9' =>
           raise JsonPathError::LexError(
@@ -228,7 +328,23 @@ fn Lexer::read_number(
       while true {
         match self.peek() {
           Some(d) if d >= '0' && d <= '9' => {
-            buf.write_char(d)
+            match wide {
+              Some(b) => b.write_char(d)
+              None => {
+                // The previous magnitude is at most 2^53-1, so even
+                // multiplying it by ten before this check fits Int64.
+                magnitude = magnitude * 10L +
+                  (d.to_int() - '0'.to_int()).to_int64()
+                if magnitude > 9007199254740991L {
+                  let b = StringBuilder()
+                  if negative {
+                    b.write_char('-')
+                  }
+                  b.write_string(magnitude.to_string())
+                  wide = Some(b)
+                }
+              }
+            }
             let _ = self.next()
           }
           _ => break
@@ -236,9 +352,28 @@ fn Lexer::read_number(
       }
     _ => raise JsonPathError::LexError(start_pos, "expected digit in number")
   }
-  // Optional fraction
-  if self.peek() == Some('.') {
-    is_float = true
+  let next = self.peek()
+  let has_fraction = next == Some('.')
+  let has_exponent = next == Some('e') || next == Some('E')
+  if wide is None && !has_fraction && !has_exponent {
+    // -0 is a valid numeric literal, but not an integer selector.
+    if negative && magnitude == 0L {
+      return TokenKind::NumLit(-0.0)
+    }
+    return TokenKind::IntLit(if negative { -magnitude } else { magnitude })
+  }
+  let buf = match wide {
+    Some(b) => b
+    None => {
+      let b = StringBuilder()
+      if negative {
+        b.write_char('-')
+      }
+      b.write_string(magnitude.to_string())
+      b
+    }
+  }
+  if has_fraction {
     buf.write_char('.')
     let _ = self.next()
     let mut frac_digits = 0
@@ -259,14 +394,12 @@ fn Lexer::read_number(
       )
     }
   }
-  // Optional exponent
+  let mut exp_digits = 0
   if self.peek() == Some('e') || self.peek() == Some('E') {
-    is_float = true
     buf.write_char(self.next().unwrap())
     if self.peek() == Some('+') || self.peek() == Some('-') {
       buf.write_char(self.next().unwrap())
     }
-    let mut exp_digits = 0
     while true {
       match self.peek() {
         Some(d) if d >= '0' && d <= '9' => {
@@ -282,29 +415,26 @@ fn Lexer::read_number(
     }
   }
   let text = buf.to_string()
-  if !is_float {
-    // Disallow -0 as an integer token (RFC 9535 §2.3.3.1); treat -0 as NumLit(-0.0)
-    if negative && text == "-0" {
-      return TokenKind::NumLit(-0.0)
+  let conversion_text = if exp_digits >= 64 ||
+    (exp_digits >= 5 && text.length() >= 32768) {
+    // A huge explicit exponent can cancel a long coefficient/decimal
+    // prefix. No shorter exponent can reach the SDK's observed cap;
+    // normal-sized literals retain the established conversion path.
+    normalized_long_number(text)
+  } else if !has_fraction &&
+    exp_digits == 0 &&
+    text.length() - (if negative { 1 } else { 0 }) >= 310 {
+    // A 310-digit positive decimal integer is already >=1e309. It
+    // cannot be an index/step, and as a literal overflows Double.
+    if negative {
+      "-1e309"
+    } else {
+      "1e309"
     }
-    // RFC 9535 restricts selector integers to the exact I-JSON range.
-    let mut acc : Int64 = 0L
-    let mut overflow = false
-    for c in text {
-      if c == '-' {
-        continue
-      }
-      acc = acc * 10L + (c.to_int() - '0'.to_int()).to_int64()
-      if acc > 9007199254740991L {
-        overflow = true
-        break
-      }
-    }
-    if !overflow {
-      return TokenKind::IntLit(if negative { -acc } else { acc })
-    }
+  } else {
+    text
   }
-  let parsed = Some(@json.parse(text)) catch { _ => None }
+  let parsed = Some(@json.parse(conversion_text)) catch { _ => None }
   match parsed {
     Some(Json::Number(d, ..)) => TokenKind::NumLit(d)
     _ =>

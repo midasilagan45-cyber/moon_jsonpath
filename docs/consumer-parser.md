@@ -2,6 +2,8 @@
 
 本轮针对父版 `727db27`，测试真实独立项目导入、公开 API 与两处可复现的 RFC 语法缺口；同时减少 lexer 的长输入额外复制。无外部依赖、无新增公开 API、没有线上 registry 发布。
 
+本页记录第十一轮 `158758a` 当时的验收。后续数字专项增加真实外部消费者数值回归、最新3002项矩阵及常规164项见 [numeric-boundaries.md](numeric-boundaries.md)。
+
 ## 1. Runnable external consumer
 
 当前 MoonBit 0.1.20261218 / moonc 1.0.0-rc3+59b6157b9 的本地依赖使用 workspace member，而不是旧 `moon.mod.json` 或直接在 `moon.mod` import 内写 path 字段。独立模块 `moon.mod` 例：
@@ -58,7 +60,7 @@ Frozen public tests include these cases, exact error positions, nested cached er
 | Wasm-GC | 2488 | 8 | 172 | **2668/2668** |
 | Native | 2488 | 8 | 172 | **2668/2668** |
 
-不生成额外 CTS 与 holdout 时当前常规 153 项。已实跑严格 check（零警告）、fmt、四目标独立消费者，原两份公开声明 SHA-256 不变。标准测试仍为固定独立 753 项；新生成器不入库生成结果，只入库 Python 参考生成器。运行时求值、正则及类型公开声明文件保持父版逐字不变。
+不生成额外 CTS 与 holdout 时该轮常规 153 项。已实跑严格 check（零警告）、fmt、四目标独立消费者，原两份公开声明 SHA-256 不变。标准测试仍为固定独立 753 项；新生成器不入库生成结果，只入库 Python 参考生成器。运行时求值、正则及类型公开声明文件保持父版逐字不变。
 
 ## 3. Bounded lexer lookahead
 

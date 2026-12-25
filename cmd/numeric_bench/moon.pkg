@@ -1,0 +1,7 @@
+import {
+  "moonbitlang/core/env",
+  "moonbitlang/core/bench",
+  "midasilagan/jsonpath" @jp,
+}
+
+pkgtype(kind: "executable")

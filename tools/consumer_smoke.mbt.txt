@@ -133,5 +133,16 @@ fn main {
     _ => false
   }
   require_ok(json_error && regex_error, "typed errors from both packages")
+  // Exact decimal exponent cancellation through a real external import.
+  let numbers = Json::array([Json::number(1), Json::number(0.1), Json::number(-1.25)])
+  let shifted = "0." + "0".repeat(100000) + "1e100001"
+  require_ok(
+    (try! @jsonpath.query_paths("$[?@==" + shifted + "]", numbers)) == ["$[0]"],
+    "long exact exponent cancellation",
+  )
+  require_ok(
+    (try! @jsonpath.query_paths("$[::-9007199254740991]", numbers)) == ["$[2]"],
+    "I-JSON exact wide index step",
+  )
   println("CONSUMER_SMOKE_OK")
 }

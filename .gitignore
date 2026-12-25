@@ -29,3 +29,5 @@ __pycache__/
 /generated_comparison_holdout_test.mbt
 
 /generated_consumer_holdout_test.mbt
+
+/generated_numeric_holdout_test.mbt
