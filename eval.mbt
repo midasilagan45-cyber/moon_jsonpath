@@ -475,22 +475,33 @@ fn eval_function_call(
           eval_logical(expr, root, current, registry, depth=depth + 1),
         )
       FunctionArg::FilterQuery(fq) => {
-        let nodes = eval_filter_query(
-          fq,
-          root,
-          current,
-          registry,
-          depth=depth + 1,
-        )
-        match expected {
-          FuncType::NodesType => FuncValue::Nodes(nodes)
-          FuncType::LogicalType => FuncValue::Logical(nodes.length() > 0)
-          FuncType::ValueType =>
-            if nodes.length() == 1 {
-              FuncValue::Value(Some(nodes[0].value))
-            } else {
-              FuncValue::Value(None)
+        // NodesType always preserves the full original path-producing call.
+        let reduced = if expected is FuncType::NodesType {
+          None
+        } else {
+          try_reduce_filter_query(fq, root, current, expected)
+        }
+        match reduced {
+          Some(reduced) => reduced
+          None => {
+            let nodes = eval_filter_query(
+              fq,
+              root,
+              current,
+              registry,
+              depth=depth + 1,
+            )
+            match expected {
+              FuncType::NodesType => FuncValue::Nodes(nodes)
+              FuncType::LogicalType => FuncValue::Logical(nodes.length() > 0)
+              FuncType::ValueType =>
+                if nodes.length() == 1 {
+                  FuncValue::Value(Some(nodes[0].value))
+                } else {
+                  FuncValue::Value(None)
+                }
             }
+          }
         }
       }
       FunctionArg::FunctionCall(fname, fargs) =>
@@ -537,7 +548,10 @@ fn eval_test_expr(
 ) -> Bool {
   match test_expr {
     TestExpr::FilterQuery(fq) =>
-      eval_filter_query(fq, root, current, registry, depth~).length() > 0
+      match try_reduce_filter_query(fq, root, current, FuncType::LogicalType) {
+        Some(FuncValue::Logical(b)) => b
+        _ => eval_filter_query(fq, root, current, registry, depth~).length() > 0
+      }
     TestExpr::FunctionCall(fname, fargs) =>
       match eval_function_call(fname, fargs, root, current, registry, depth~) {
         FuncValue::Logical(b) => b

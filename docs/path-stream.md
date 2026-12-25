@@ -1,6 +1,6 @@
 # 私有单轨迹的规范化路径求值 / Streaming normalized path production
 
-本轮直接基于 a293a1ba920c22b7b2bef155f4733e540da32454。此前的纯值流避免了不需要的路径，但 `Query::eval` 和 `eval_paths` 等真实带路径入口仍按段物化中间 Node，每一段借由 `NormalizedPath::push_name/push_index` 复制整个前缀。一个 4,000 层单链具有 1+2+…+4000 次累计段复制；中间 descendant 选出的完整路径也可能在后续段全部或大部分丢弃。旧版这些查询结果本来正确，本轮是可复现的性能与空间优化。
+本页保留 370520d 第八轮验收；随后过滤器存在性/实际实参归约（最新2149项目矩阵）见 [filter-reduction.md](filter-reduction.md)。本轮直接基于 a293a1ba920c22b7b2bef155f4733e540da32454。此前的纯值流避免了不需要的路径，但 `Query::eval` 和 `eval_paths` 等真实带路径入口仍按段物化中间 Node，每一段借由 `NormalizedPath::push_name/push_index` 复制整个前缀。一个 4,000 层单链具有 1+2+…+4000 次累计段复制；中间 descendant 选出的完整路径也可能在后续段全部或大部分丢弃。旧版这些查询结果本来正确，本轮是可复现的性能与空间优化。
 
 ## 原理 / Algorithm
 

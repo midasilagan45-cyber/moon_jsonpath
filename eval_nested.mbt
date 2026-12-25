@@ -329,7 +329,11 @@ fn FilterSession::logical(
         self.branches(branches, 0, false, current, finish)
       LogicalExpr::Not(_) => abort("unreachable negation")
       LogicalExpr::Test(TestExpr::FilterQuery(fq)) =>
-        self.query(fq, current, fn(nodes) { finish(!nodes.is_empty()) })
+        match
+          try_reduce_filter_query(fq, self.root, current, FuncType::LogicalType) {
+          Some(FuncValue::Logical(b)) => finish(b)
+          _ => self.query(fq, current, fn(nodes) { finish(!nodes.is_empty()) })
+        }
       LogicalExpr::Test(TestExpr::FunctionCall(name, args)) =>
         self.function_call(name, args, current, fn(value) {
           finish(
@@ -447,20 +451,30 @@ fn FilterSession::function_arg(
       self.logical(expr, current, fn(result) {
         self.deliver(FuncValue::Logical(result), done)
       })
-    FunctionArg::FilterQuery(fq) =>
-      self.query(fq, current, fn(nodes) {
-        let value = match expected {
-          FuncType::NodesType => FuncValue::Nodes(nodes)
-          FuncType::LogicalType => FuncValue::Logical(!nodes.is_empty())
-          FuncType::ValueType =>
-            if nodes.length() == 1 {
-              FuncValue::Value(Some(nodes[0].value))
-            } else {
-              FuncValue::Value(None)
+    FunctionArg::FilterQuery(fq) => {
+      let reduced = if expected is FuncType::NodesType {
+        None
+      } else {
+        try_reduce_filter_query(fq, self.root, current, expected)
+      }
+      match reduced {
+        Some(reduced) => self.deliver(reduced, done)
+        None =>
+          self.query(fq, current, fn(nodes) {
+            let value = match expected {
+              FuncType::NodesType => FuncValue::Nodes(nodes)
+              FuncType::LogicalType => FuncValue::Logical(!nodes.is_empty())
+              FuncType::ValueType =>
+                if nodes.length() == 1 {
+                  FuncValue::Value(Some(nodes[0].value))
+                } else {
+                  FuncValue::Value(None)
+                }
             }
-        }
-        self.deliver(value, done)
-      })
+            self.deliver(value, done)
+          })
+      }
+    }
     FunctionArg::FunctionCall(name, args) =>
       self.function_call(name, args, current, done)
   }
