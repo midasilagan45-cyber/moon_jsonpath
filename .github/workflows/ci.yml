@@ -1,0 +1,39 @@
+name: MoonBit CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check-build-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [js, wasm, wasm-gc, native]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Install MoonBit SDK
+        run: |
+          curl --fail --location --silent --show-error https://cli.moonbitlang.com/install/unix.sh -o "$RUNNER_TEMP/moon-install.sh"
+          bash "$RUNNER_TEMP/moon-install.sh"
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+      - name: SDK version
+        run: |
+          moon version --all
+          node --version
+      - name: Check
+        run: moon check --target ${{ matrix.target }} --deny-warn --frozen -j 1
+      - name: Build
+        run: moon build --target ${{ matrix.target }} --deny-warn --frozen -j 1
+      - name: Test
+        run: moon test --target ${{ matrix.target }} --deny-warn --frozen -j 1
+      - name: Ensure tracked files remain unchanged
+        run: git diff --exit-code
