@@ -1,58 +1,39 @@
-# MoonBit 线上开源黑客松 · 十二月赛 提交清单 (Submission Checklist)
+# MoonBit 十二月线上开源黑客松 · 项目验收清单
 
-本项目已完成全部代码、测试（23/23 通过，零警告）、可运行示例、双语 README 与 Apache-2.0 许可证，并保留了清晰的连续 Git 提交记录。
+项目：`moon_jsonpath`，RFC 9535 JSONPath 与 RFC 9485 I-Regexp 的纯 MoonBit 开源实现。
 
-Midas 只需完成以下 **4 个必须由本人操作的步骤** 即可完成报名、领取 300 元 MoonBit365 Token 并参与 500 元现金验收（及季度/半年度/年度奖金评选）：
+公开仓库：[midasilagan45-cyber/moon_jsonpath](https://github.com/midasilagan45-cyber/moon_jsonpath)。软件采用 Apache-2.0 许可证，与标准测试及 Unicode 数据有关的第三方许可见 `third_party/`。
 
----
+## 可复现的交付证据
 
-## 第 1 步：推送代码到公开 GitHub 仓库
+截至 2026-12-25，发布提交 [`715356a`](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/715356ac95752ffcc321eced2db4a4513ad6d1f2) 已完成以下本地工程验证：
 
-1. 在 GitHub 上新建一个**公开（Public）**仓库，例如：`moon_jsonpath`（如你的 GitHub 用户名不是 `midasilagan`，可选同步更新 `moon.mod` 中的 `name` 和 `repository` 字段）。
-2. 将本机仓库 `/workspace/hackathons/moonbit-dec2026` 推送到该 GitHub 仓库：
-   ```bash
-   cd /workspace/hackathons/moonbit-dec2026
-   git remote add origin https://github.com/<你的GitHub用户名>/moon_jsonpath.git
-   git push -u origin main
-   ```
+- [x] 主要实现语言为 MoonBit；运行时无外部软件包依赖。
+- [x] 公开仓库保留连续提交历史，历次优化与取舍有独立记录。
+- [x] 双语 README、可运行的 `cmd/main` 演示和 API 使用示例。
+- [x] 常规测试 134/134；严格静态检查无警告。
+- [x] 生成固定上游测试与独立离线测试后，JS、Wasm、Wasm-GC、Native 各 2,149/2,149 通过。
+- [x] 外部基准、固定输入、正确性检查、失败原型和性能权衡见 [验证记录](docs/validation.md) 与 [最新过滤器优化](docs/filter-reduction.md)。
+- [x] 开发过程中的生成器与基准可复现；不会把本地测试结果宣称为比赛评分或官方认证。
 
----
+```sh
+moon check --deny-warn
+moon test
+moon run cmd/main
+# 按 docs/validation.md 和 docs/filter-reduction.md 生成完整回归，再逐目标运行
+```
 
-## 第 2 步：填写官方飞书报名表
+## 赛事手续（与代码验收分开）
 
-- **官方飞书报名表链接**：https://bxup9uklfcb.feishu.cn/share/base/form/shrcnWUMlgpbwHaXgzV7HmNhNhg
-- **官方活动主页**：https://moonbitlang.github.io/Hackathon2026/
-- **官方赛事说明文档（飞书 Wiki）**：https://bxup9uklfcb.feishu.cn/wiki/Dx4Bwd6D1i3GfHkajQCcF7SznEd
+以下为赛事要求，个人账号及报名状态须由参赛者核对，不在公开仓库保存个人证件、收款信息或登录凭据。
 
-填写参考信息：
-- **项目名称**：`moon_jsonpath`（纯 MoonBit 实现的 RFC 9535 JSONPath 查询引擎与 RFC 9485 I-Regexp 正则引擎）
-- **项目方向**：工具库 / 数据处理
-- **公开仓库地址**：你在第 1 步创建的 GitHub 公开仓库 URL
-- **项目简介**：零外部依赖的纯 MoonBit RFC 9535 JSONPath 查询引擎与 RFC 9485 I-Regexp Thompson NFA 正则引擎，原生对接 `moonbitlang/core/json`，支持全部选择器、过滤器、静态类型检查、5 个 RFC 9535 标准函数、自定义函数注册表、规范化路径与多目标编译（Wasm-GC / Wasm / JS）。
-- **个人信息**：按表单要求填写 GitHub ID、身份证及收款银行卡信息（用于发放 500 元现金完成支持）。
+- [ ] 提交参赛信息、公开仓库地址及项目说明；确认资格审核结果。
+- [ ] 用报名时相同的 GitHub 账号注册并登录 [MoonBit365](https://seekmoon.moonbitlang.com/)。
+- [ ] 加入赛事官方交流群，将群昵称改为本人 GitHub ID。
+- [ ] 按赛事通知的时间和方式提交验收材料，并确认接收及审核状态。
 
----
+本期项目支持为初审通过后的 300 元等值 MoonBit365 Token，以及完成开发并通过验收后的 500 元现金。季度、半年度、年度评选另行进行；奖励是否发放以及具体日程以赛事通知为准。
 
-## 第 3 步：注册并登录 MoonBit365（领取 300 元 Token 必需）
-
-- **MoonBit365 官网**：https://seekmoon.moonbitlang.com/cloud
-- 请务必使用**与飞书报名表完全一致的 GitHub 账号**注册并登录 MoonBit365。
-- 初审通过后的第二天，赛事方会自动发放价值 300 元的 MoonBit365 Token 启动支持（可在 MoonBit365 客户端「设置 → 引擎 → API 端点」中选择 MoonBit 365 使用）。
-
----
-
-## 第 4 步：加入赛事官方交流群并修改群昵称（发放奖金必需！）
-
-- **官方企业微信交流群**：https://work.weixin.qq.com/gm/7fd09c81373f3fec72b0f11dc701cea4
-- **官方微信联系人**：https://u.wechat.com/EA2rUlkjobqjS4EeOCKuKdY
-- **重要规定**：入群后必须将**群昵称修改为自己的 GitHub ID**，否则将影响奖金发放！
-
----
-
-## 验收前自检（已全部达标）
-
-- [x] MoonBit 为主要实现语言（100% 纯 MoonBit）
-- [x] 公开仓库与连续、可追踪的 Git 提交记录
-- [x] 清晰双语 `README.md`、可运行示例（`moon run cmd/main`）与完整测试（`moon test` 23/23 通过）
-- [x] `moon check --deny-warn` 零错误、零警告
-- [x] 认可的开源许可证（Apache-2.0 `LICENSE`）
+- [赛事官方主页](https://moonbitlang.github.io/Hackathon2026/)
+- [赛事章程](https://bxup9uklfcb.feishu.cn/wiki/Dx4Bwd6D1i3GfHkajQCcF7SznEd)
+- [报名入口](https://bxup9uklfcb.feishu.cn/share/base/form/shrcnWUMlgpbwHaXgzV7HmNhNhg)

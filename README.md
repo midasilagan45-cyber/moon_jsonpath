@@ -5,9 +5,9 @@
 [![RFC 9485](https://img.shields.io/badge/RFC-9485%20I--Regexp-teal)](https://www.rfc-editor.org/rfc/rfc9485)
 [![License](https://img.shields.io/badge/License-Apache--2.0-green)](LICENSE)
 
-一个纯 MoonBit 编写、零外部依赖的 **RFC 9535 JSONPath 查询引擎** 与 **RFC 9485 I-Regexp 线性时间正则引擎**，原生对接 MoonBit 标准库 `Json` 类型，完整支持 Wasm-GC、Wasm 与 JS 目标。
+一个纯 MoonBit 编写、零外部依赖的 **RFC 9535 JSONPath 查询引擎** 与 **RFC 9485 I-Regexp 线性时间正则引擎**，原生对接 MoonBit 标准库 `Json` 类型，已在 Wasm-GC、Wasm、JS 与 Native 四个目标上验证。
 
-A pure MoonBit, zero-dependency **RFC 9535 JSONPath query engine** paired with a linear-time **RFC 9485 I-Regexp (Thompson NFA)** matcher. Built natively on `moonbitlang/core/json` and portable across Wasm-GC, Wasm, and JS targets.
+A pure MoonBit, zero-dependency **RFC 9535 JSONPath query engine** paired with a linear-time **RFC 9485 I-Regexp (Thompson NFA)** matcher. Built natively on `moonbitlang/core/json` and validated across Wasm-GC, Wasm, JS, and Native targets.
 
 ---
 
@@ -46,6 +46,8 @@ moon_jsonpath/
 ├── eval.mbt                      # Iterative descendant/equality/logic evaluator and APIs
 ├── eval_nested.mbt               # Explicit continuation scheduler for deep filters/functions
 ├── eval_value_stream.mbt         # Ordered pure-selector value cursors, no path allocation
+├── eval_path_stream.mbt          # Resumable normalized-path traversal
+├── eval_filter_reduction.mbt      # Safe presence/scalar demand reduction
 ├── jsonpath_test.mbt             # Bookstore, API & custom function tests
 ├── deep_traversal_test.mbt       # Deep/wide traversal, equality, regression tests
 ├── rfc9535_compliance_test.mbt   # RFC 9535 edge cases, slices, Nothing, static type tests
@@ -79,6 +81,7 @@ moon test
 # 跨目标测试 / Multi-target tests
 moon test --target wasm
 moon test --target js
+moon test --target native
 
 # 运行内置演示程序 / Run interactive demo CLI
 moon run cmd/main
