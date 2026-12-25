@@ -33,3 +33,8 @@ python3 tools/verify_acceptance.py \
 `report.json` 包含准确 Git commit、模式、源工作树是否存在未提交的已跟踪变化、完整模式输入 SHA-256、每步真实退出状态/耗时/日志名、四目标测试数、CLI进程数及独立断言。`consumer/` 和 `audit-application/` 目录保留独立项目和逐目标日志，`checkout/` 是用于验收的隔离源码以及构建产物。若任一步失败，会立即记录失败并保留当前结果；权威状态为程序的退出码与报告 `status`，不是部分阶段 PASS 行。测试完成且不再需要证据时，用户可以删除这个单独创建的证据目录，原源码无须清理。
 
 可用 `--moon`、`--moonrun`、`--node` 指定已安装工具位置，或环境变量 `MOON_BIN`、`MOONRUN_BIN`、`NODE_BIN`；`--timeout` 设置每步上限（默认900秒）。这不是隔离沙箱。仅在自己信任的代码、SDK 和公开固定输入上执行。
+
+
+## 独立扩展专项（可选）
+
+相同固定CTS与Unicode文件也可交给 `tools/verify_extended_audits.py`，独立生成并复现 RFC 9535 文法及 RFC 9485 正则语言专项；不重复计入上述固定完整回归。详见[额外审查与复现](extended-audits.md)。

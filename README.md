@@ -159,6 +159,8 @@ python3 tools/verify_acceptance.py
 
 完整验收需提供固定的 CTS 和 Unicode 原始数据；工具记录真实退出状态、数量和每步日志，不修改原源码。参见[一键验收说明](docs/acceptance-runner.md)。
 
+可选额外专项：[扩展 RFC 文法与 I-Regexp 独立合规审查](docs/extended-audits.md)，四端各 582 与 337 项独立测试并附公共 API 消费程序复现，未计入上表原完整回归。
+
 性能比较采用相同输入和独立正确性检查；例如深层递归下降、重复动态正则、早停首值与混合筛选的结果各有取舍。保留所有轮次数字、测试复现及被拒绝的原型记录：[开发与验证记录](docs/development-history.md)、[性能与正确性总览](docs/validation.md)、[规范化路径输出对照](docs/normalized-path-formatting.md)、[JSON Lines 实测对照](docs/jsonl-release.md)、[首值查询](docs/callback-free-first.md)、[Unicode 词法](docs/lexer-spans.md)。
 
 ## 许可与来源 / License and sources
