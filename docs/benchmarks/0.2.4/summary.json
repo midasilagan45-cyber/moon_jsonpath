@@ -1,0 +1,194 @@
+[
+  {
+    "case": "moderate",
+    "target": "js",
+    "median_us": 868.529,
+    "min_us": 550.922,
+    "max_us": 1386.329,
+    "pass_count": 7
+  },
+  {
+    "case": "moderate",
+    "target": "wasm",
+    "median_us": 1054.818,
+    "min_us": 798.952,
+    "max_us": 1288.093,
+    "pass_count": 7
+  },
+  {
+    "case": "moderate",
+    "target": "wasm-gc",
+    "median_us": 322.55,
+    "min_us": 237.021,
+    "max_us": 362.183,
+    "pass_count": 7
+  },
+  {
+    "case": "moderate",
+    "target": "native",
+    "median_us": 320.776,
+    "min_us": 282.917,
+    "max_us": 343.285,
+    "pass_count": 7
+  },
+  {
+    "case": "wide",
+    "target": "js",
+    "median_us": 4553.864,
+    "min_us": 2574.939,
+    "max_us": 5790.641,
+    "pass_count": 7
+  },
+  {
+    "case": "wide",
+    "target": "wasm",
+    "median_us": 8649.513,
+    "min_us": 6082.826,
+    "max_us": 8895.083,
+    "pass_count": 7
+  },
+  {
+    "case": "wide",
+    "target": "wasm-gc",
+    "median_us": 1646.151,
+    "min_us": 1557.788,
+    "max_us": 2533.296,
+    "pass_count": 7
+  },
+  {
+    "case": "wide",
+    "target": "native",
+    "median_us": 3120.673,
+    "min_us": 2246.748,
+    "max_us": 3698.454,
+    "pass_count": 7
+  },
+  {
+    "case": "deep",
+    "target": "js",
+    "median_us": 1161.009,
+    "min_us": 794.489,
+    "max_us": 1825.74,
+    "pass_count": 7
+  },
+  {
+    "case": "deep",
+    "target": "wasm",
+    "median_us": 1701.533,
+    "min_us": 1149.837,
+    "max_us": 1739.214,
+    "pass_count": 7
+  },
+  {
+    "case": "deep",
+    "target": "wasm-gc",
+    "median_us": 579.857,
+    "min_us": 444.569,
+    "max_us": 669.299,
+    "pass_count": 7
+  },
+  {
+    "case": "deep",
+    "target": "native",
+    "median_us": 414.848,
+    "min_us": 344.167,
+    "max_us": 436.428,
+    "pass_count": 7
+  },
+  {
+    "case": "fixed_literal",
+    "target": "js",
+    "median_us": 5458.511,
+    "min_us": 3586.517,
+    "max_us": 5723.145,
+    "pass_count": 7
+  },
+  {
+    "case": "fixed_literal",
+    "target": "wasm",
+    "median_us": 7076.95,
+    "min_us": 4593.932,
+    "max_us": 12846.419,
+    "pass_count": 7
+  },
+  {
+    "case": "fixed_literal",
+    "target": "wasm-gc",
+    "median_us": 3692.013,
+    "min_us": 2131.662,
+    "max_us": 5757.175,
+    "pass_count": 7
+  },
+  {
+    "case": "fixed_literal",
+    "target": "native",
+    "median_us": 1991.82,
+    "min_us": 1202.378,
+    "max_us": 2132.741,
+    "pass_count": 7
+  },
+  {
+    "case": "dynamic_repeat",
+    "target": "js",
+    "median_us": 7353.936,
+    "min_us": 4195.625,
+    "max_us": 8624.126,
+    "pass_count": 7
+  },
+  {
+    "case": "dynamic_repeat",
+    "target": "wasm",
+    "median_us": 9006.452,
+    "min_us": 8532.994,
+    "max_us": 9777.086,
+    "pass_count": 7
+  },
+  {
+    "case": "dynamic_repeat",
+    "target": "wasm-gc",
+    "median_us": 4904.349,
+    "min_us": 3145.096,
+    "max_us": 6570.505,
+    "pass_count": 7
+  },
+  {
+    "case": "dynamic_repeat",
+    "target": "native",
+    "median_us": 2496.784,
+    "min_us": 1358.343,
+    "max_us": 2792.755,
+    "pass_count": 7
+  },
+  {
+    "case": "unique",
+    "target": "js",
+    "median_us": 9127.959,
+    "min_us": 5849.184,
+    "max_us": 11137.144,
+    "pass_count": 7
+  },
+  {
+    "case": "unique",
+    "target": "wasm",
+    "median_us": 15900.495,
+    "min_us": 11553.578,
+    "max_us": 17095.116,
+    "pass_count": 7
+  },
+  {
+    "case": "unique",
+    "target": "wasm-gc",
+    "median_us": 6676.356,
+    "min_us": 5568.302,
+    "max_us": 7983.786,
+    "pass_count": 7
+  },
+  {
+    "case": "unique",
+    "target": "native",
+    "median_us": 5231.113,
+    "min_us": 4918.126,
+    "max_us": 5651.666,
+    "pass_count": 7
+  }
+]

@@ -4,11 +4,14 @@
 [![RFC 9535](https://img.shields.io/badge/RFC-9535%20JSONPath-blue)](https://www.rfc-editor.org/rfc/rfc9535)
 [![RFC 9485](https://img.shields.io/badge/RFC-9485%20I--Regexp-teal)](https://www.rfc-editor.org/rfc/rfc9485)
 [![License](https://img.shields.io/badge/License-Apache--2.0-green)](LICENSE)
+[![Mooncakes 0.2.4](https://img.shields.io/badge/Mooncakes-0.2.4-blue)](docs/registry-release.md)
 [![MoonBit CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/workflows/ci.yml/badge.svg)](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/workflows/ci.yml)
 
 MoonBit 的 JSONPath 查询库，支持 [RFC 9535](https://www.rfc-editor.org/rfc/rfc9535) 语法。可以直接查询标准库 `Json`；返回值、对应路径、首个结果或是否存在均有独立接口。`iregexp/` 子包可以单独使用，实现 [RFC 9485](https://www.rfc-editor.org/rfc/rfc9485) 的 I-Regexp 匹配。
 
 A MoonBit JSONPath library using the standard `Json` type, with a standalone I-Regexp matcher. The same API has been exercised on JS, Wasm, Wasm-GC and Native. The module has no third-party package dependency.
+
+**核心验证证据（0.2.4）**：固定上游 RFC 9535 JSONPath CTS 四端各 753/753；独立生成测试与常规测试完整矩阵各 4649/4649；[四端实测性能](docs/four-target-benchmark.md)；[匿名安装与发行记录](docs/registry-release.md)。这些是可复现的测试结果，不是认证或赛事评分。
 
 ## 快速开始 / Quick start
 
@@ -91,6 +94,8 @@ for node in q.eval(doc) {
 
 扩展函数采用 `ValueType`、`NodesType`、`LogicalType` 的显式类型声明。用 `FuncRegistry::register` 注册，查询和求值时传入同一个 registry；参见[独立 consumer](docs/consumer-parser.md)及[运行时类型契约](docs/runtime-type-contract.md)。
 
+### 独立 I-Regexp / Standalone I-Regexp
+
 `iregexp/` 可以不经过 JSONPath 调用：
 
 ```moonbit
@@ -135,7 +140,8 @@ let letters = re.full_match("हिन्दी") // false: vowel signs are mark
 | 测试 | JS | Wasm | Wasm-GC | Native |
 | --- | ---: | ---: | ---: | ---: |
 | 仓库常规测试 | 222/222 | 222/222 | 222/222 | 222/222 |
-| 固定 CTS 与生成的独立测试全集 | 4649/4649 | 4649/4649 | 4649/4649 | 4649/4649 |
+| 固定上游 JSONPath CTS（包含于下一行） | 753/753 | 753/753 | 753/753 | 753/753 |
+| 常规、固定 CTS 与独立生成测试全集 | 4649/4649 | 4649/4649 | 4649/4649 | 4649/4649 |
 | 原 CLI 实际进程 | 56/56 | 65/65 | 56/56 | 63/63 |
 | JSON Lines 实际进程 | 29/29 | 41/41 | 29/29 | 39/39 |
 | 长查询 Unicode CLI | 13/13 | 14/14 | 13/13 | 14/14 |
@@ -143,7 +149,7 @@ let letters = re.full_match("हिन्दी") // false: vowel signs are mark
 | 真实输出故障与慢消费者 CLI | 12/12 | 13/13 | 10/10 | 13/13 |
 | 外部 API consumer、日志与配置审计应用 | 通过 | 通过 | 通过 | 通过 |
 
-其中上游固定 JSONPath CTS 为753例，已包含在4649例中。该版本用值和规范化路径同时验证，不代表所有输入的形式化证明，也不是赛事官方评分。
+其中上游固定 [JSONPath CTS 修订 9c3681e](https://github.com/jsonpath-standard/jsonpath-compliance-test-suite/tree/9c3681e0822c4ac3c806c5c9b07c3737bc7d82be) 为753例，已包含在4649例中；不重复计数。该版本用值和规范化路径同时验证，不代表所有输入的形式化证明，也不是赛事官方评分。
 
 用一条命令在隔离的已提交 Git 快照中复现常规验收（需 Git、Python 3.10+、Node.js、MoonBit SDK）：
 

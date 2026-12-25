@@ -1,0 +1,31 @@
+{
+  "trials": 7,
+  "sdk": [
+    "moon 0.1.20261218 (6ec65ea 2026-12-18)",
+    "moonc v1.0.0-rc3+59b6157b9 (2026-12-22)",
+    "moonrun 0.1.20261218 (6ec65ea 2026-12-18)"
+  ],
+  "node": "v24.24.0",
+  "platform": "x86_64",
+  "affinity": [
+    4
+  ],
+  "source_sha256": {
+    "cmd/regex_cache_bench/main.mbt": "9491dc96c46144dcd2716681b2136fb2e9eef22add81106608d52b74b0273e3e",
+    "cmd/regex_cache_bench/moon.pkg": "04783d162d5adaf3fcc342c248c2e40e061e6e51b43c0802c9945a0fcf346904",
+    "cmd/traversal_bench/main.mbt": "e242a7f6cce3a9540e74e8855454f7ee84cac2b6b0ed6a08c3a1aed84955d8ef",
+    "cmd/traversal_bench/moon.pkg": "04783d162d5adaf3fcc342c248c2e40e061e6e51b43c0802c9945a0fcf346904"
+  },
+  "artifacts": {
+    "js/regex_cache_bench": "a1771734e09f042382036f463a8595dd7e9908021d4d383c82ecca9a5315b327",
+    "wasm/regex_cache_bench": "811a802c62390a121403adafbd29b34fde17ac36afe3145d6d344b10a0f12353",
+    "wasm-gc/regex_cache_bench": "75bab12d42b128f7dd2c49771e98bc55cda11e9aeba7763365d050a80eb73aa2",
+    "native/regex_cache_bench": "c0d4a0f960ca5e49e4b7b5f22b376a29a6bdc8ec079e8165928e2e15b9912cd0",
+    "js/traversal_bench": "6b60a921dd27d7b17d0371c46849bed20b06792ca87ec18731dd67e2df2cf4e1",
+    "wasm/traversal_bench": "586bda7082a355a2e4db4d0532c6780999ab1284350db20fa27a9189f5d42fef",
+    "wasm-gc/traversal_bench": "5bd10f33543d7f887b8a936b3addd5db2183a3be6f4ffa9b418a8deea3534458",
+    "native/traversal_bench": "4d00952cdbb0e2efc87c83be6e48f819c3bd14518fcd5dfeae2508eca4cf8692"
+  },
+  "source_commit": "d4f82321125232240d65cb7d1bed985d32bb1285",
+  "cpu_model": "AMD EPYC 9V45 96-Core Processor (shared Linux host)"
+}
