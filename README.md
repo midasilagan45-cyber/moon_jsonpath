@@ -48,16 +48,16 @@ moon run --target native --frozen cmd/query -- \
 
 ## 作为库使用 / Library API
 
-模块已在 [Mooncakes](https://mooncakes.io/) 公开发布。此源码对应 `0.2.1`，版本实际发布状态及匿名下载验证见[发行记录](docs/registry-release.md)；历史版本 `0.2.0`、`0.1.1`、`0.1.0` 仍可安装；注册表版本可用 `moon view midasilagan45-cyber/jsonpath --json` 查询。独立项目安装对应发行版无需注册表账号：
+模块已在 [Mooncakes](https://mooncakes.io/) 公开发布。此源码对应 `0.2.2`，版本实际发布状态及匿名下载验证见[发行记录](docs/registry-release.md)；历史版本 `0.2.1`、`0.2.0`、`0.1.1`、`0.1.0` 仍可安装；注册表版本可用 `moon view midasilagan45-cyber/jsonpath --json` 查询。独立项目安装对应发行版无需注册表账号：
 
 ```sh
-moon add midasilagan45-cyber/jsonpath@0.2.1
+moon add midasilagan45-cyber/jsonpath@0.2.2
 ```
 
 也可手动在 `moon.mod` 写入：
 
 ```moonbit
-import { "midasilagan45-cyber/jsonpath@0.2.1", }
+import { "midasilagan45-cyber/jsonpath@0.2.2", }
 ```
 
 在 `moon.pkg` 导入需要的包：
@@ -134,14 +134,14 @@ let letters = re.full_match("हिन्दी") // false: vowel signs are mark
 
 | 测试 | JS | Wasm | Wasm-GC | Native |
 | --- | ---: | ---: | ---: | ---: |
-| 仓库常规测试 | 215/215 | 215/215 | 215/215 | 215/215 |
-| 固定 CTS 与生成的独立测试全集 | 4642/4642 | 4642/4642 | 4642/4642 | 4642/4642 |
+| 仓库常规测试 | 217/217 | 217/217 | 217/217 | 217/217 |
+| 固定 CTS 与生成的独立测试全集 | 4644/4644 | 4644/4644 | 4644/4644 | 4644/4644 |
 | 原 CLI 实际进程 | 56/56 | 65/65 | 56/56 | 63/63 |
 | JSON Lines 实际进程 | 29/29 | 41/41 | 29/29 | 39/39 |
 | 长查询 Unicode CLI | 13/13 | 14/14 | 13/13 | 14/14 |
 | 外部 API consumer、日志与配置审计应用 | 通过 | 通过 | 通过 | 通过 |
 
-其中上游固定 JSONPath CTS 为753例，已包含在4642例中。该版本用值和规范化路径同时验证，不代表所有输入的形式化证明，也不是赛事官方评分。
+其中上游固定 JSONPath CTS 为753例，已包含在4644例中。该版本用值和规范化路径同时验证，不代表所有输入的形式化证明，也不是赛事官方评分。
 
 用一条命令在隔离的已提交 Git 快照中复现常规验收（需 Git、Python 3.10+、Node.js、MoonBit SDK）：
 

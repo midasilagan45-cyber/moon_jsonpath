@@ -5,9 +5,17 @@ priv struct Parser {
 }
 
 ///|
-fn Parser::new(pattern : String) -> Parser {
-  let chars : Array[Char] = []
+fn Parser::new(pattern : String) -> Parser raise RegexError {
+  // Like String::to_array, reserve the UTF-16 length as an upper bound
+  // on scalar count, avoiding repeated array growth on long patterns.
+  let chars : Array[Char] = Array(capacity=pattern.length())
   for c in pattern {
+    // I-Regexp pattern text consists of Unicode scalar values (RFC 9485
+    // sections 1 and 3). A host String may contain an isolated UTF-16 unit.
+    let cp = c.to_int()
+    if cp >> 11 == 0x1B { // U+D800..U+DFFF
+      raise RegexError::UnexpectedChar(chars.length(), c)
+    }
     chars.push(c)
   }
   { chars, pos: 0, }
