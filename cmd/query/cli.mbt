@@ -298,12 +298,9 @@ fn query_document(opts : Options, raw : String) -> Result[Json, CliError] {
   // A single input BOM is accepted, regardless of whether the input came
   // from an argv string or a strict UTF-8 byte stream.
   let source = raw.strip_prefix("\uFEFF").unwrap_or(raw[:])
-  let doc = @json.parse(
-    source,
-    reject_duplicate_keys=true,
-    preserve_number_repr=true,
-  ) catch {
-    e => return Err(json_data_error(e))
+  let doc = match parse_cli_document(source) {
+    Err(e) => return Err(e)
+    Ok(doc) => doc
   }
   let registry = @jp.FuncRegistry::default()
   let compiled = @jp.parse(opts.query, registry~) catch {

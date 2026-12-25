@@ -63,12 +63,9 @@ fn LineBatch::evaluate(
       ),
     )
   }
-  let doc = @json.parse(
-    raw,
-    reject_duplicate_keys=true,
-    preserve_number_repr=true,
-  ) catch {
-    e => return Err(at_record_line(json_data_error(e), self.line))
+  let doc = match parse_cli_document(raw[:]) {
+    Err(e) => return Err(at_record_line(e, self.line))
+    Ok(doc) => doc
   }
   let result = evaluate_document(self.mode, self.compiled, self.registry, doc)
   let row = Json::object({

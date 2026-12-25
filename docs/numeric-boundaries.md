@@ -17,7 +17,7 @@ let actual = @jsonpath.query_paths("$[?@==" + literal + "]", doc)
 // Expected: ["$[0]"]
 ```
 
-当前 SDK（core/json/lex_number.mbt，scan_json_number）的 JSON 数值扫描先将显式指数绝对量限制到 100000，再扣小数位数量；某些合法抵消变成错误的有限值。负数如 -1.25 同样复现。父版冻结8组测试**四后端各6/8**（两组真实失败）；新候选8/8。新独立 Python 323组（下文）父版四后端各320/323，三组真实失败皆为长指数抵消。修复只针对**查询文字转换**；库接收调用方提供的 Json 值，不修补 SDK 已经解析成错误 Double 的任意 JSON 文本或承诺任意精度。
+当前 SDK（core/json/lex_number.mbt，scan_json_number）的 JSON 数值扫描先将显式指数绝对量限制到 100000，再扣小数位数量；某些合法抵消变成错误的有限值。负数如 -1.25 同样复现。父版冻结8组测试**四后端各6/8**（两组真实失败）；新候选8/8。新独立 Python 323组（下文）父版四后端各320/323，三组真实失败皆为长指数抵消。修复只针对**查询文字转换**；库接收调用方提供的 Json 值，不修补 SDK 已经解析成错误 Double 的任意 JSON 文本或承诺任意精度。 后续 CLI 自有文档解析边界修订见 [document-number interoperability](cli-document-numbers.md)：它不会重解释调用方直接传入的 Json。
 
 ## 2. Decimal normalization and integer fast path
 

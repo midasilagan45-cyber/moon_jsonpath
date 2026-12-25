@@ -4,6 +4,7 @@ import {
   "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/buffer",
   "midasilagan45-cyber/jsonpath" @jp,
+  "midasilagan45-cyber/jsonpath/internal/decimal",
 }
 
 #cfg(any(target="native", target="wasm"))

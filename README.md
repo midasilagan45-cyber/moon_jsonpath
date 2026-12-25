@@ -44,20 +44,20 @@ moon run --target native --frozen cmd/query -- \
 
 `cmd/query` 支持 `nodes`、`paths`、`values`、`first`、`exists`、`check` 六种模式。所有目标支持 `--json`；Native 和线性 Wasm 实测支持文件与标准输入。无匹配是正常结果，错误返回非零退出码。 使用 `--jsonl` 对日志逐行查询，一行一个 JSON 文档，每个成功记录输出一行带原物理行号的 JSON；Native / 线性 Wasm 支持真实流式文件和标准输入，首个错误即停。`first` 区分缺少结果与实际 JSON `null`。
 
-[命令行完整说明、实际用例和错误格式](docs/query-cli.md)。
+[命令行完整说明、实际用例和错误格式](docs/query-cli.md)。长十进制指数抵消在文档输入与 JSON Lines 中保留原数值拼写，比较使用正确的 binary64 值：[兼容性说明与独立测试](docs/cli-document-numbers.md)。
 
 ## 作为库使用 / Library API
 
-模块已在 [Mooncakes](https://mooncakes.io/) 公开发布。此源码对应 `0.2.2`，版本实际发布状态及匿名下载验证见[发行记录](docs/registry-release.md)；历史版本 `0.2.1`、`0.2.0`、`0.1.1`、`0.1.0` 仍可安装；注册表版本可用 `moon view midasilagan45-cyber/jsonpath --json` 查询。独立项目安装对应发行版无需注册表账号：
+模块已在 [Mooncakes](https://mooncakes.io/) 公开发布。此源码对应 `0.2.3`，版本实际发布状态及匿名下载验证见[发行记录](docs/registry-release.md)；历史版本 `0.2.2`、`0.2.1`、`0.2.0`、`0.1.1`、`0.1.0` 仍可安装；注册表版本可用 `moon view midasilagan45-cyber/jsonpath --json` 查询。独立项目安装对应发行版无需注册表账号：
 
 ```sh
-moon add midasilagan45-cyber/jsonpath@0.2.2
+moon add midasilagan45-cyber/jsonpath@0.2.3
 ```
 
 也可手动在 `moon.mod` 写入：
 
 ```moonbit
-import { "midasilagan45-cyber/jsonpath@0.2.2", }
+import { "midasilagan45-cyber/jsonpath@0.2.3", }
 ```
 
 在 `moon.pkg` 导入需要的包：
@@ -134,14 +134,15 @@ let letters = re.full_match("हिन्दी") // false: vowel signs are mark
 
 | 测试 | JS | Wasm | Wasm-GC | Native |
 | --- | ---: | ---: | ---: | ---: |
-| 仓库常规测试 | 217/217 | 217/217 | 217/217 | 217/217 |
-| 固定 CTS 与生成的独立测试全集 | 4644/4644 | 4644/4644 | 4644/4644 | 4644/4644 |
+| 仓库常规测试 | 220/220 | 220/220 | 220/220 | 220/220 |
+| 固定 CTS 与生成的独立测试全集 | 4647/4647 | 4647/4647 | 4647/4647 | 4647/4647 |
 | 原 CLI 实际进程 | 56/56 | 65/65 | 56/56 | 63/63 |
 | JSON Lines 实际进程 | 29/29 | 41/41 | 29/29 | 39/39 |
 | 长查询 Unicode CLI | 13/13 | 14/14 | 13/13 | 14/14 |
+| 长十进制文档 CLI | 144/144 | 162/162 | 144/144 | 162/162 |
 | 外部 API consumer、日志与配置审计应用 | 通过 | 通过 | 通过 | 通过 |
 
-其中上游固定 JSONPath CTS 为753例，已包含在4644例中。该版本用值和规范化路径同时验证，不代表所有输入的形式化证明，也不是赛事官方评分。
+其中上游固定 JSONPath CTS 为753例，已包含在4647例中。该版本用值和规范化路径同时验证，不代表所有输入的形式化证明，也不是赛事官方评分。
 
 用一条命令在隔离的已提交 Git 快照中复现常规验收（需 Git、Python 3.10+、Node.js、MoonBit SDK）：
 

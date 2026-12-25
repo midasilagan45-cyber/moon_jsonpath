@@ -179,6 +179,20 @@ def main() -> int:
                   and all(lexer_summary[0]["targets"][t] >= minima[t] for t in TARGETS)
                   and lexer_summary[0]["lexer_cli_passed"] == sum(lexer_summary[0]["targets"].values()))
         report["lexer_cli_processes"] = lexer_summary[0]["lexer_cli_passed"]
+        # Independent document-side numbers and real transport integration;
+        # keep this new matrix separate from the established 432 processes.
+        doc_num_cmd = [sys.executable, str(work / "tools/query_document_numeric_holdout.py"),
+                       "--library", str(work), "--work", str(out / "document-numeric"),
+                       "--manifest", str(out / "document-numeric" / "manifest.json"),
+                       "--moon", moon, "--moonrun", moonrun, "--node", node, "--expect-pass"]
+        doc_num = e.run("query-document-numbers", doc_num_cmd, work)
+        doc_num_summary = [json.loads(line) for line in doc_num.splitlines()
+                           if line.startswith('{"summary": true') and '"target"' not in line]
+        e.require("document-numeric-cli-process-matrix", len(doc_num_summary) == 1
+                  and doc_num_summary[0]["total"] == 612
+                  and doc_num_summary[0]["passed"] == 612
+                  and doc_num_summary[0]["failed"] == 0)
+        report["document_numeric_cli_processes"] = doc_num_summary[0]["passed"]
         for script, dirname in (("consumer_smoke.py", "consumer"), ("consumer_workflows.py", "audit-application")):
             e.run(dirname, [sys.executable, str(work / "tools" / script), "--library", str(work), "--workdir", str(out / dirname), "--moon", moon], work)
         e.require("committed_snapshot_content_unchanged", all((work / path).is_file() and sha(work / path) == digest for path, digest in before.items()))
