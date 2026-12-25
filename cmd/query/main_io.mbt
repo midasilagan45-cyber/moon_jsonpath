@@ -46,10 +46,16 @@ async fn main {
   @async.with_task_group(async fn(_) {
     match parse_cli(runtime_args()) {
       Err(error) => render_error(error)
-      Ok(Help) => println(help_text())
+      Ok(Help) =>
+        if write_checked_line(help_text(), None) is Err(error) {
+          render_error(error)
+        }
       Ok(Run(opts)) =>
         if opts.mode is Mode::Check {
-          render_result(check_query(opts.query), opts.pretty)
+          if write_checked_result(check_query(opts.query), opts.pretty)
+            is Err(error) {
+            render_error(error)
+          }
         } else if opts.jsonl {
           if run_batch_io(opts) is Err(e) {
             render_batch_error(e)
@@ -57,32 +63,15 @@ async fn main {
         } else {
           match load_data(opts.source) {
             Err(error) => render_error(error)
-            Ok(data) => render_result(query_document(opts, data), opts.pretty)
+            Ok(data) =>
+              if write_checked_result(query_document(opts, data), opts.pretty)
+                is Err(error) {
+                render_error(error)
+              }
           }
         }
     }
   })
-}
-
-///|
-async fn write_batch_row(
-  batch : LineBatch,
-  row : Json,
-) -> Result[Unit, CliError] {
-  // Use the async output writer, not buffered println, so a consumer can
-  // observe the completed record while stdin is still open.
-  try {
-    @stdio.stdout.text.write(row.stringify() + "\n")
-    Ok(())
-  } catch {
-    _ =>
-      Err(
-        at_record_line(
-          input_error("output_write", "could not write JSON Lines result"),
-          batch.line - 1,
-        ),
-      )
-  }
 }
 
 ///|
@@ -126,7 +115,7 @@ async fn[R : @io.BinaryReader] stream_batch(
 ///|
 async fn run_batch_io(opts : Options) -> Result[Unit, CliError] {
   match opts.source {
-    Inline(raw) => inline_batch(opts, raw)
+    Inline(raw) => checked_inline_batch(opts, raw)
     NoInput => Err(usage_error("JSON input is required"))
     source => {
       let batch = match LineBatch::new(opts) {

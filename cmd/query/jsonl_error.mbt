@@ -1,7 +1,8 @@
 ///|
 // Node's process.exit (used by the SDK) can truncate pending pipe writes.
 // Returning from main with exitCode preserves prior successfully emitted
-// records and the nonzero exit status. Only the additive JSONL mode uses it.
+// records and the nonzero exit status. Checked JS output also uses it for
+// every diagnostic, so a failed write never reports success.
 #cfg(target="js")
 extern "js" fn set_batch_exit_code(code : Int32) =
   #| (code) => { process.exitCode = code; }

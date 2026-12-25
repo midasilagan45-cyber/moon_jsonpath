@@ -48,16 +48,16 @@ moon run --target native --frozen cmd/query -- \
 
 ## 作为库使用 / Library API
 
-模块已在 [Mooncakes](https://mooncakes.io/) 公开发布。此源码对应 `0.2.3`，版本实际发布状态及匿名下载验证见[发行记录](docs/registry-release.md)；历史版本 `0.2.2`、`0.2.1`、`0.2.0`、`0.1.1`、`0.1.0` 仍可安装；注册表版本可用 `moon view midasilagan45-cyber/jsonpath --json` 查询。独立项目安装对应发行版无需注册表账号：
+模块已在 [Mooncakes](https://mooncakes.io/) 公开发布。此源码对应 `0.2.4`，版本实际发布状态及匿名下载验证见[发行记录](docs/registry-release.md)；历史版本 `0.2.3`、`0.2.2`、`0.2.1`、`0.2.0`、`0.1.1`、`0.1.0` 仍可安装；注册表版本可用 `moon view midasilagan45-cyber/jsonpath --json` 查询。独立项目安装对应发行版无需注册表账号：
 
 ```sh
-moon add midasilagan45-cyber/jsonpath@0.2.3
+moon add midasilagan45-cyber/jsonpath@0.2.4
 ```
 
 也可手动在 `moon.mod` 写入：
 
 ```moonbit
-import { "midasilagan45-cyber/jsonpath@0.2.3", }
+import { "midasilagan45-cyber/jsonpath@0.2.4", }
 ```
 
 在 `moon.pkg` 导入需要的包：

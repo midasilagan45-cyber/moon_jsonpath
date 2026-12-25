@@ -193,6 +193,22 @@ def main() -> int:
                   and doc_num_summary[0]["passed"] == 612
                   and doc_num_summary[0]["failed"] == 0)
         report["document_numeric_cli_processes"] = doc_num_summary[0]["passed"]
+        # Output delivery faults are separate from parser/evaluator cases.
+        output_cmd = [sys.executable, str(work / "tools/query_output_write_smoke.py"), "--library", str(work),
+                      "--moon", moon, "--moonrun", moonrun, "--node", node]
+        output_cli = e.run("query-output-write", output_cmd, work)
+        output_summary = [json.loads(line) for line in output_cli.splitlines() if line.startswith('{"output_write_cli_passed":')]
+        e.require("output-write-cli-matrix", len(output_summary) == 1 and output_summary[0]["status"] == "PASS"
+                  and tuple(output_summary[0]["targets"]) == TARGETS
+                  and output_summary[0]["output_write_cli_passed"] == sum(output_summary[0]["targets"].values())
+                  and all(v >= 2 + (3 if output_summary[0]["posix_pipe"] else 0)
+                          for v in output_summary[0]["targets"].values()))
+        # On Linux/POSIX, all expected fault cases (including host-specific
+        # unsupported checked writer) must really be run, never silently skipped.
+        if output_summary[0]["full_device"]:
+            minima = {"js": 12, "wasm": 13, "wasm-gc": 10, "native": 13}
+            e.require("output-write-real-enospc", all(output_summary[0]["targets"][t] >= minima[t] for t in TARGETS))
+        report["output_write_cli_processes"] = output_summary[0]["output_write_cli_passed"]
         for script, dirname in (("consumer_smoke.py", "consumer"), ("consumer_workflows.py", "audit-application")):
             e.run(dirname, [sys.executable, str(work / "tools" / script), "--library", str(work), "--workdir", str(out / dirname), "--moon", moon], work)
         e.require("committed_snapshot_content_unchanged", all((work / path).is_file() and sha(work / path) == digest for path, digest in before.items()))

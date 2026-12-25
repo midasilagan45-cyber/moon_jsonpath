@@ -104,7 +104,7 @@ moonrun _build/wasm/release/build/cmd/query/query.wasm -- --help
 |---:|---|
 | 0 | successful query (no match is not a failure), syntax check or help |
 | 2 | invalid arguments or conflicting input options |
-| 3 | input mode unsupported, open/read failure, invalid UTF-8, or input size exceeded |
+| 3 | input mode unsupported, open/read failure, invalid UTF-8, input size exceeded, or checked stdout write failure |
 | 4 | invalid JSON document, including duplicate object members |
 | 5 | invalid JSONPath query or static type/function error |
 
@@ -120,6 +120,8 @@ moon run --target js --frozen cmd/query -- --query '$["😀"]#' --mode check
 File/stdin reads are read-only, chunked with an explicit **16 MiB byte input cap** (16,777,216 bytes, including any BOM). At exactly the cap a valid document is accepted; larger input is an error, not truncated. Stream input must reach EOF. File/stdin bytes are decoded strictly as UTF-8, accepting one leading BOM like inline input. Inline input uses valid host Unicode argv, counts UTF-8 bytes, and is subject to the OS/host command-line limits (often much lower than 16 MiB). Prefer file/stdin on supported backends for substantial or private data; do not put secrets in command-line arguments, where shell history/process lists may expose them. Output can include whatever values the caller selected.
 
 CLI input uses the installed SDK's JSON parser with duplicate member rejection and original numerical representation preservation. JSON value comparisons are still the library's binary64 policy, not arbitrary precision even if original number spelling is retained in output. Long valid document decimals with exponent cancellation beyond the SDK's observed scanner cap are repaired after validation, retaining their original spelling and correct binary64 comparison value. This is limited to new CLI-owned documents; the public API does not reinterpret caller-supplied Json values. See [document-number interoperability](cli-document-numbers.md). The installed SDK transitions to an explicit stack on deeply nested input; the CLI does not impose another nesting limit. Tests used 4,000 nested arrays for actual query and compact serialization. The input byte cap is **not a bound on evaluation/result size, runtime, pretty-print expansion or memory**: duplicated node selections, complex filters, and large results remain subject to host resources. This is a local CLI, not a sandbox for untrusted queries or a claim of unlimited resource safety.
+
+On the documented Node, native and linear-Wasm targets every successful output line (including `--help`, `check`, ordinary results and inline JSON Lines) is checked: the CLI waits for the host write completion and reports a structured `output_write` diagnostic with exit 3 if it fails. This is delivery to the host writer, not a durable-storage/fsync guarantee. In a real output pipeline, a consumer may already have received part of a failed result; that result is not guaranteed to be complete. JSON Lines stops at the failed row, with its physical line in the error, instead of evaluating a later invalid row. Empty JSON Lines legitimately makes no write. Ordinary argument/input/query errors retain their existing priority before any result is emitted. The current Wasm-GC SDK lacks the checked stdio writer, so an unavailable stdout may instead give a nonzero host abort (and the stdout diagnostic fallback itself can be unavailable). No structured output-write guarantee is claimed for that host or for failure of the diagnostic channel itself. See [output delivery verification](cli-output-delivery.md).
 
 For invalid documents as well as invalid queries, the order is argument/host input validation, JSON parsing, then JSONPath parsing/evaluation. Use check mode to validate a query independently of any document.
 
@@ -181,8 +183,7 @@ before each query. Their async stdout writer emits a result before the next
 record is needed, without waiting for EOF. The tests actually keep stdin
 open while receiving the first output. JS/Wasm-GC still support only inline
 `--json`; the inline argv is already materialized, so this is not an inline
-streaming claim. Node batch errors return naturally with a nonzero exit code
-rather than force-exiting while earlier pipe writes are pending.
+streaming claim. Node errors return naturally with a nonzero exit code rather than force-exiting while the diagnostic may still be pending. The checked Node writer awaits each completed write callback, including slow-pipe backpressure; native and linear Wasm use the existing checked async writer for inline batches as well.
 
 The same **16 MiB total input byte cap** includes delimiters, and therefore
 also bounds every individual input record. One line is decoded/parsed and

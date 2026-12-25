@@ -99,8 +99,9 @@ fn help_text() -> String {
     #|--help     Show this help
     #|
     #|JSON input: up to 16 MiB, no duplicate keys.
-    #|Exit: 0 success (including no matches), 2 usage, 3 input, 4 JSON, 5 query.
+    #|Exit: 0 success (including no matches), 2 usage, 3 input/output, 4 JSON, 5 query.
     #|Errors are JSON on stderr; the Wasm-GC host falls back to stdout.
+    #|Node, native and linear Wasm check output writes; Wasm-GC host write failures may abort.
   )
 }
 
@@ -345,6 +346,7 @@ fn evaluate_document(
 }
 
 ///|
+#cfg(not(target="js"))
 fn render_error(error : CliError) -> Unit {
   // The SDK explicitly places eprintln on stdout on Wasm-GC. The
   // nonzero exit status and structured error envelope still distinguish it.
@@ -353,6 +355,7 @@ fn render_error(error : CliError) -> Unit {
 }
 
 ///|
+#cfg(target="wasm-gc")
 fn render_result(result : Result[Json, CliError], pretty : Bool) -> Unit {
   match result {
     Ok(value) =>

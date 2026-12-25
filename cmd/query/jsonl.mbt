@@ -38,6 +38,19 @@ fn at_record_line(error : CliError, line : Int32) -> CliError {
 }
 
 ///|
+#cfg(not(target="wasm-gc"))
+fn output_write_error(line : Int32?) -> CliError {
+  match line {
+    Some(n) =>
+      at_record_line(
+        input_error("output_write", "could not write JSON Lines result"),
+        n,
+      )
+    None => input_error("output_write", "could not write command output")
+  }
+}
+
+///|
 fn LineBatch::evaluate(
   self : LineBatch,
   record : BytesView,
@@ -131,15 +144,25 @@ fn LineBatch::finish(self : LineBatch) -> Result[Json?, CliError] {
 }
 
 ///|
-fn inline_batch(opts : Options, raw : String) -> Result[Unit, CliError] {
-  // Inline argv has already been materialized by the host. Use its old
-  // preflight byte cap; file/stdin use incremental accounting.
+fn inline_batch_bytes(raw : String) -> Result[Bytes, CliError] {
+  // Inline argv has already been materialized by the host. Use the
+  // existing preflight byte cap; file/stdin use incremental accounting.
   if raw.length() > MAX_INPUT_BYTES {
     return Err(at_record_line(limit_error(), 1))
   }
   let data = @utf8.encode(raw)
   if data.length() > MAX_INPUT_BYTES {
     return Err(at_record_line(limit_error(), 1))
+  }
+  Ok(data)
+}
+
+///|
+#cfg(target="wasm-gc")
+fn inline_batch(opts : Options, raw : String) -> Result[Unit, CliError] {
+  let data = match inline_batch_bytes(raw) {
+    Err(e) => return Err(e)
+    Ok(data) => data
   }
   let batch = match LineBatch::new(opts) {
     Err(e) => return Err(e)
