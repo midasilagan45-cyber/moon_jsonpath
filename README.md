@@ -44,7 +44,7 @@ moon run --target native --frozen cmd/query -- \
 
 `cmd/query` 支持 `nodes`、`paths`、`values`、`first`、`exists`、`check` 六种模式。所有目标支持 `--json`；Native 和线性 Wasm 实测支持文件与标准输入。无匹配是正常结果，错误返回非零退出码。 使用 `--jsonl` 对日志逐行查询，一行一个 JSON 文档，每个成功记录输出一行带原物理行号的 JSON；Native / 线性 Wasm 支持真实流式文件和标准输入，首个错误即停。`first` 区分缺少结果与实际 JSON `null`。
 
-[命令行完整说明、实际用例和错误格式](docs/query-cli.md)。长十进制指数抵消在文档输入与 JSON Lines 中保留原数值拼写，比较使用正确的 binary64 值：[兼容性说明与独立测试](docs/cli-document-numbers.md)。
+[命令行完整说明、实际用例和错误格式](docs/query-cli.md)。长十进制指数抵消在文档输入与 JSON Lines 中保留原数值拼写，比较使用正确的 binary64 值：[兼容性说明与独立测试](docs/cli-document-numbers.md)。Node、Native 与线性 Wasm 支持可检查的输出交付；不同宿主的失败语义和逐行确认成本见[真实 I/O 交付验证](docs/cli-output-delivery.md)。
 
 ## 作为库使用 / Library API
 
@@ -140,6 +140,7 @@ let letters = re.full_match("हिन्दी") // false: vowel signs are mark
 | JSON Lines 实际进程 | 29/29 | 41/41 | 29/29 | 39/39 |
 | 长查询 Unicode CLI | 13/13 | 14/14 | 13/13 | 14/14 |
 | 长十进制文档 CLI | 144/144 | 162/162 | 144/144 | 162/162 |
+| 真实输出故障与慢消费者 CLI | 12/12 | 13/13 | 10/10 | 13/13 |
 | 外部 API consumer、日志与配置审计应用 | 通过 | 通过 | 通过 | 通过 |
 
 其中上游固定 JSONPath CTS 为753例，已包含在4649例中。该版本用值和规范化路径同时验证，不代表所有输入的形式化证明，也不是赛事官方评分。

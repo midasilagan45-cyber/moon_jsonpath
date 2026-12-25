@@ -86,3 +86,13 @@ moon run --target native --frozen .
 | Native | OK | CONSUMER_SMOKE_OK |
 
 本次使用公共注册表下载，不是本地 workspace 路径替代。赛事实质验收及奖金仍以主办方通知为准。
+
+
+## 0.2.4 · checked CLI output delivery
+
+- 公开发布：2026-12-25 18:07:30（北京时间），Mooncakes 实际返回 `200 OK`。
+- Git 源码 [c2f671e](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/c2f671ed8ea3e5fbe48d5fd23128a546649ce3b2)，包 SHA256 `2c0c057c39777b48772c5625f17ff5f455789982a44b65c6a9e2caceb6254215`，241 个成员、405616 字节，CRC 及源文件一致。独立匿名注册表查询返回 0.2.4 为最新未撤回版本，旧版本保留。完整标准 Apache-2.0 许可证及原有署名 NOTICE 随包分发。
+- [四目标 GitHub CI 51767818315](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/51767818315) check/build/test 均成功。独立匿名 HOME 实际 `moon add midasilagan45-cyber/jsonpath@0.2.4`，JS、Wasm、Wasm-GC、Native 均严格 check 和 run 成功，输出 CONSUMER_SMOKE_OK。真实下载 LICENSE 哈希与发行源一致。
+- 正式修复为 checked CLI 输出交付；Node/Native/linear Wasm 在实际输出失败时返回 exit 3，不继续处理下一条 JSONL。核心库与公开 API 不变。真实故障测试、新48项及逐行确认的吞吐成本、Wasm-GC宿主边界见 [I/O 交付验证](cli-output-delivery.md)。
+
+所有记录仅为公开发布和工程测试事实，赛事验收与奖励以主办方确认为准。

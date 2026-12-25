@@ -6,19 +6,20 @@
 
 ## 可复现的交付证据
 
-截至 2026-12-25，发布版本对应 [3e45d9b](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/3e45d9bfc49b28942123648da7f88ca8f6d250cd)。以下为本地与公开服务的工程验证；赛事审核及奖励状态须另行确认：
+截至 2026-12-25，发布版本 0.2.4 对应 [c2f671e](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/c2f671ed8ea3e5fbe48d5fd23128a546649ce3b2)。以下为本地与公开服务的工程验证；赛事审核及奖励状态须另行确认：
 
 - [x] 主要实现语言为 MoonBit；运行时无外部软件包依赖。
 - [x] 公开仓库保留连续提交历史，历次优化与取舍有独立记录。
 - [x] 双语 README、可运行的 `cmd/main` 固定演示、`cmd/query` 实用查询CLI和API使用示例。
-- [x] 常规离线测试各 204/204；严格静态检查和格式检查通过。
-- [x] 生成固定上游测试与独立离线测试后，JS、Wasm、Wasm-GC、Native 各 3,668/3,668 通过。
+- [x] 常规离线测试各 222/222；严格静态检查和格式检查通过。
+- [x] 生成固定上游测试与独立离线测试后，JS、Wasm、Wasm-GC、Native 各 4,649/4,649 通过。
 - [x] 独立外部 consumer 的真实模块导入、严格 check/build/run 与原 CLI 演示四目标通过；既有公开 API 函数签名不变，新增编译 Query 首值及存在性方法；发布命名空间已与实际账号统一。
-- [x] 原 CLI 进程四目标 240/240，新增 JSON Lines 进程 138/138（含文件/stdin、JSON/查询诊断、Unicode、Null/缺值及输入限制）；独立日志/配置审计 consumer 四目标实际 check/build/run/report 通过。详见 [CLI 可复现验收](docs/query-cli.md)。
+- [x] 原 CLI 进程四目标 240/240，新增 JSON Lines 进程 138/138（含文件/stdin、JSON/查询诊断、Unicode、Null/缺值及输入限制）；长 Unicode CLI 54/54、十进制文档 CLI 612/612、真实输出故障/成功 CLI 48/48；独立日志/配置审计 consumer 四目标实际 check/build/run/report 通过。详见 [CLI 可复现验收](docs/query-cli.md)。
 - [x] 外部基准、固定输入、正确性检查、失败原型和性能权衡见 [验证记录](docs/validation.md)、[Unicode 正则验证](docs/iregexp-unicode-integrity.md) 、[混合查询有序屏障](docs/mixed-filter-barriers.md) 与 [运行时类型契约](docs/runtime-type-contract.md)。
 - [x] [一键独立验收](docs/acceptance-runner.md) 从已提交的 Git 快照执行真实四后端检查/测试及外部消费者，保留机器可读报告和逐步日志，不改变现有工作树。
-- [x] [GitHub Actions 实际 CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/51740583453)：四个后端的 check、build、test 全部通过，持续运行由仓库工作流触发。
-- [x] 发布至 Mooncakes：`midasilagan45-cyber/jsonpath@0.2.0`，公共查询与下载校验和一致；匿名新消费者四后端实际 check/run 成功，见[发布记录](docs/registry-release.md)。
+- [x] [GitHub Actions 实际 CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/51767818315)：四个后端的 check、build、test 全部通过，持续运行由仓库工作流触发。
+- [x] 发布至 Mooncakes：`midasilagan45-cyber/jsonpath@0.2.4`，公共查询与下载校验和一致；匿名新消费者四后端实际 check/run 成功，见[发布记录](docs/registry-release.md)。
+- [x] 标准 Apache-2.0 完整许可及原有署名 NOTICE；GitHub 识别 Apache License 2.0，独立匿名下载许可证字节一致。
 - [x] 开发过程中的生成器与基准可复现；不会把本地测试结果宣称为比赛评分或官方认证。
 
 ```sh
