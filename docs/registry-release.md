@@ -55,7 +55,7 @@
 
 ```sh
 moon view midasilagan45-cyber/jsonpath --json
-moon add midasilagan45-cyber/jsonpath@0.2.5
+moon add midasilagan45-cyber/jsonpath@0.2.6
 ```
 
 在 `moon.pkg` 导入：

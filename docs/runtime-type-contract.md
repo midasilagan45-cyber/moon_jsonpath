@@ -54,3 +54,37 @@ safe bare-query fast path reduced that overhead. Ordinary filters without
 host callbacks remain near parity in the final measured runs. This is a
 correctness fix, not an unconditional optimization; all compared runs
 validated their results and callback counts.
+
+## Node paths passed to host extensions / 宿主函数的节点路径坐标
+
+The top-level `query` / `query_paths` results are normalized locations
+relative to the input document root. For a host extension receiving a
+`NodesType` argument, preserve the existing coordinate convention:
+`$`-rooted arguments start at the input document root, while
+`@`-rooted arguments start at the current filter candidate (represented
+by `$` in the returned local path). These local paths are not absolute
+identifiers in the input document and must not be compared with globally
+rooted paths to decide whether nodes are identical.
+
+For example, with `{"items":[{"id":7},{"id":7}]}`, a callback receiving
+`@.id` and `$.items[0].id` in an items filter sees
+`$['id']` and `$['items'][0]['id']` for both candidates. The first
+argument alone cannot distinguish the two candidate locations. This
+is a host API convention, not an additional RFC 9535 standard function.
+The direct and 80-level nested callback routes were independently checked
+on the published 0.2.6 package, on all four backends.
+
+`NormalizedPath::push_index` is a path construction operation, not
+a selector evaluator or validator. For a normalized location, provide
+a resolved nonnegative index. A manual
+`NormalizedPath::root().push_index(-1).to_string()` returns `$[-1]`,
+which is not a normalized path under [RFC 9535 §2.7](https://www.rfc-editor.org/rfc/rfc9535.html#section-2.7).
+By contrast, querying `$[-1]` against `[0,1]` returns the normalized
+location `$[1]`. The builder cannot resolve a negative index without
+the corresponding array's length. No public API or runtime behavior
+is changed by this clarification.
+
+顶层查询的结果路径以输入文档根为起点。扩展回调中的 `@` 节点路径
+以当前过滤候选为起点，不能仅凭它与 `$` 实参的路径字符串比较来判断
+原文档中的节点身份。手工构造规范化路径时，调用方应传入已解析的
+非负索引；查询语法 `[-1]` 本身合法，由求值器转换为真实位置。
