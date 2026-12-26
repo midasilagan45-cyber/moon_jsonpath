@@ -135,13 +135,13 @@ let letters = re.full_match("हिन्दी") // false: vowel signs are mark
 
 ## 验证 / Verification
 
-2026-12-25 在固定 SDK `moon 0.1.20261218`、`moonc v1.0.0-rc3+59b6157b9` 的 Linux 环境实测：
+2026-12-26 在固定 SDK `moon 0.1.20261218`、`moonc v1.0.0-rc3+59b6157b9` 的 Linux 环境实测：
 
 | 测试 | JS | Wasm | Wasm-GC | Native |
 | --- | ---: | ---: | ---: | ---: |
-| 仓库常规测试 | 230/230 | 230/230 | 230/230 | 230/230 |
+| 仓库常规测试 | 234/234 | 234/234 | 234/234 | 234/234 |
 | 固定上游 JSONPath CTS（包含于下一行） | 753/753 | 753/753 | 753/753 | 753/753 |
-| 常规、固定 CTS 与独立生成测试全集 | 4657/4657 | 4657/4657 | 4657/4657 | 4657/4657 |
+| 常规、固定 CTS 与独立生成测试全集 | 4661/4661 | 4661/4661 | 4661/4661 | 4661/4661 |
 | 原 CLI 实际进程 | 56/56 | 65/65 | 56/56 | 63/63 |
 | JSON Lines 实际进程 | 29/29 | 41/41 | 29/29 | 39/39 |
 | 长查询 Unicode CLI | 13/13 | 14/14 | 13/13 | 14/14 |
@@ -149,7 +149,7 @@ let letters = re.full_match("हिन्दी") // false: vowel signs are mark
 | 真实输出故障与慢消费者 CLI | 12/12 | 13/13 | 10/10 | 13/13 |
 | 外部 API consumer、日志与配置审计应用 | 通过 | 通过 | 通过 | 通过 |
 
-其中上游固定 [JSONPath CTS 修订 9c3681e](https://github.com/jsonpath-standard/jsonpath-compliance-test-suite/tree/9c3681e0822c4ac3c806c5c9b07c3737bc7d82be) 为753例，已包含在4657例中；不重复计数。该版本用值和规范化路径同时验证，不代表所有输入的形式化证明，也不是赛事官方评分。
+其中上游固定 [JSONPath CTS 修订 9c3681e](https://github.com/jsonpath-standard/jsonpath-compliance-test-suite/tree/9c3681e0822c4ac3c806c5c9b07c3737bc7d82be) 为753例，已包含在4661例中；不重复计数。该版本用值和规范化路径同时验证，不代表所有输入的形式化证明，也不是赛事官方评分。
 
 用一条命令在隔离的已提交 Git 快照中复现常规验收（需 Git、Python 3.10+、Node.js、MoonBit SDK）：
 
