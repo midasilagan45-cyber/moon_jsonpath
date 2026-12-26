@@ -1,0 +1,94 @@
+{
+  "source_commit": "f28b4c9efbca5c5c0af716d9f2d5702667ee8a45",
+  "data_sha256": "d3b0cdc2fda15c753206d25ab459dc7c12df64e2fd652b6809687471ea751c37",
+  "bytes": 3828201,
+  "operations": 1062,
+  "paths": 534,
+  "definitions": 730,
+  "results": [
+    {
+      "case": "list-operation-ids",
+      "target": "native",
+      "matches": 122,
+      "seconds": 0.21688449999965087,
+      "actual_sha256": "e50b1f8fa6bd979ccea28c26ed6dcc7f58a39f4a4bdff5fe0a724c5e67d5c6bf"
+    },
+    {
+      "case": "list-operation-ids",
+      "target": "wasm",
+      "matches": 122,
+      "seconds": 0.5628956970003856,
+      "actual_sha256": "e50b1f8fa6bd979ccea28c26ed6dcc7f58a39f4a4bdff5fe0a724c5e67d5c6bf"
+    },
+    {
+      "case": "at-least-three-required-fields",
+      "target": "native",
+      "matches": 46,
+      "seconds": 0.08997164300035365,
+      "actual_sha256": "314867fd23f085309112e14c3d86fe50470cd569d46e513fd0d001d382380095"
+    },
+    {
+      "case": "at-least-three-required-fields",
+      "target": "wasm",
+      "matches": 46,
+      "seconds": 0.47426820500004396,
+      "actual_sha256": "314867fd23f085309112e14c3d86fe50470cd569d46e513fd0d001d382380095"
+    },
+    {
+      "case": "group-version-kind",
+      "target": "native",
+      "matches": 183,
+      "seconds": 0.06926240999928268,
+      "actual_sha256": "3d3fc6d7fa504e61fae2019ca36ae32619e0bc59a1e3d244a0f1fdf5be315af8"
+    },
+    {
+      "case": "group-version-kind",
+      "target": "wasm",
+      "matches": 183,
+      "seconds": 0.40208361399982095,
+      "actual_sha256": "3d3fc6d7fa504e61fae2019ca36ae32619e0bc59a1e3d244a0f1fdf5be315af8"
+    },
+    {
+      "case": "response-200",
+      "target": "native",
+      "matches": 1060,
+      "seconds": 0.09902032499940105,
+      "actual_sha256": "9df3730455b985ae6d9961260d3847fd7255dad4028c38365c1899fb708df7fe"
+    },
+    {
+      "case": "response-200",
+      "target": "wasm",
+      "matches": 1060,
+      "seconds": 0.3017048169995178,
+      "actual_sha256": "9df3730455b985ae6d9961260d3847fd7255dad4028c38365c1899fb708df7fe"
+    },
+    {
+      "case": "pod-containers",
+      "target": "native",
+      "matches": 1,
+      "seconds": 0.05747543699999369,
+      "actual_sha256": "1dab0d890cade89bf68e7dd2fbfe5a0da679ddf6c81555dfd56f81801923a029"
+    },
+    {
+      "case": "pod-containers",
+      "target": "wasm",
+      "matches": 1,
+      "seconds": 0.2429763770005593,
+      "actual_sha256": "1dab0d890cade89bf68e7dd2fbfe5a0da679ddf6c81555dfd56f81801923a029"
+    },
+    {
+      "case": "array-ref-properties",
+      "target": "native",
+      "matches": 324,
+      "seconds": 0.0966747470001792,
+      "actual_sha256": "dcc44f7cc9c8fe9b8b35ddaa05f5e6571391d0407723cc3e967d48d4420e9ca4"
+    },
+    {
+      "case": "array-ref-properties",
+      "target": "wasm",
+      "matches": 324,
+      "seconds": 0.34807992199966975,
+      "actual_sha256": "dcc44f7cc9c8fe9b8b35ddaa05f5e6571391d0407723cc3e967d48d4420e9ca4"
+    }
+  ]
+}
