@@ -33,7 +33,17 @@ jobs:
         run: moon check --target ${{ matrix.target }} --deny-warn --frozen -j 1
       - name: Build
         run: moon build --target ${{ matrix.target }} --deny-warn --frozen -j 1
-      - name: Test
-        run: moon test --target ${{ matrix.target }} --deny-warn --frozen -j 1
+      - name: Test (require the complete established regular suite)
+        shell: bash
+        run: |
+          set -euo pipefail
+          test_log="$RUNNER_TEMP/moon-test-${{ matrix.target }}.log"
+          moon test --target ${{ matrix.target }} --deny-warn --frozen -j 1 2>&1 | tee "$test_log"
+          python3 tools/check_ci_test_log.py --target "${{ matrix.target }}" "$test_log"
+      - name: Acceptance report validation controls
+        if: matrix.target == 'js'
+        run: |
+          python3 -m unittest discover -s tools -p 'test_verify_acceptance.py'
+          python3 -m unittest discover -s tools -p 'test_check_ci_test_log.py'
       - name: Ensure tracked files remain unchanged
         run: git diff --exit-code
