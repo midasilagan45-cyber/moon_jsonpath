@@ -15,6 +15,7 @@ import os
 from pathlib import Path, PurePosixPath
 import re
 import shutil
+import stat
 import subprocess
 import sys
 import tarfile
@@ -24,6 +25,113 @@ import time
 TARGETS = ("js", "wasm", "wasm-gc", "native")
 ROOT = Path(__file__).resolve().parent.parent
 COUNT = re.compile(r"Total tests:\s*(\d+), passed:\s*(\d+), failed:\s*(\d+)\.")
+
+# Verified 0.2.6 floors. Additional legitimate tests are allowed; a missing
+# target, a reduced established suite, or mismatched totals cannot pass.
+REGULAR_MIN = 234
+FULL_MIN = 4661
+CLI_MIN = dict(zip(TARGETS, (56, 65, 56, 63)))
+JSONL_MIN = dict(zip(TARGETS, (29, 41, 29, 39)))
+LEXER_MIN = dict(zip(TARGETS, (13, 14, 13, 14)))
+NUMERIC_MIN = dict(zip(TARGETS, (144, 162, 144, 162)))
+OUTPUT_FULL_MIN = dict(zip(TARGETS, (12, 13, 10, 13)))
+
+
+def count(value) -> bool:
+    return type(value) is int and value >= 0
+
+
+def unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate key in report: {key}")
+        result[key] = value
+    return result
+
+
+def json_rows(output: str, first_key: str) -> list[dict]:
+    # The subprocess tools write one JSON object per summary line; other
+    # diagnostic/human-oriented output is not interpreted as a summary.
+    return [json.loads(line, object_pairs_hook=unique_object)
+            for line in output.splitlines()
+            if line.startswith('{"' + first_key + '"')]
+
+
+def target_counts_ok(counts, minima: dict, total) -> bool:
+    return (isinstance(counts, dict) and set(counts) == set(TARGETS)
+            and count(total)
+            and all(count(counts[t]) and counts[t] >= minima[t] for t in TARGETS)
+            and sum(counts.values()) == total)
+
+
+def target_passes(rows: list[dict], require_all_passed: bool = False) -> dict | None:
+    result = {}
+    for row in rows:
+        t = row.get("target")
+        if t not in TARGETS or t in result or not count(row.get("passed")):
+            return None
+        if require_all_passed and (not count(row.get("total"))
+                                   or not count(row.get("failed"))
+                                   or row["failed"] != 0 or row["total"] != row["passed"]):
+            return None
+        result[t] = row["passed"]
+    return result
+
+
+def test_counts_ok(total: int, passed: int, failed: int, full: bool) -> bool:
+    return total >= (FULL_MIN if full else REGULAR_MIN) and passed == total and failed == 0
+
+
+def output_host() -> tuple[bool, bool]:
+    posix = os.name == "posix"
+    try:
+        full = posix and sys.platform.startswith("linux") and stat.S_ISCHR(os.stat("/dev/full").st_mode)
+    except OSError:
+        full = False
+    return posix, full
+
+
+def output_minima(posix: bool, full: bool) -> dict:
+    return OUTPUT_FULL_MIN.copy() if full else dict.fromkeys(TARGETS, 5 if posix else 2)
+
+
+def consumer_evidence_ok(out: Path, work: Path, output: str, workflows: bool) -> bool:
+    """Require each real consumer target's markers and retained artifacts."""
+    try:
+        lines = output.splitlines()
+        logs = out / "logs"
+        if not (logs / "workspace.log").stat().st_size:
+            return False
+        if workflows:
+            expected = json.loads((out / "expected-report.json").read_text(encoding="utf-8"))
+            if not isinstance(expected, dict) or not expected:
+                return False
+            for t in TARGETS:
+                if lines.count(f"{t}: external audit application check/build/run/report OK") != 1:
+                    return False
+                if any(not (logs / f"{kind}-{t}.log").stat().st_size for kind in ("check", "build", "run")):
+                    return False
+                if json.loads((out / f"report-{t}.json").read_text(encoding="utf-8")) != expected:
+                    return False
+            return True
+        for t in TARGETS:
+            if lines.count(f"{t}: check/build/run/CLI OK") != 1:
+                return False
+            if any(not (logs / f"consumer-{kind}-{t}.log").stat().st_size for kind in ("check", "build", "run")):
+                return False
+            if (logs / f"consumer-run-{t}.log").read_text(encoding="utf-8").splitlines().count("CONSUMER_SMOKE_OK") != 1:
+                return False
+            demo = (logs / f"library-cli-{t}.log").read_text(encoding="utf-8")
+            if "MoonBit 语言实战" not in demo or "Matches (4)" not in demo or "Error :" in demo:
+                return False
+        interfaces = ("pkg.generated.mbti", "iregexp/pkg.generated.mbti")
+        expected_sha = [f"{sha(work / path)}  {path}" for path in interfaces]
+        return (lines.count("All four external consumer and demo targets passed; public declarations unchanged.") == 1
+                and bool((logs / "library-info.log").stat().st_size)
+                and (logs / "interfaces.sha256").read_text(encoding="utf-8").splitlines() == expected_sha)
+    except (OSError, ValueError, TypeError):
+        return False
 
 
 def sha(path: Path) -> str:
@@ -118,7 +226,12 @@ def main() -> int:
         p.error("--out must be outside the source checkout")
     if a.out:
         out.mkdir(parents=True, exist_ok=False)
-    report = {"status": "running", "mode": "full" if a.cts else "regular", "steps": [], "checks": {}, "matrix": {}}
+    posix, full_device = output_host()
+    report = {"status": "running", "mode": "full" if a.cts else "regular", "steps": [], "checks": {}, "matrix": {},
+              "expected_minima": {"tests_per_target": FULL_MIN if a.cts else REGULAR_MIN,
+                                  "cli": CLI_MIN, "jsonl": JSONL_MIN, "lexer": LEXER_MIN,
+                                  "document_numeric": NUMERIC_MIN, "output_write": output_minima(posix, full_device)},
+              "cli_target_counts": {}}
     e = Evidence(out, a.timeout, report)
     e.write()
     print(f"Evidence: {out}", flush=True)
@@ -153,64 +266,66 @@ def main() -> int:
             e.require(f"test-summary-{target}", len(counts) == 1)
             total, passed, failed = map(int, counts[0])
             report["matrix"][target] = {"total": total, "passed": passed, "failed": failed}
-            e.require(f"test-counts-{target}", total >= (3429 if a.cts else 193) and passed == total and failed == 0)
+            e.require(f"test-counts-{target}", test_counts_ok(total, passed, failed, bool(a.cts)))
         cmd = [sys.executable, str(work / "tools/query_cli_smoke.py"), "--library", str(work), "--moon", moon, "--moonrun", moonrun, "--node", node]
         cli = e.run("query-cli", cmd, work)
-        summaries = [json.loads(line) for line in cli.splitlines() if line.startswith('{"total_passed":')]
-        e.require("cli-process-matrix", len(summaries) == 1 and summaries[0]["total_passed"] >= 240 and summaries[0]["status"] == "PASS" and tuple(summaries[0]["targets"]) == TARGETS)
+        summaries = json_rows(cli, "total_passed")
+        cli_counts = target_passes([row for row in json_rows(cli, "target") if row.get("status") == "SUMMARY"])
+        e.require("cli-process-matrix", len(summaries) == 1 and summaries[0].get("status") == "PASS"
+                  and summaries[0].get("targets") == list(TARGETS)
+                  and target_counts_ok(cli_counts, CLI_MIN, summaries[0].get("total_passed")))
         report["cli_processes"] = summaries[0]["total_passed"]
-        # Keep the established single-document CLI matrix separately comparable.
+        report["cli_target_counts"]["cli"] = cli_counts
+        # Keep established single-document, JSONL, lexer, numeric and real
+        # output-fault groups separately comparable; no aggregate can hide a
+        # missing/reduced target. Future legitimate new cases remain allowed.
         batch_cmd = [sys.executable, str(work / "tools/query_jsonl_smoke.py"), "--library", str(work),
                      "--moon", moon, "--moonrun", moonrun, "--node", node]
         batch = e.run("query-jsonl", batch_cmd, work)
-        batch_summary = [json.loads(line) for line in batch.splitlines() if line.startswith('{"jsonl_passed":')]
-        e.require("jsonl-process-matrix", len(batch_summary) == 1 and batch_summary[0]["jsonl_passed"] >= 100
-                  and batch_summary[0]["status"] == "PASS" and tuple(batch_summary[0]["targets"]) == TARGETS)
+        batch_summary = json_rows(batch, "jsonl_passed")
+        e.require("jsonl-process-matrix", len(batch_summary) == 1 and batch_summary[0].get("status") == "PASS"
+                  and target_counts_ok(batch_summary[0].get("targets"), JSONL_MIN, batch_summary[0].get("jsonl_passed")))
         report["jsonl_cli_processes"] = batch_summary[0]["jsonl_passed"]
-        # Lexer-specific process cases remain additional to the original 240
-        # and JSON Lines 138 cases; expected counts are per target.
+        report["cli_target_counts"]["jsonl"] = batch_summary[0]["targets"]
         lexer_cmd = [sys.executable, str(work / "tools/query_lexer_span_smoke.py"), "--library", str(work),
                      "--moon", moon, "--moonrun", moonrun, "--node", node]
         lexer_cli = e.run("query-lexer-spans", lexer_cmd, work)
-        lexer_summary = [json.loads(line) for line in lexer_cli.splitlines() if line.startswith('{"lexer_cli_passed":')]
-        minima = {"js": 13, "wasm": 14, "wasm-gc": 13, "native": 14}
-        e.require("lexer-cli-process-matrix", len(lexer_summary) == 1 and lexer_summary[0]["status"] == "PASS"
-                  and tuple(lexer_summary[0]["targets"]) == TARGETS
-                  and all(lexer_summary[0]["targets"][t] >= minima[t] for t in TARGETS)
-                  and lexer_summary[0]["lexer_cli_passed"] == sum(lexer_summary[0]["targets"].values()))
+        lexer_summary = json_rows(lexer_cli, "lexer_cli_passed")
+        e.require("lexer-cli-process-matrix", len(lexer_summary) == 1 and lexer_summary[0].get("status") == "PASS"
+                  and target_counts_ok(lexer_summary[0].get("targets"), LEXER_MIN, lexer_summary[0].get("lexer_cli_passed")))
         report["lexer_cli_processes"] = lexer_summary[0]["lexer_cli_passed"]
-        # Independent document-side numbers and real transport integration;
-        # keep this new matrix separate from the established 432 processes.
+        report["cli_target_counts"]["lexer"] = lexer_summary[0]["targets"]
         doc_num_cmd = [sys.executable, str(work / "tools/query_document_numeric_holdout.py"),
                        "--library", str(work), "--work", str(out / "document-numeric"),
                        "--manifest", str(out / "document-numeric" / "manifest.json"),
                        "--moon", moon, "--moonrun", moonrun, "--node", node, "--expect-pass"]
         doc_num = e.run("query-document-numbers", doc_num_cmd, work)
-        doc_num_summary = [json.loads(line) for line in doc_num.splitlines()
-                           if line.startswith('{"summary": true') and '"target"' not in line]
+        numeric_rows = json_rows(doc_num, "summary")
+        doc_num_summary = [row for row in numeric_rows if "target" not in row]
+        numeric_counts = target_passes([row for row in numeric_rows if "target" in row], require_all_passed=True)
         e.require("document-numeric-cli-process-matrix", len(doc_num_summary) == 1
-                  and doc_num_summary[0]["total"] == 612
-                  and doc_num_summary[0]["passed"] == 612
-                  and doc_num_summary[0]["failed"] == 0)
+                  and all(row.get("summary") is True for row in numeric_rows)
+                  and count(doc_num_summary[0].get("passed"))
+                  and count(doc_num_summary[0].get("failed"))
+                  and doc_num_summary[0]["failed"] == 0
+                  and doc_num_summary[0]["passed"] == doc_num_summary[0].get("total")
+                  and target_counts_ok(numeric_counts, NUMERIC_MIN, doc_num_summary[0].get("total")))
         report["document_numeric_cli_processes"] = doc_num_summary[0]["passed"]
-        # Output delivery faults are separate from parser/evaluator cases.
+        report["cli_target_counts"]["document_numeric"] = numeric_counts
         output_cmd = [sys.executable, str(work / "tools/query_output_write_smoke.py"), "--library", str(work),
                       "--moon", moon, "--moonrun", moonrun, "--node", node]
         output_cli = e.run("query-output-write", output_cmd, work)
-        output_summary = [json.loads(line) for line in output_cli.splitlines() if line.startswith('{"output_write_cli_passed":')]
-        e.require("output-write-cli-matrix", len(output_summary) == 1 and output_summary[0]["status"] == "PASS"
-                  and tuple(output_summary[0]["targets"]) == TARGETS
-                  and output_summary[0]["output_write_cli_passed"] == sum(output_summary[0]["targets"].values())
-                  and all(v >= 2 + (3 if output_summary[0]["posix_pipe"] else 0)
-                          for v in output_summary[0]["targets"].values()))
-        # On Linux/POSIX, all expected fault cases (including host-specific
-        # unsupported checked writer) must really be run, never silently skipped.
-        if output_summary[0]["full_device"]:
-            minima = {"js": 12, "wasm": 13, "wasm-gc": 10, "native": 13}
-            e.require("output-write-real-enospc", all(output_summary[0]["targets"][t] >= minima[t] for t in TARGETS))
+        output_summary = json_rows(output_cli, "output_write_cli_passed")
+        e.require("output-write-cli-matrix", len(output_summary) == 1 and output_summary[0].get("status") == "PASS"
+                  and output_summary[0].get("posix_pipe") is posix
+                  and output_summary[0].get("full_device") is full_device
+                  and target_counts_ok(output_summary[0].get("targets"), output_minima(posix, full_device),
+                                       output_summary[0].get("output_write_cli_passed")))
         report["output_write_cli_processes"] = output_summary[0]["output_write_cli_passed"]
+        report["cli_target_counts"]["output_write"] = output_summary[0]["targets"]
         for script, dirname in (("consumer_smoke.py", "consumer"), ("consumer_workflows.py", "audit-application")):
-            e.run(dirname, [sys.executable, str(work / "tools" / script), "--library", str(work), "--workdir", str(out / dirname), "--moon", moon], work)
+            output = e.run(dirname, [sys.executable, str(work / "tools" / script), "--library", str(work), "--workdir", str(out / dirname), "--moon", moon], work)
+            e.require(f"{dirname}-four-target-evidence", consumer_evidence_ok(out / dirname, work, output, dirname == "audit-application"))
         e.require("committed_snapshot_content_unchanged", all((work / path).is_file() and sha(work / path) == digest for path, digest in before.items()))
         report["status"] = "pass"
         e.write()
