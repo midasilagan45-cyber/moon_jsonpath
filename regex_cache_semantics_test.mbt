@@ -27,6 +27,12 @@ test "dynamic patterns, invalid and resource refusal, zero repetitions and Unico
     ("x", "[a-b-c]", false, false),
     ("a", "a{1001}", false, false),
     ("a", "(a{1000}){1000}", false, false),
+    // A valid language can match the short alternative, but the whole pattern
+    // is refused by the implementation budget. Built-ins intentionally keep
+    // their non-throwing false contract, even when a branch alone would match.
+    ("ok", "ok|a{1000}", true, true),
+    ("ok", "ok|a{1001}", false, false),
+    ("ok", "ok|(a{500}){500}", false, false),
     ("a", "((a{1000}){1000}){0}", false, true),
     ("", "((a{1000}){1000}){0}", true, true),
     ("", "", true, true),

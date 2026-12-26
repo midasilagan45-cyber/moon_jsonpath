@@ -18,7 +18,7 @@
 - [x] 外部基准、固定输入、正确性检查、失败原型和性能权衡见 [验证记录](docs/validation.md)、[Unicode 正则验证](docs/iregexp-unicode-integrity.md) 、[混合查询有序屏障](docs/mixed-filter-barriers.md) 与 [运行时类型契约](docs/runtime-type-contract.md)。
 - [x] [一键独立验收](docs/acceptance-runner.md) 从已提交的 Git 快照执行真实四后端检查/测试及外部消费者，保留机器可读报告和逐步日志，不改变现有工作树。
 - [x] [GitHub Actions 实际 CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/51783661221)：四个后端的 check、build、test 全部通过，持续运行由仓库工作流触发。
-- [x] 发布至 Mooncakes：`midasilagan45-cyber/jsonpath@0.2.6`，公共查询与下载校验和一致；匿名新消费者四后端实际 check/run 成功，见[发布记录](docs/registry-release.md)。
+- [x] 发布至 Mooncakes：[midasilagan45-cyber/jsonpath@0.2.6](https://mooncakes.io/docs/midasilagan45-cyber/jsonpath@0.2.6)，公共查询与下载校验和一致；匿名新消费者四后端实际 check/run 成功。按 `moon add midasilagan45-cyber/jsonpath@0.2.6` 安装；已发布归档内旧发行说明可能仍列 0.2.5，请以[固定 GitHub 0.2.6 发行记录](https://github.com/midasilagan45-cyber/moon_jsonpath/blob/1561e55e661afbab03881d8d9085a37337edc283/docs/registry-release.md)和此处版本为准。
 - [x] 标准 Apache-2.0 完整许可及原有署名 NOTICE；GitHub 识别 Apache License 2.0，独立匿名下载许可证字节一致。
 - [x] 开发过程中的生成器与基准可复现；不会把本地测试结果宣称为比赛评分或官方认证。
 
