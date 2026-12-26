@@ -12,6 +12,7 @@ import hashlib
 import io
 import json
 import os
+from json_value_equal import json_value_equal
 from pathlib import Path, PurePosixPath
 import re
 import shutil
@@ -24,7 +25,19 @@ import time
 
 TARGETS = ("js", "wasm", "wasm-gc", "native")
 ROOT = Path(__file__).resolve().parent.parent
-COUNT = re.compile(r"Total tests:\s*(\d+), passed:\s*(\d+), failed:\s*(\d+)\.")
+COUNT = re.compile(r"Total tests:[ \t]*([0-9]+), passed:[ \t]*([0-9]+), failed:[ \t]*([0-9]+)\.")
+
+
+def test_summaries(output):
+    rows = []
+    for line in output.splitlines():
+        line = line.strip()
+        if line.startswith("Total tests:"):
+            match = COUNT.fullmatch(line)
+            if match is None:
+                return []
+            rows.append(match.groups())
+    return rows
 
 # Verified 0.2.6 floors. Additional legitimate tests are allowed; a missing
 # target, a reduced established suite, or mismatched totals cannot pass.
@@ -112,7 +125,7 @@ def consumer_evidence_ok(out: Path, work: Path, output: str, workflows: bool) ->
                     return False
                 if any(not (logs / f"{kind}-{t}.log").stat().st_size for kind in ("check", "build", "run")):
                     return False
-                if json.loads((out / f"report-{t}.json").read_text(encoding="utf-8")) != expected:
+                if not json_value_equal(json.loads((out / f"report-{t}.json").read_text(encoding="utf-8")), expected):
                     return False
             return True
         for t in TARGETS:
@@ -262,7 +275,7 @@ def main() -> int:
             params = ["--target", target, "--frozen", "-j", "1"]
             e.run(f"check-{target}", [moon, "check", "--deny-warn", *params], work)
             output = e.run(f"test-{target}", [moon, "test", "--deny-warn", *params], work)
-            counts = COUNT.findall(output)
+            counts = test_summaries(output)
             e.require(f"test-summary-{target}", len(counts) == 1)
             total, passed, failed = map(int, counts[0])
             report["matrix"][target] = {"total": total, "passed": passed, "failed": failed}

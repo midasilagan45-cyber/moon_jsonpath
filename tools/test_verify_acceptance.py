@@ -4,6 +4,16 @@ from pathlib import Path
 import json
 import tempfile
 import unittest
+import contextlib
+import io
+import subprocess
+import sys
+from unittest.mock import patch
+from check_ci_test_log import validated_summary
+import query_cli_smoke as cli
+import query_document_numeric_holdout as numeric
+import query_jsonl_smoke as jsonl
+from verify_acceptance import REGULAR_MIN
 import verify_acceptance as v
 
 
@@ -55,7 +65,7 @@ class AcceptanceFloorsTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp); logs = out/'logs'; logs.mkdir()
             (logs/'workspace.log').write_text('synthetic unit fixture\n')
-            expected = {'x': 1}; (out/'expected-report.json').write_text(json.dumps(expected))
+            expected = {'x': 1, 'enabled': True}; (out/'expected-report.json').write_text(json.dumps(expected))
             markers = []
             for t in v.TARGETS:
                 for kind in ('check', 'build', 'run'):
@@ -64,6 +74,8 @@ class AcceptanceFloorsTest(unittest.TestCase):
                 markers.append(f'{t}: external audit application check/build/run/report OK')
             output = '\n'.join(markers)
             self.assertTrue(v.consumer_evidence_ok(out, out, output, True))
+            (out/'report-native.json').write_text('{"x":1,"enabled":1}')
+            self.assertFalse(v.consumer_evidence_ok(out, out, output, True))
             (out/'report-native.json').write_text('{"x":2}')
             self.assertFalse(v.consumer_evidence_ok(out, out, output, True))
             (out/'report-native.json').write_text(json.dumps(expected))
@@ -93,6 +105,44 @@ class AcceptanceFloorsTest(unittest.TestCase):
             (logs/'consumer-run-js.log').write_text('CONSUMER_SMOKE_OK\n')
             (out/'pkg.generated.mbti').write_text('unexpected interface change')
             self.assertFalse(v.consumer_evidence_ok(out, out, output, False))
+
+
+class GateRegressions(unittest.TestCase):
+    def test_first_boolean_and_jsonl_line_types(self):
+        for cls,out,expected in ((cli.Suite,'{"found":1}',{'found': True}),
+                                 (jsonl.BatchSuite,'{"line":true,"result":{"found":0}}\n',jsonl.rows({'found':False}))):
+            s=cls('js',Path('.'),'moon','moonrun','node',Path('.'))
+            with self.subTest(cls=cls.__name__), patch.object(s,'invoke',return_value=(0,out,'')), self.assertRaises(RuntimeError):
+                (s.success if cls is cli.Suite else s.verify)('synthetic',[],expected)
+        s=cli.Suite('js',Path('.'),'moon','moonrun','node',Path('.'))
+        for invalid,expected in (('0',False), ('1',True), ('{"found":0}',{'found':False})):
+            with self.subTest(invalid=invalid),patch.object(s,'invoke',return_value=(0,invalid,'')),self.assertRaises(RuntimeError):
+                s.success('synthetic',[],expected)
+        for out,expected in (('true',True), ('false',False), ('[1.0]',[1])):
+            with self.subTest(out=out),patch.object(s,'invoke',return_value=(0,out,'')),contextlib.redirect_stdout(io.StringIO()):
+                s.success('synthetic',[],expected)
+
+    def test_numeric_diagnostic_channel_and_code(self):
+        case={'name':'invalid-1','query':'$','raw':'{','mode':'values','batch':False,'expected_error':'invalid_json'}
+        err={'error':{'kind':'invalid_json','exit_code':4,'message':'synthetic'}}; valid=json.dumps(err)
+        def outcome(stdout,stderr):
+            def response(argv,**kwargs):
+                if 'js.js' in str(argv[:2]):out,err=stdout,stderr
+                elif 'wasm-gc.wasm' in str(argv[:2]):out,err=valid,''
+                else:out,err='',valid
+                return subprocess.CompletedProcess(argv,4,out.encode(),err.encode())
+            with tempfile.TemporaryDirectory() as root, patch.object(numeric,'cases',return_value=[case]),patch.object(sys,'argv',['probe','--artifacts',root,'--work',root,'--expect-pass']),patch.object(numeric.subprocess,'run',side_effect=response),contextlib.redirect_stdout(io.StringIO()):
+                try: numeric.main(); return 0
+                except SystemExit as e: return e.code
+        self.assertEqual(outcome('',valid),0)
+        for out,error in ((valid,''),('[]',valid),('',json.dumps({'error':dict(err['error'],exit_code=0)}))):
+            with self.subTest(out=out,error=error):self.assertNotEqual(outcome(out,error),0)
+
+    def test_full_summary_lines_but_no_partial_or_embedded_candidates(self):
+        good=f'Total tests: {REGULAR_MIN}, passed: {REGULAR_MIN}, failed: 0.'
+        self.assertEqual(validated_summary(good+'\n'),(REGULAR_MIN,REGULAR_MIN,0))
+        self.assertIsNone(validated_summary('Example: "'+good+'"\nWarning: no tests found.'))
+        self.assertIsNone(validated_summary(good+'\nTotal tests: 3, passed: 2, failed: '))
 
 
 if __name__ == '__main__':

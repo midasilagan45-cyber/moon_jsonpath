@@ -19,7 +19,8 @@ def moonq(s):
     return out+'"'
 def load(p):
     raw=p.read_bytes()
-    assert hashlib.sha256(raw).hexdigest()==GIVEN
+    if hashlib.sha256(raw).hexdigest()!=GIVEN:
+        raise SystemExit("Unrecognized Unicode data; expected pinned Unicode 17.0.0 SHA-256")
     rows=[]
     for line in raw.decode().splitlines():
         x=line.partition('#')[0].strip()
@@ -29,9 +30,11 @@ def load(p):
     rows.sort()
     tbl=bytearray(0x110000);pos=0
     for lo,hi,cat in rows:
-        assert lo==pos and hi>=lo
+        if lo!=pos or hi<lo or hi>=len(tbl):
+            raise ValueError(f"Gap, overlap, or out-of-range Unicode interval at {lo:#x}..{hi:#x}")
         tbl[lo:hi+1]=bytes([CATS.index(cat)])*(hi-lo+1);pos=hi+1
-    assert pos==len(tbl)
+    if pos!=len(tbl):
+        raise ValueError("Unicode ranges do not cover all code points")
     return rows,tbl
 def sc(c):
     # Escapes permitted by RFC 9485; avoid importing another regex dialect.

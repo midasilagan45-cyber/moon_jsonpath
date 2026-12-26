@@ -5,6 +5,7 @@ Reuses the old CLI suite's artifact builder/runner, not its JSON assertions.
 Checks physical lines, exact values/path duplication, error/prefix behavior,
 strict UTF-8, size boundary, and actual delivery before file/stdin EOF.
 """
+from json_value_equal import json_value_equal
 from pathlib import Path
 import argparse, json, os, random, select, subprocess, tempfile, time
 from query_cli_smoke import Suite, TARGETS, LIMIT, ROOT, q, check
@@ -52,13 +53,13 @@ class BatchSuite(Suite):
                 diagnostic=found[0]["error"]
             check(diagnostic["kind"]==kind and diagnostic["exit_code"]==code,hint)
             if line is not None:
-                check(diagnostic.get("line")==line,f"{hint}; wrong physical line {diagnostic!r}")
+                check(json_value_equal(diagnostic.get("line"),line),f"{hint}; wrong physical line {diagnostic!r}")
             if position is not None:
-                check(diagnostic.get("position")==position,hint)
+                check(json_value_equal(diagnostic.get("position"),position),hint)
             for secret in absent:check(secret not in q(diagnostic),hint)
         else:
             check(err=="",hint)
-        check(parsed==expected,f"{hint}; {len(parsed)} rows != {len(expected)} or row differs")
+        check(json_value_equal(parsed,expected),f"{hint}; {len(parsed)} rows != {len(expected)} or row differs")
         if raw_check is not None:
             raw_check(out)
         self.pass_(name,rc)
@@ -79,7 +80,7 @@ class BatchSuite(Suite):
                 check(bool(chunk),"process closed before a complete record")
                 pending+=chunk
             got,pending=pending.split(b"\n",1)
-            check(json.loads(got)==expected,f"bad live result {got[:200]!r}")
+            check(json_value_equal(json.loads(got),expected),f"bad live result {got[:200]!r}")
         try:
             # Do not close stdin or send the second row until the first arrives.
             p.stdin.write(q({"message":"first 🙂"}).encode()+b"\n");p.stdin.flush()
@@ -94,7 +95,7 @@ class BatchSuite(Suite):
             p.stdin.write(b"{}");p.stdin.close();p.stdin=None
             out,err=p.communicate(timeout=10)
             check(p.returncode==0 and not err,"final stream exit")
-            check(parse_lines((pending+out).decode())==[{"line":3,"result":{"found":False}}],"final non-LF record")
+            check(json_value_equal(parse_lines((pending+out).decode()), [{"line":3,"result":{"found":False}}]),"final non-LF record")
             self.pass_("live_stdin_before_eof",0)
         finally:
             if p.poll() is None:p.kill();p.wait()

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Actual CLI processes: long Unicode query, escaped name and exact diagnostics."""
+from json_value_equal import json_value_equal
 from pathlib import Path
 import argparse
 import json
@@ -43,10 +44,10 @@ def verify(suite):
     text = q({key: True}) + "\n" + q({key: False})
     rc, out, err = s.invoke(["--jsonl", "--query", query, "--mode", "first", "--json", text])
     check(rc == 0 and not err and out.endswith("\n"), f"{s.target} long JSONL output/exit")
-    check([json.loads(x) for x in out[:-1].split("\n")] == [
+    check(json_value_equal([json.loads(x) for x in out[:-1].split("\n")], [
         {"line": 1, "result": {"found": True, "value": True}},
         {"line": 2, "result": {"found": True, "value": False}},
-    ], f"{s.target} long JSONL actual result")
+    ]), f"{s.target} long JSONL actual result")
     s.pass_("batch_long_query_reuse", 0)
     s.failure("batch_invalid_query_before_record",
               ["--jsonl", "--query", unicode_prefix + "\\q']", "--mode", "first", "--json", "null\ntrue"],

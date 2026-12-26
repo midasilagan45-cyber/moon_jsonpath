@@ -4,6 +4,7 @@
 Builds and executes a different MoonBit module importing both public packages
 from a local library checkout. No registry or network is involved.
 """
+from json_value_equal import json_value_equal
 from pathlib import Path
 import argparse
 import json
@@ -72,7 +73,7 @@ def check_workflows(library, work, moon):
         run(logs,f"build-{target}",[moon,"build",*args],work)
         text=run(logs,f"run-{target}",[moon,"run",*args],work)
         actual=json.loads(text)
-        if actual != EXPECTED:
+        if not json_value_equal(actual, EXPECTED):
             raise RuntimeError(f"{target}: report does not agree with expected-report.json")
         (work / f"report-{target}.json").write_text(json.dumps(actual,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
         print(f"{target}: external audit application check/build/run/report OK",flush=True)

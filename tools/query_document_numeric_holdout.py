@@ -4,6 +4,7 @@ Synthetic input only. Run all real four executables, preserve outputs/checks.
 """
 import argparse,hashlib,json,math,operator,random,subprocess,shutil
 from decimal import Decimal
+from json_value_equal import json_value_equal
 from pathlib import Path
 
 ops={"==":operator.eq,"!=":operator.ne,"<":operator.lt,"<=":operator.le,">":operator.gt,">=":operator.ge}
@@ -131,14 +132,18 @@ def main():
                 ok=False
                 if "expected_error" in c:
                     try:
-                        payload=json.loads(stderr or stdout);ok=p.returncode==4 and payload["error"]["kind"]==c["expected_error"]
+                        active, inactive = (stdout, stderr) if t == "wasm-gc" else (stderr, stdout)
+                        error = json.loads(active)["error"]
+                        ok = (p.returncode == 4 and not inactive and error["kind"] == c["expected_error"]
+                              and type(error["exit_code"]) is int and error["exit_code"] == 4
+                              and isinstance(error["message"], str) and bool(error["message"]))
                     except (ValueError,KeyError,TypeError):pass
                 elif "raw_expected" in c:
                     ok=p.returncode==0 and not stderr and stdout==c["raw_expected"]
                 else:
                     try:
                         got=[json.loads(l) for l in stdout.splitlines()] if c["batch"] else json.loads(stdout)
-                        ok=p.returncode==0 and not stderr and got==c["expected"]
+                        ok=p.returncode==0 and not stderr and json_value_equal(got, c["expected"])
                     except (ValueError,TypeError):pass
                 if route=="file" and fp.read_bytes()!=body:ok=False
                 print(json.dumps({"target":t,"case":c["name"],"route":route,"ok":ok,"exit":p.returncode,"input_sha":hashstr(c["raw"]),"stdout_sha":hashstr(stdout),"got":stdout[:300],"stderr":stderr[:300]},ensure_ascii=False),flush=True)

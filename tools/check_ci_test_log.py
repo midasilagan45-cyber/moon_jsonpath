@@ -3,11 +3,11 @@ import argparse
 from pathlib import Path
 import sys
 
-from verify_acceptance import COUNT, REGULAR_MIN, TARGETS, test_counts_ok
+from verify_acceptance import REGULAR_MIN, TARGETS, test_counts_ok, test_summaries
 
 
 def validated_summary(output: str) -> tuple[int, int, int] | None:
-    summaries = COUNT.findall(output)
+    summaries = test_summaries(output)
     if len(summaries) != 1:
         return None
     total, passed, failed = map(int, summaries[0])

@@ -6,6 +6,7 @@ Wasm-GC SDK has no checked output writer; host failures need not be JSON.
 import argparse
 import json
 import os
+from json_value_equal import json_value_equal
 from pathlib import Path
 import select
 import stat
@@ -32,7 +33,7 @@ class OutputSuite(Suite):
         if self.target in CHECKED:
             error = json.loads(stderr)["error"]
             check(code == 3 and error["exit_code"] == 3 and error["kind"] == "output_write"
-                  and error.get("line") == line, f"{self.target}/{name}: wrong output diagnostic {error!r}")
+                  and json_value_equal(error.get("line"), line), f"{self.target}/{name}: wrong output diagnostic {error!r}")
         self.pass_(name, code)
 
     def full_device(self):

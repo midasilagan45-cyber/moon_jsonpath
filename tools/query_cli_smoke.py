@@ -5,6 +5,7 @@ No third-party Python dependencies. Builds the real MoonBit entrypoint with
 --frozen, passes real argv and real UTF-8 files/stdin, checks both output
 channels, exit status, and parsed JSON. Synthetic fixtures only.
 """
+from json_value_equal import json_value_equal
 from pathlib import Path
 import argparse
 import hashlib
@@ -71,7 +72,7 @@ class Suite:
         else:
             actual = json.loads(out)
             if expected is not ANY:
-                check(actual == expected, f"{self.target}/{case}: {actual!r} != {expected!r}")
+                check(json_value_equal(actual, expected), f"{self.target}/{case}: {actual!r} != {expected!r}")
         self.pass_(case, rc)
 
     def failure(self, case, args, code, kind, *, data=None, pos=None,
@@ -95,7 +96,7 @@ class Suite:
               f"{self.target}/{case}: incorrect structured diagnostic {e!r}")
         for k, v in (("position", pos), ("line", line), ("column", column)):
             if v is not None:
-                check(e.get(k) == v, f"{self.target}/{case}: wrong {k} {e!r}, expected {v}")
+                check(json_value_equal(e.get(k), v), f"{self.target}/{case}: wrong {k} {e!r}, expected {v}")
         if message_contains is not None:
             check(message_contains in e["message"], f"{self.target}/{case}: wrong diagnostic {e!r}")
         for secret in absent:
