@@ -17,6 +17,9 @@ A MoonBit JSONPath library using the standard `Json` type, with a standalone I-R
 
 ## 快速开始 / Quick start
 
+**真实数据案例**：以 Kubernetes v1.34.0 的 3.8 MB 公开 OpenAPI 文档进行离线目录查询，Native 与线性 Wasm 各 6 条查询、1,736 个匹配的位置和值全部与独立参考结果一致。[运行说明和验证脚本](docs/real-openapi-workflow.md)。
+
+
 在已安装 MoonBit SDK 的环境克隆此仓库。从仓库根目录检查、构建、运行固定示例：
 
 ```sh
