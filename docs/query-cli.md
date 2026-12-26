@@ -125,6 +125,8 @@ On the documented Node, native and linear-Wasm targets every successful output l
 
 For invalid documents as well as invalid queries, the order is argument/host input validation, JSON parsing, then JSONPath parsing/evaluation. Use check mode to validate a query independently of any document.
 
+**Regular-expression resource refusals.** The built-in `match()` and `search()` preserve the non-throwing library contract: an invalid pattern or one rejected by the implementation resource budget yields false. For example, with input `[{"s":"ok","p":"ok|a{1001}"}]`, query `$[?match(@.s,@.p)]` in paths mode returns `[]` with exit 0, even though the first alternative alone matches. `$[?!match(@.s,@.p)]` selects the row; this is not proof that the pattern's mathematical language excludes the text. `--mode check` validates JSONPath syntax and static types only, not dynamic I-Regexp compilation. If exclusion decisions must distinguish a resource refusal from a genuine non-match, preflight the actual patterns using the standalone `iregexp.compile` API and handle its error before evaluation. The CLI does not currently expose a separate resource-refusal diagnostic. See [I-Regexp resource policy](iregexp-robustness.md).
+
 ## 2.1 JSON Lines batch queries (optional)
 
 Use the additive `--jsonl` flag with any of `nodes`, `paths`, `values`,

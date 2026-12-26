@@ -43,4 +43,10 @@ python3 docs/real-openapi-audit.py \
   --moonrun "$(command -v moonrun)" --out "$work/results"
 ```
 
-The script refuses a different input checksum and does not overwrite an existing output directory. The report and per-case actual/reference output are local artifacts. See [reproduction source](real-openapi-audit.py) and [recorded receipt](real-openapi-receipt.json). The times in the receipt are one actual run including process startup, input parsing and output; not a performance benchmark.
+The script refuses a different input checksum and does not overwrite an existing output directory. The verifier uses explicit exit, output-shape, count, and content checks rather than Python assertions, so these checks remain active under `python3 -O`. To exercise the rejection gate itself (POSIX, same pinned input, no real query processes required):
+
+```sh
+python3 docs/real-openapi-audit-negative.py --data "$work/kubernetes-v1.34.0-swagger.json"
+```
+
+The synthetic negative controls cover nonzero exit, stderr, malformed JSON, wrong output type, wrong match count, wrong value at the correct count, and a wrong input checksum, in both regular and optimized interpreter modes. They must all be rejected; they are not measurements of JSONPath correctness or performance. The report and per-case actual/reference output are local artifacts. See [reproduction source](real-openapi-audit.py) and [recorded receipt](real-openapi-receipt.json). The times in the receipt are one actual run including process startup, input parsing and output; not a performance benchmark.
