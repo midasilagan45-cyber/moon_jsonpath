@@ -88,14 +88,21 @@ let first = @jsonpath.query_first("$..book[-1].author", doc)
 let has_color = @jsonpath.exists("$.store.bicycle.color", doc)
 ```
 
-重复执行同一个查询时可先解析，再使用 `Query::eval`、`eval_values` 或 `eval_paths`：
+重复执行同一个查询时可先解析，再使用 `Query::eval`、`eval_values` 或 `eval_paths`。如果在多个文档上复用同一个编译查询，也可一起复用一个明确的 `FuncRegistry`，避免每次省略 registry 时重新构造标准函数注册表；内置 `match` 和 `search` 可以复用该注册表私有的有界正则缓存。注册表为可变实例，请由调用方管理其所有权。
 
 ```moonbit
-let q = @jsonpath.parse("$.store.book[?match(@.published, '2026-[0-9]{2}-[0-9]{2}')].title")
-for node in q.eval(doc) {
+let registry = @jsonpath.FuncRegistry::default()
+let q = @jsonpath.parse(
+  "$.store.book[?match(@.published, '2026-[0-9]{2}-[0-9]{2}')].title",
+  registry=registry,
+)
+for node in q.eval(doc, registry=registry) {
   println("\{node.path} => \{node.value.stringify()}")
 }
+// 多次只取值时，也使用 q.eval_values(doc, registry=registry)。
 ```
+
+[重复查询复用的实测对照与复现材料](docs/registry-reuse-comparison.md)：联合索引场景受益明显；其他查询的收益与竞品差距如实保留。
 
 扩展函数采用 `ValueType`、`NodesType`、`LogicalType` 的显式类型声明。用 `FuncRegistry::register` 注册，查询和求值时传入同一个 registry；参见[独立 consumer](docs/consumer-parser.md)及[运行时类型契约](docs/runtime-type-contract.md)。
 
