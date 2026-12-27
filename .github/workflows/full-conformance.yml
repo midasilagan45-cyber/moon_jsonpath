@@ -1,0 +1,89 @@
+name: Full Conformance
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/full-conformance.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  generated-suite:
+    # The standard GitHub-hosted runner is free for public repositories.
+    # Do not start paid jobs if the repository is ever made private.
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [js, wasm, wasm-gc, native]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install MoonBit SDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --silent --show-error --max-time 120 https://cli.moonbitlang.com/install/unix.sh -o "$RUNNER_TEMP/moon-install.sh"
+          bash "$RUNNER_TEMP/moon-install.sh"
+          echo "$HOME/.moon/bin" >> "$GITHUB_PATH"
+      - name: SDK version
+        run: |
+          moon version --all
+          node --version
+      - name: Retrieve pinned public standards inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --silent --show-error --max-time 120 https://raw.githubusercontent.com/jsonpath-standard/jsonpath-compliance-test-suite/9c3681e0822c4ac3c806c5c9b07c3737bc7d82be/cts.json -o "$RUNNER_TEMP/cts.json"
+          curl --fail --location --silent --show-error --max-time 120 https://www.unicode.org/Public/17.0.0/ucd/extracted/DerivedGeneralCategory.txt -o "$RUNNER_TEMP/DerivedGeneralCategory.txt"
+      - name: Generate the full offline suite
+        shell: bash
+        run: |
+          set -euo pipefail
+          cts="$RUNNER_TEMP/cts.json"
+          unicode="$RUNNER_TEMP/DerivedGeneralCategory.txt"
+          printf '%s  %s\n' \
+            9041d15d892e65c6ded600581abed3c2fa988c3987e4dff91db90e5a2eede858 "$cts" \
+            d62e5bab70ca74f099343f71224fa051cb1fdd61a1ab45c0488c44cfc0b6102e "$unicode" | sha256sum --check --strict -
+          python3 tools/make_cts_tests.py "$cts"
+          for generator in tools/make_*holdout.py; do
+            python3 "$generator"
+          done
+          python3 tools/make_iregexp_unicode_oracle.py "$unicode"
+          python3 tools/make_unicode_table.py "$unicode"
+          python3 tools/make_mixed_barrier_oracle.py
+          git diff --exit-code
+      - name: Check and test this backend
+        shell: bash
+        env:
+          MOON_TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          moon check --target "$MOON_TARGET" --deny-warn --frozen -j 1
+          test_log="$RUNNER_TEMP/full-test-$MOON_TARGET.log"
+          moon test --target "$MOON_TARGET" --deny-warn --frozen -j 1 2>&1 | tee "$test_log"
+          python3 - "$MOON_TARGET" "$test_log" <<'PY'
+          import pathlib
+          import sys
+          sys.path.insert(0, "tools")
+          from verify_acceptance import FULL_MIN, TARGETS, test_counts_ok, test_summaries
+          target, log = sys.argv[1:]
+          summaries = test_summaries(pathlib.Path(log).read_text(encoding="utf-8"))
+          if target not in TARGETS or len(summaries) != 1:
+              raise SystemExit("Missing, duplicate or invalid backend test summary")
+          total, passed, failed = map(int, summaries[0])
+          if not test_counts_ok(total, passed, failed, full=True):
+              raise SystemExit(f"{target}: full suite failed or fewer than {FULL_MIN} tests")
+          print(f"{target}: {passed}/{total} passed; {failed} failed")
+          PY
+          printf '### %s full conformance suite\n\n' "$MOON_TARGET" >> "$GITHUB_STEP_SUMMARY"
+          grep -E '^Total tests: [0-9]+, passed: [0-9]+, failed: [0-9]+\.?$' "$test_log" >> "$GITHUB_STEP_SUMMARY"
+      - name: Ensure tracked files remain unchanged
+        run: git diff --exit-code
