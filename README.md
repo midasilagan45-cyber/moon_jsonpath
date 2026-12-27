@@ -28,7 +28,7 @@ moonx midasilagan45-cyber/jsonpath/cmd/query@0.2.7 \
 
 也可使用 `mkdir -p ./jsonpath-bin && moon install --bin "$PWD/jsonpath-bin" midasilagan45-cyber/jsonpath/cmd/query@0.2.7` 安装本地 Native 命令行工具（Linux 实测）。[无仓库安装、文件权限及独立验证](docs/registry-cli-install.md)。
 
-**真实数据案例**：以 Kubernetes v1.34.0 的 3.8 MB 公开 OpenAPI 文档进行离线目录查询，Native 与线性 Wasm 各 6 条查询、1,736 个匹配的位置和值全部与独立参考结果一致。[运行说明和验证脚本](docs/real-openapi-workflow.md)。
+**真实数据案例**：以 Kubernetes v1.34.0 的 3.8 MB 公开 OpenAPI 文档进行离线目录查询，Native 与线性 Wasm 各 6 条查询、1,736 个匹配的位置和值全部与独立参考结果一致。[运行说明和验证脚本](docs/real-openapi-workflow.md)。 另以固定版本 TypeScript 的依赖锁定文件演示版本、可选依赖、引擎约束等元数据查询；JS、Native 与线性 Wasm 的文件/stdin 共 36/36 次真实进程通过。[复现步骤](docs/real-lockfile-workflow.md)。
 
 
 在已安装 MoonBit SDK 的环境克隆此仓库。从仓库根目录检查、构建、运行固定示例：
