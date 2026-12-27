@@ -55,7 +55,7 @@
 
 ```sh
 moon view midasilagan45-cyber/jsonpath --json
-moon add midasilagan45-cyber/jsonpath@0.2.7
+moon add midasilagan45-cyber/jsonpath@0.3.0
 ```
 
 在 `moon.pkg` 导入：
@@ -76,7 +76,7 @@ moon check --target native --deny-warn --frozen
 moon run --target native --frozen .
 ```
 
-以独立、无登录凭据的环境实际通过：
+上述 `consumer_smoke` 是既有 API 的复现入口；历史 0.2.7 匿名安装验收结果如下。0.3.0 的新 Prepared 外部消费者与实际注册表安装回执见本页 [0.3.0 发行记录](#030--opaque-prepared-value-queries)：
 
 | 目标 | check | run |
 | --- | --- | --- |
@@ -85,7 +85,7 @@ moon run --target native --frozen .
 | Wasm-GC | OK | CONSUMER_SMOKE_OK |
 | Native | OK | CONSUMER_SMOKE_OK |
 
-本次使用公共注册表下载，不是本地 workspace 路径替代。赛事实质验收及奖金仍以主办方通知为准。
+两个发行版的匿名安装均使用公共注册表下载，不是本地 workspace 路径替代。赛事实质验收及奖金仍以主办方通知为准。
 
 
 ## 0.2.4 · checked CLI output delivery
