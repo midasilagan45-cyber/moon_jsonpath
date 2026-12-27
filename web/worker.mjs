@@ -8,3 +8,6 @@ self.onmessage = ({data}) => {
     self.postMessage({id:data.id,result:{ok:false,error:{kind:"runtime",message:String(e?.message??e)}},elapsed:0});
   }
 };
+
+// Engine import and message handler are ready before the query timer starts.
+self.postMessage({kind:"ready"});
