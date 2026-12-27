@@ -131,3 +131,12 @@ moon run --target native --frozen .
 - 发布 ZIP 655352 字节，293 个文件，SHA-256 `5f34d979d786d3020b1847f783ae756a08c7e3315bcf4ad81fbfd5c32ff2ff59`；匿名下载、注册表元数据及发布包一致。包内文件逐字节核对通过。
 - 四后端常规测试各 236/236，固定 CTS 与独立生成完整测试各 4663/4663（[GitHub Full Conformance](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52119045205) 四端实际成功），CLI 247/247、JSONL 148/148、词法 55/55、十进制文档 630/630、输出交付 50/50、跨块 I/O 168/168。编译浏览器引擎 19 项契约测试通过，见 [构建与运行](browser-playground.md)。
 - 新无凭据环境实际执行 `moon add midasilagan45-cyber/jsonpath@0.2.8`，JS、Wasm、Wasm-GC、Native 四端严格 check/run 均输出 `CONSUMER_SMOKE_OK`。
+
+## 0.3.0 · Opaque prepared value queries
+
+- 公开发行：2026-12-28 02:10:28（北京时间），HTTP 200；匿名查询最新版本 0.3.0，未撤回，0.2.8 等历史版本保留。源码 [2b711de](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/2b711de2f7dd4602a49ba6ec2e8d839242c213c8)，[主分支 CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52149918122) 四端通过，[PR #3](https://github.com/midasilagan45-cyber/moon_jsonpath/pull/3) 八项检查通过。
+- ZIP 821466 字节、302 个成员，SHA-256 `1f3d55e76e9be2980664cbde6bb21c1722b8e3dff4465930d52bc46dd461d17e`，注册表元数据及匿名下载一致，新增源码、公开接口及 manifest 与 Git 快照一致。
+- 新增可选 `PreparedValueQuery`，纯 Child Name/Index、短联合、通配符及切片路径可一次准备并复用。复杂语法使用既有求值器；不缓存输入或输出。既有公开 API 及 CLI 保持不变。[使用方式、配对性能证据、准备开销及独立留出短板](prepared-values.md)。
+- 已提交快照的完整本地验收 35/35 步通过，四端各 4677/4677；CLI 247/247、JSONL 148/148、词法 55/55、文档数字 630/630、输出交付 50/50、跨块 I/O 168/168。独立消费者及审计应用四端 check/run 成功。完整固定 CTS 另行核对新准备接口四端各 753/753。
+- 实际在新的无登录凭据 HOME 执行 `moon add midasilagan45-cyber/jsonpath@0.3.0`，无本地 workspace。匿名下载 ZIP 与 SHA 一致；四端实际严格 check/run 输出 `PREPARED_CONSUMER_SMOKE_OK`。另实际运行 `moonx midasilagan45-cyber/jsonpath/cmd/query@0.3.0`，并安装 Native `query` 可执行文件，均返回预期规范化路径及值。
+- 发布 ZIP 内 README 保留构建时的候选状态及旧稳定版说明；以上公开注册表回执及仓库最新 README 为更新后的正式发行信息。测试结果不代表赛事认证或官方评分。
