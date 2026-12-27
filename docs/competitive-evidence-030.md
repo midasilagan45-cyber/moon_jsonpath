@@ -61,6 +61,24 @@ Two functionally equivalent small consumers: plain member retrieval and RFC `mat
 
 The linear Wasm file is slightly smaller for both tasks; the other six artifacts are larger than the peer. Whole-process elapsed medians favor our library in three of eight cells, not the other five. Zero third-party runtime dependencies is a dependency property, not a guarantee of smallest output or fastest cold start.
 
+## 4. Full values on the real dependency lockfile (separate held-out experiment)
+
+The same pinned TypeScript v5.9.3 lockfile (339 sorted top-level dependencies, metadata unchanged) also supports full-value projections, without the earlier first/exists special-purpose API advantage. Five deterministic independent Python expected-value lists cover dense `version`/`dev`, sparse `optional`/`requires`, reverse duplicate `version`, stride, and repeated-index union. Query compilation and document loading are outside the timed loop; both consumers check the entire ordered output before and after timing. Independent optimized release consumer processes on four targets, 10 interleaved pairs per cell: **400/400 verified processes**. These are internal per-query elapsed-time ratios, not compilation or official judging scores.
+
+Each value shows the median within-pair `peer / ours` elapsed time ratio followed by paired wins for our published 0.3.0. Above 1 favors ours; near 1 is not a convincing speed advantage.
+
+| Workload | Returned values | Native | JS | Linear Wasm | Wasm-GC |
+|---|---:|---:|---:|---:|---:|
+| dense | 678 | 1.094× (8/10) | 0.874× (3/10) | 1.005× (5/10) | 0.886× (3/10) |
+| sparse | 188 | 1.476× (9/10) | 1.003× (5/10) | 1.140× (7/10) | 0.986× (4/10) |
+| reverse | 678 | 1.052× (6/10) | 0.789× (1/10) | 0.954× (2/10) | 1.098× (8/10) |
+| stride | 98 | 1.228× (9/10) | 1.222× (9/10) | 1.123× (6/10) | 1.025× (6/10) |
+| union | 6 | 1.429× (8/10) | 0.954× (3/10) | 1.286× (10/10) | 0.711× (1/10) |
+
+Our median is faster in 13/20 cells (Native 5/5, JS 2/5, linear Wasm 4/5, Wasm-GC 2/5), but only seven cells show 8/10 or more paired wins. In particular the dense and reverse JavaScript cases and GC union remain slower than the comparison library. These real-document cases strengthen the evidence that workload and backend matter; they do not imply a universal speed advantage. The full values APIs return equivalent results on all of these cases.
+
+[Additional reproducibility bundle](competitive-real-full-030-repro.zip) contains the five-case source generator, pinned registry hashes, measured raw timings, summary and independent oracle; the original lockfile and packages are acquired separately. SHA-256 `889dafa19225ef27b968f639091e9ee50f6b6984d6ffa74f79d37ca3538e40de`. It is separate from the 1,200-process bundle below. `--quick` runs only a plumbing smoke, not a comparative result.
+
 ## Reproduce and audit
 
 Download the [reproducibility bundle](competitive-evidence-030-repro.zip), which includes the actual consumer sources, raw paired timings, fixed package archive hashes, independent expected-value fixture generator and extra missing-field/null/order oracle. It does not redistribute the third-party lockfile or package archives; acquire the exact public files separately. See the bundle README for `--phase first`, `--phase warm`, `--phase footprint`, and `--phase oracle` commands. `--quick` is a smoke test only. The ordinary release/standard validation and public API remain unchanged.
