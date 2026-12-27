@@ -2,7 +2,7 @@
 priv struct Parser {
   tokens : Array[Token]
   mut pos : Int32
-  registry : FuncRegistry
+  mut registry : FuncRegistry?
   mut filter_cache : Map[Int32, Result[(LogicalExpr, Int32), JsonPathError]]?
   mut call_cache : Map[
     Int32,
@@ -11,8 +11,23 @@ priv struct Parser {
 }
 
 ///|
-fn Parser::new(tokens : Array[Token], registry : FuncRegistry) -> Parser {
+fn Parser::new(tokens : Array[Token], registry : FuncRegistry?) -> Parser {
   { tokens, pos: 0, registry, filter_cache: None, call_cache: None, }
+}
+
+///|
+// The default registry is needed only for a function signature lookup.
+// Preserve caller-provided mutable registries; no state is shared across parses.
+fn Parser::function_spec(self : Parser, name : String) -> FuncSpec? {
+  let registry = match self.registry {
+    Some(registry) => registry
+    None => {
+      let registry = FuncRegistry::default()
+      self.registry = Some(registry)
+      registry
+    }
+  }
+  registry.get(name)
 }
 
 ///|
@@ -188,7 +203,7 @@ fn Parser::prepare_nested_syntax(self : Parser) -> Unit {
 /// Parse an RFC 9535 JSONPath query string into a statically validated `Query` AST.
 pub fn parse(
   input : String,
-  registry~ : FuncRegistry = FuncRegistry::default(),
+  registry? : FuncRegistry,
 ) -> Query raise JsonPathError {
   let tokens = tokenize(input)
   let p = Parser::new(tokens, registry)
@@ -705,7 +720,7 @@ fn Parser::parse_function_call_uncached(
       "invalid function name '\{fname}'",
     )
   }
-  let spec = match self.registry.get(fname) {
+  let spec = match self.function_spec(fname) {
     Some(s) => s
     None => raise JsonPathError::UnknownFunction(name_tok.pos, fname)
   }
