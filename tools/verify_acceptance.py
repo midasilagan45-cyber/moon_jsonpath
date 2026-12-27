@@ -43,11 +43,11 @@ def test_summaries(output):
 # target, a reduced established suite, or mismatched totals cannot pass.
 REGULAR_MIN = 234
 FULL_MIN = 4661
-CLI_MIN = dict(zip(TARGETS, (56, 65, 56, 63)))
-JSONL_MIN = dict(zip(TARGETS, (29, 41, 29, 39)))
-LEXER_MIN = dict(zip(TARGETS, (13, 14, 13, 14)))
-NUMERIC_MIN = dict(zip(TARGETS, (144, 162, 144, 162)))
-OUTPUT_FULL_MIN = dict(zip(TARGETS, (12, 13, 10, 13)))
+CLI_MIN = dict(zip(TARGETS, (63, 65, 56, 63)))
+JSONL_MIN = dict(zip(TARGETS, (39, 41, 29, 39)))
+LEXER_MIN = dict(zip(TARGETS, (14, 14, 13, 14)))
+NUMERIC_MIN = dict(zip(TARGETS, (162, 162, 144, 162)))
+OUTPUT_FULL_MIN = dict(zip(TARGETS, (14, 13, 10, 13)))
 
 
 def count(value) -> bool:

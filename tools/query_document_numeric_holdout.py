@@ -116,7 +116,7 @@ def main():
             routes=["inline"]
             # Same generated documents through actual supported read routes;
             # the large raw number crosses internal read chunks.
-            if t in ("wasm","native") and (c["name"] in ["fraction-0","fraction-1","fraction-3","repr-0","batch-0","batch-1","batch-7","deep-3","invalid-0"]):
+            if t in ("js","wasm","native") and (c["name"] in ["fraction-0","fraction-1","fraction-3","repr-0","batch-0","batch-1","batch-7","deep-3","invalid-0"]):
                 routes+=["stdin","file"]
             for route in routes:
                 args=["--query",c["query"],"--mode",c["mode"]]+(["--jsonl"] if c["batch"] else [])

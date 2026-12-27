@@ -183,13 +183,13 @@ class Suite:
         self.failure("help_with_args",["--help","--query","$"],2,"usage")
 
         # File and stdin cases are executed only on real SDK-supported hosts.
-        # The other two targets must reject, rather than pretend to read them.
+        # Wasm-GC must reject, rather than pretend to read them.
         large = self.work / "file with space 中文.json"
         big_text = q({"blob":"x"*1024*1024, "tail":"文件成功😀"}).encode("utf-8")
         large.write_bytes(big_text)
         digest = hashlib.sha256(large.read_bytes()).hexdigest()
         missing = self.work / "does-not-exist-SYNTHETIC_PRIVATE_MARKER.json"
-        if self.target in ("native","wasm"):
+        if self.target in ("js","native","wasm"):
             self.success("file_large_unicode_path",["--query","$.tail","--file",str(large),"--mode","values"],["文件成功😀"])
             check(hashlib.sha256(large.read_bytes()).hexdigest() == digest,"read-only file was changed")
             self.success("stdin_large",["--query","$.tail","--stdin","--mode","values"],["文件成功😀"],data=big_text)

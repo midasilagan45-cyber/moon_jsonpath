@@ -76,10 +76,10 @@ moon run --target wasm-gc --frozen cmd/query -- \
 |---|---|---|---|---|
 | native, Linux | yes | yes | stderr | actual nonzero status |
 | wasm, linear Wasm under moonrun | yes | yes, host access policy permitting | stderr | actual nonzero status |
-| js under Node | yes | no | stderr | actual nonzero status |
+| js under Node | yes | yes (Node.js file/stdio) | stderr | actual nonzero status |
 | wasm-gc under moonrun | yes | no | **stdout fallback** | actual nonzero status |
 
-Host differences are intentionally not hidden: the current SDK's standard async filesystem/stdio API supports native and linear Wasm; it supplies unsupported polyfills on JS/Wasm-GC. Those latter targets reject `--file`/ `--stdin` with exit3 and a clear diagnostic, instead of attempting I/O. The SDK explicitly documents `eprintln` falling back to stdout on Wasm-GC; this behavior was observed directly. Programs consuming output must check exit status first. No browser host, arbitrary WASI host, Windows-specific behavior or JS file I/O is asserted verified.
+Host differences are intentionally not hidden: native and linear Wasm use the SDK async filesystem/stdio API. Since source 0.2.7, the Node.js CLI uses read-only `node:fs` and bounded 64 KiB input chunks, while Wasm-GC still rejects `--file` / `--stdin` with exit 3 and a clear diagnostic. The SDK's documented Wasm-GC stdout fallback for `eprintln` was observed directly. Programs consuming output must check exit status first. Verified on Linux with Node.js; browser hosts, arbitrary WASI hosts and Windows-specific behavior are not asserted.
 
 For restricted Wasm file access, use the checked-in minimal read-only Moonrun policy (relative read root is the examples directory; other permission surfaces omitted). The exact command below was exercised against it:
 
@@ -179,13 +179,7 @@ report errors on stderr. Wasm-GC uses the existing stdout fallback: one
 final `{"error":...}` line follows any earlier successes. Distinguish it
 from `{"line":...,"result":...}` and check the nonzero exit.
 
-Native/linear Wasm read chunks from the SDK binary reader; records split
-across chunks (including split Unicode bytes) are reconstructed and validated
-before each query. Their async stdout writer emits a result before the next
-record is needed, without waiting for EOF. The tests actually keep stdin
-open while receiving the first output. JS/Wasm-GC still support only inline
-`--json`; the inline argv is already materialized, so this is not an inline
-streaming claim. Node errors return naturally with a nonzero exit code rather than force-exiting while the diagnostic may still be pending. The checked Node writer awaits each completed write callback, including slow-pipe backpressure; native and linear Wasm use the existing checked async writer for inline batches as well.
+Native/linear Wasm use the SDK binary reader; the Node.js CLI reads file/stdin in bounded 64 KiB chunks. Bytes split across chunks, including Unicode, are reconstructed and validated before each query. Each successful row is written before processing the next; tests keep stdin open while receiving the first output on all three I/O-enabled hosts. Wasm-GC supports only inline `--json`; inline argv is already materialized on every host. Node opens file inputs read-only and closes owned descriptors on completion or error, never closing stdin. Output is checked before the next row; errors return naturally with a nonzero exit code rather than force-exiting while diagnostics drain.
 
 The same **16 MiB total input byte cap** includes delimiters, and therefore
 also bounds every individual input record. One line is decoded/parsed and
@@ -256,7 +250,7 @@ python3 tools/query_cli_smoke.py --library .
 # Optional --targets js native  (or any subset)
 ```
 
-Actual process tests on the current SDK: JS **56/56**, linear Wasm **65/65**, Wasm-GC **56/56**, Native **63/63**, total **240/240**. Examples cover all modes, normalized paths, Unicode control/astral keys, duplicates, null vs missing, number spellings/long exponent cancellation, 100,000-byte inline data, 4,000 nesting compact output, invalid syntax/type/unknown function and scalar positions, duplicate JSON keys with redacted source, malformed JSON, invalid UTF-8, 1 MiB UTF-8 file and stdin, exactly 16 MiB versus one-byte-over input, unsupported IO routes, and Wasm host read-scope allow/deny. Shell-free Python subprocess invocations check actual emitted channels, and run `moon run` as well as built artifact entrypoints. The host's extra policy-denial line is verified explicitly rather than ignored. No external test data or remote runner.
+Actual process tests for source 0.2.7 on Linux: JS **63/63**, linear Wasm **65/65**, Wasm-GC **56/56**, Native **63/63**, total **247/247**. The earlier 240-case totals cited in historical integration records below refer to the older CLI. Examples cover all modes, normalized paths, Unicode control/astral keys, duplicates, null vs missing, number spellings/long exponent cancellation, 100,000-byte inline data, 4,000 nesting compact output, invalid syntax/type/unknown function and scalar positions, duplicate JSON keys with redacted source, malformed JSON, invalid UTF-8, 1 MiB UTF-8 file and stdin, exactly 16 MiB versus one-byte-over input, unsupported IO routes, and Wasm host read-scope allow/deny. Shell-free Python subprocess invocations check actual emitted channels, and run `moon run` as well as built artifact entrypoints. The host's extra policy-denial line is verified explicitly rather than ignored. No external test data or remote runner.
 
 Eight additional CLI package whitebox tests check option combinations and structured output/error conversions. The original standalone b15-based CLI branch retained fixed 753-case CTS and ten independent holdout generators. Its independently verified local matrix was:
 
