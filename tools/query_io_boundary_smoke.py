@@ -16,6 +16,10 @@ from dataclasses import dataclass
 
 CHUNK = 65536
 TARGETS = ("js", "native", "wasm")
+SOURCES = ("file", "stdin")
+EXPECTED_CASES = 28
+EXPECTED_TOTAL = 168
+FIXTURE_MANIFEST_SHA256 = "2d591db0a01c49d9cffc4e0bfd8c8125c9c15f9ef38b05de05b61c9ba046c07d"
 
 
 @dataclass(frozen=True)
@@ -38,9 +42,11 @@ def frame(token, offset, prefix=b""):
     beginning = b'{"pad":"'
     before = b'","v":"'
     padding = offset - len(prefix) - len(beginning) - len(before)
-    assert padding >= 0
+    if padding < 0:
+        raise ValueError("fixture token offset precedes its prefix")
     data = prefix + beginning + b"x" * padding + before + token + b'"}'
-    assert data[offset:offset + len(token)] == token
+    if data[offset:offset + len(token)] != token:
+        raise ValueError("fixture token is not at the prescribed byte offset")
     return data
 
 
@@ -73,7 +79,8 @@ def fixtures():
 
     # CR is the last byte of the first block, LF the first of the next.
     data = frame(b"Z", CHUNK - 4, prefix) + b"\r\n" + encode({"v": "last"})
-    assert data[CHUNK - 1:CHUNK + 1] == b"\r\n"
+    if data[CHUNK - 1:CHUNK + 1] != b"\r\n":
+        raise ValueError("CRLF fixture must straddle the block boundary")
     cases.append(good("split-crlf", data, True))
 
     # Malformed UTF-8 at a boundary must stop before emitting the bad record.
@@ -95,11 +102,71 @@ def fixtures():
     # Position the forbidden later-line BOM so its bytes span two blocks.
     pad = CHUNK - 2 - len(encode({"v": "first", "pad": ""})) - 1
     first = encode({"v": "first", "pad": "x" * pad}) + b"\n"
-    assert len(first) == CHUNK - 2
+    if len(first) != CHUNK - 2:
+        raise ValueError("BOM fixture must straddle the block boundary")
     data = first + b"\xef\xbb\xbf" + encode({"v": "never"}) + b"\n"
     cases.append(Case("later-split-bom", data, True, prior, 4, "invalid_json", 2))
-    assert len(cases) == 28
+    validate_cases(cases)
     return cases
+
+
+def validate_cases(cases):
+    names = [case.name for case in cases]
+    if len(names) != EXPECTED_CASES or len(set(names)) != EXPECTED_CASES:
+        raise ValueError(f"expected {EXPECTED_CASES} distinct prescribed byte fixtures")
+    manifest = [
+        {"name": case.name, "input_sha256": hashlib.sha256(case.data).hexdigest(),
+         "jsonl": case.jsonl, "expected": case.expected, "code": case.code,
+         "kind": case.kind, "line": case.line}
+        for case in cases
+    ]
+    encoded = json.dumps(manifest, ensure_ascii=True, sort_keys=True, separators=(",", ":")).encode()
+    if hashlib.sha256(encoded).hexdigest() != FIXTURE_MANIFEST_SHA256:
+        raise ValueError("fixed fixture or independent oracle manifest changed")
+
+
+def matrix_errors(cases, records):
+    """Check the full process matrix even when Python assertions are disabled."""
+    validate_cases(cases)
+    expected = {(case.name, target, source) for case in cases
+                for target in TARGETS for source in SOURCES}
+    actual = [(row.get("case"), row.get("target"), row.get("source")) for row in records]
+    extras = set(actual) - expected
+    missing = expected - set(actual)
+    errors = []
+    if len(records) != EXPECTED_TOTAL:
+        errors.append(f"expected {EXPECTED_TOTAL} process records, got {len(records)}")
+    if len(set(actual)) != len(actual):
+        errors.append("duplicate process keys")
+    if missing:
+        errors.append(f"{len(missing)} missing process keys")
+    if extras:
+        errors.append(f"{len(extras)} unexpected process keys")
+    if any(row.get("status") not in ("pass", "fail") for row in records):
+        errors.append("invalid process status")
+    by_name = {case.name: case for case in cases}
+    for row in records:
+        if row.get("status") != "pass" or row.get("case") not in by_name:
+            continue
+        case = by_name[row["case"]]
+        # A recorded pass must still agree with the frozen independent oracle.
+        if (
+            row.get("input_sha256") != hashlib.sha256(case.data).hexdigest()
+            or row.get("exit") != case.code
+            or row.get("actual") != case.expected
+            or row.get("errors") != []
+        ):
+            errors.append(f"inconsistent recorded pass: {case.name}/{row.get('target')}/{row.get('source')}")
+        if case.code:
+            detail = row.get("diagnostic")
+            if (
+                not isinstance(detail, dict)
+                or detail.get("kind") != case.kind
+                or detail.get("exit_code") != case.code
+                or (case.line is not None and detail.get("line") != case.line)
+            ):
+                errors.append(f"inconsistent error pass: {case.name}/{row.get('target')}/{row.get('source')}")
+    return errors
 
 
 def run_case(case, target, source, path, command, repo):
@@ -178,6 +245,9 @@ def main():
     moon, moonrun, node = map(shutil.which, [args.moon, args.moonrun, args.node])
     if not (moon and moonrun and node):
         raise RuntimeError("MoonBit SDK and Node.js must be on PATH")
+    # Freeze and validate the prescribed fixtures before any builds.
+    cases = fixtures()
+    validate_cases(cases)
     commands = {}
     artifact_hashes = {}
     for target in TARGETS:
@@ -198,20 +268,20 @@ def main():
             "wasm": [moonrun, "--policy", str(policy), str(artifact), "--"],
         }[target]
 
-    cases = fixtures()
     records = []
     with (work / "results.jsonl").open("x", encoding="utf-8") as raw:
         for case in cases:
             path = inputs / (case.name + ".json")
             path.write_bytes(case.data)
             for target in TARGETS:
-                for source in ("file", "stdin"):
+                for source in SOURCES:
                     record = run_case(case, target, source, path, commands[target], repo)
                     raw.write(json.dumps(record, ensure_ascii=False) + "\n")
                     raw.flush()
                     records.append(record)
                     print(case.name, target, source, record["status"], flush=True)
-    failures = [row for row in records if row["status"] == "fail"]
+    failures = [row for row in records if row["status"] != "pass"]
+    gate_errors = matrix_errors(cases, records)
     counts = {
         target: {
             "pass": sum(row["target"] == target and row["status"] == "pass" for row in records),
@@ -220,18 +290,20 @@ def main():
         for target in TARGETS
     }
     summary = {
-        "status": "fail" if failures else "pass",
+        "status": "fail" if failures or gate_errors else "pass",
         "counts": counts,
         "cases": len(cases),
         "total": len(records),
         "artifact_sha256": artifact_hashes,
+        "fixture_manifest_sha256": FIXTURE_MANIFEST_SHA256,
         "failure": failures,
+        "matrix_errors": gate_errors,
     }
     (work / "summary.json").write_text(
         json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
     print(counts, flush=True)
-    return 1 if failures else 0
+    return 1 if failures or gate_errors else 0
 
 
 if __name__ == "__main__":
