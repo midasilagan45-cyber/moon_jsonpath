@@ -11,7 +11,7 @@ MoonBit 的 JSONPath 查询库，支持 [RFC 9535](https://www.rfc-editor.org/rf
 
 A MoonBit JSONPath library using the standard `Json` type, with a standalone I-Regexp matcher. The same API has been exercised on JS, Wasm, Wasm-GC and Native. The module has no third-party package dependency.
 
-**核心验证证据（0.2.6 源码）**：固定上游 RFC 9535 JSONPath CTS 四端各 753/753；独立生成测试与常规测试完整矩阵各 4661/4661；[0.2.4 四端基准](docs/four-target-benchmark.md)；[匿名安装与发行记录](docs/registry-release.md)。这些是可复现的测试结果，不是认证或赛事评分。
+**核心验证证据（0.2.7 源码）**：固定上游 RFC 9535 JSONPath CTS 四端各 753/753；独立生成测试与常规测试完整矩阵各 4661/4661；[0.2.4 四端基准](docs/four-target-benchmark.md)；[匿名安装与发行记录](docs/registry-release.md)。这些是可复现的测试结果，不是认证或赛事评分。
 
 **公开 API 对照（0.2.6 / MoonJSON 0.5.2、0.7.0）**：相同 SDK、独立合成数据及 63 个查询用例，三发行版四端均通过；本库另外验证规范化位置。Native 5,000 条日志的已编译 ERROR 过滤查询，配对耗时比中位数 3.80×，独立复测 3.25×（共享主机有波动）；重复索引联合及部分普通全值查询则慢于对照库。参见[完整对照、边界及可复现代码](docs/public-api-comparison.md)。
 
@@ -61,13 +61,13 @@ moon run --target native --frozen cmd/query -- \
 # ["worker"]
 ```
 
-`cmd/query` 支持 `nodes`、`paths`、`values`、`first`、`exists`、`check` 六种模式。所有目标支持 `--json`；Native 和线性 Wasm 实测支持文件与标准输入。无匹配是正常结果，错误返回非零退出码。 使用 `--jsonl` 对日志逐行查询，一行一个 JSON 文档，每个成功记录输出一行带原物理行号的 JSON；Native / 线性 Wasm 支持真实流式文件和标准输入，首个错误即停。`first` 区分缺少结果与实际 JSON `null`。
+`cmd/query` 支持 `nodes`、`paths`、`values`、`first`、`exists`、`check` 六种模式。所有目标支持 `--json`；Node.js、Native 和线性 Wasm 实测支持文件与标准输入。无匹配是正常结果，错误返回非零退出码。 使用 `--jsonl` 对日志逐行查询，一行一个 JSON 文档，每个成功记录输出一行带原物理行号的 JSON；Node.js / Native / 线性 Wasm 支持真实流式文件和标准输入，首个错误即停。Node.js 使用只读文件描述符与 64 KiB 输入块，保持 16 MiB 总输入上限；Wasm-GC 仍仅支持内联输入。`first` 区分缺少结果与实际 JSON `null`。
 
 [命令行完整说明、实际用例和错误格式](docs/query-cli.md)。长十进制指数抵消在文档输入与 JSON Lines 中保留原数值拼写，比较使用正确的 binary64 值：[兼容性说明与独立测试](docs/cli-document-numbers.md)。Node、Native 与线性 Wasm 支持可检查的输出交付；不同宿主的失败语义和逐行确认成本见[真实 I/O 交付验证](docs/cli-output-delivery.md)。
 
 ## 作为库使用 / Library API
 
-模块已在 [Mooncakes](https://mooncakes.io/) 公开发布。此仓库源码版本为 `0.2.6`；各版本发行状态及匿名下载验证见[发行记录](docs/registry-release.md)；历史版本 `0.2.5`、`0.2.4`、`0.2.3`、`0.2.2`、`0.2.1`、`0.2.0`、`0.1.1`、`0.1.0` 仍可安装；注册表版本可用 `moon view midasilagan45-cyber/jsonpath --json` 查询。独立项目安装对应发行版无需注册表账号：
+模块已在 [Mooncakes](https://mooncakes.io/) 公开发布。此仓库源码版本为 `0.2.7`；各版本发行状态及匿名下载验证见[发行记录](docs/registry-release.md)；历史版本 `0.2.5`、`0.2.4`、`0.2.3`、`0.2.2`、`0.2.1`、`0.2.0`、`0.1.1`、`0.1.0` 仍可安装；注册表版本可用 `moon view midasilagan45-cyber/jsonpath --json` 查询。独立项目安装对应发行版无需注册表账号：
 
 ```sh
 moon add midasilagan45-cyber/jsonpath@0.2.6
@@ -158,18 +158,18 @@ let letters = re.full_match("हिन्दी") // false: vowel signs are mark
 
 ## 验证 / Verification
 
-2026-12-26 在固定 SDK `moon 0.1.20261218`、`moonc v1.0.0-rc3+59b6157b9` 的 Linux 环境实测：
+2026-12-27 在固定 SDK `moon 0.1.20261218`、`moonc v1.0.0-rc3+59b6157b9` 的 Linux 环境实测：
 
 | 测试 | JS | Wasm | Wasm-GC | Native |
 | --- | ---: | ---: | ---: | ---: |
 | 仓库常规测试 | 234/234 | 234/234 | 234/234 | 234/234 |
 | 固定上游 JSONPath CTS（包含于下一行） | 753/753 | 753/753 | 753/753 | 753/753 |
 | 常规、固定 CTS 与独立生成测试全集 | 4661/4661 | 4661/4661 | 4661/4661 | 4661/4661 |
-| 原 CLI 实际进程 | 56/56 | 65/65 | 56/56 | 63/63 |
-| JSON Lines 实际进程 | 29/29 | 41/41 | 29/29 | 39/39 |
-| 长查询 Unicode CLI | 13/13 | 14/14 | 13/13 | 14/14 |
-| 长十进制文档 CLI | 144/144 | 162/162 | 144/144 | 162/162 |
-| 真实输出故障与慢消费者 CLI | 12/12 | 13/13 | 10/10 | 13/13 |
+| CLI 实际进程 | 63/63 | 65/65 | 56/56 | 63/63 |
+| JSON Lines 实际进程 | 39/39 | 41/41 | 29/29 | 39/39 |
+| 长查询 Unicode CLI | 14/14 | 14/14 | 13/13 | 14/14 |
+| 长十进制文档 CLI | 162/162 | 162/162 | 144/144 | 162/162 |
+| 真实输出故障与慢消费者 CLI | 14/14 | 13/13 | 10/10 | 13/13 |
 | 外部 API consumer、日志与配置审计应用 | 通过 | 通过 | 通过 | 通过 |
 
 其中上游固定 [JSONPath CTS 修订 9c3681e](https://github.com/jsonpath-standard/jsonpath-compliance-test-suite/tree/9c3681e0822c4ac3c806c5c9b07c3737bc7d82be) 为753例，已包含在4661例中；不重复计数。该版本用值和规范化路径同时验证，不代表所有输入的形式化证明，也不是赛事官方评分。
