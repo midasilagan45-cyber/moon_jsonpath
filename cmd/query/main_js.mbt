@@ -16,20 +16,7 @@ fn main {
               Ok(data) =>
                 write_js_result(query_document(opts, data), opts.pretty)
             }
-          File(path) => {
-            ignore(path)
-            render_batch_error(
-              input_error(
-                "unsupported_input", "this target supports --json only; use --target native or --target wasm for --file/--stdin",
-              ),
-            )
-          }
-          Stdin =>
-            render_batch_error(
-              input_error(
-                "unsupported_input", "this target supports --json only; use --target native or --target wasm for --file/--stdin",
-              ),
-            )
+          File(_) | Stdin => run_js_io(opts)
           NoInput => render_batch_error(usage_error("JSON input is required"))
         }
       }

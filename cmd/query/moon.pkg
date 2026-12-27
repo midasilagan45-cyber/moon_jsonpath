@@ -19,6 +19,7 @@ options(
   targets: {
     "main_inline.mbt": [ "wasm-gc" ],
     "main_js.mbt": [ "js" ],
+    "input_js.mbt": [ "js" ],
     "output_checked.mbt": [ "native", "wasm" ],
     "output_js.mbt": [ "js" ],
     "main_io.mbt": [ "native", "wasm" ],

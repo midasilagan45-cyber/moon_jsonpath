@@ -82,8 +82,8 @@ fn help_text() -> String {
     #|
     #|Input (choose exactly one except check mode):
     #|  --json TEXT   Inline JSON (all four targets)
-    #|  --file PATH   Read a UTF-8 JSON file (native / linear Wasm)
-    #|  --stdin      Read UTF-8 JSON to EOF (native / linear Wasm)
+    #|  --file PATH   Read a UTF-8 JSON file (Node.js / native / linear Wasm)
+    #|  --stdin      Read UTF-8 JSON to EOF (Node.js / native / linear Wasm)
     #|
     #|Modes: nodes (default), paths, values, first, exists, check
     #|  nodes: array of {path, value} objects; preserves duplicates

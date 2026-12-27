@@ -21,14 +21,14 @@ fn main {
             ignore(path)
             render_error(
               input_error(
-                "unsupported_input", "this target supports --json only; use --target native or --target wasm for --file/--stdin",
+                "unsupported_input", "this target supports --json only; use Node.js, native or linear Wasm for --file/--stdin",
               ),
             )
           }
           Stdin =>
             render_error(
               input_error(
-                "unsupported_input", "this target supports --json only; use --target native or --target wasm for --file/--stdin",
+                "unsupported_input", "this target supports --json only; use Node.js, native or linear Wasm for --file/--stdin",
               ),
             )
           NoInput => render_error(usage_error("JSON input is required"))
