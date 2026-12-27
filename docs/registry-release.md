@@ -55,7 +55,7 @@
 
 ```sh
 moon view midasilagan45-cyber/jsonpath --json
-moon add midasilagan45-cyber/jsonpath@0.2.6
+moon add midasilagan45-cyber/jsonpath@0.2.7
 ```
 
 在 `moon.pkg` 导入：
@@ -114,3 +114,12 @@ moon run --target native --frozen .
 - JS 唯一短/长及无效动态键初次进入有界留存时有复制成本；七轮三臂同条件微基准中，无效唯一键相对两旧对照的每键配对中位增加约 0.803 µs、有效短唯一键约 0.341 µs、有效长唯一键约 0.501 µs。已命中路径无该复制步骤。不宣称所有场景均更快。非 JS 后端不执行该所有权复制。
 - 新无登录凭据环境实测 `moon add midasilagan45-cyber/jsonpath@0.2.6` 下载后 JS、Wasm、Wasm-GC、Native 四端严格 check/run 均输出 `CONSUMER_SMOKE_OK`，包含外部动态正/负模式缓存复用。下载 `regex_cache.mbt` SHA-256 `73b7d6b10a53c21fae9bea23ddd258815bf907266e7c662d52f629b43e8a4dbf` 与发布源码逐字节一致。
 
+
+
+## 0.2.7 · Node.js 文件与标准输入
+
+- 公开发行：2026-12-27 13:29:03（北京时间），HTTP 200；匿名查询最新版本 0.2.7，未撤回。源码 [a364369](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/a36436958fc19f3c30e85143921e994409a80ea8)，[主分支 CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52062755270) 成功，[PR #1](https://github.com/midasilagan45-cyber/moon_jsonpath/pull/1) 八项检查通过。
+- 发布 ZIP 620044 字节，SHA-256 `e1571ed75c8c359b075fafa5928403737f24da914bd48ce535ef77686e42eab2`；匿名下载、注册表元数据与发布包一致。
+- Node.js CLI 新增只读文件和标准输入，支持真实 JSON Lines 输入；维持 16 MiB 上限、严格 UTF-8 和原公有 API。不支持 Wasm-GC 文件/stdin。见 [CLI 使用说明](query-cli.md)。
+- 已验收的同一源码树：完整测试四端各 4661/4661；CLI 247/247、JSONL 148/148、词法 55/55、十进制文档 630/630、输出交付 50/50。
+- 新无凭据环境实际执行 `moon add midasilagan45-cyber/jsonpath@0.2.7`，JS、Wasm、Wasm-GC、Native 四端严格 check/run 均输出 `CONSUMER_SMOKE_OK`。
