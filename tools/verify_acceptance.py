@@ -13,6 +13,7 @@ import io
 import json
 import os
 from json_value_equal import json_value_equal
+import query_io_boundary_smoke as io_boundary
 from pathlib import Path, PurePosixPath
 import re
 import shutil
@@ -48,6 +49,7 @@ JSONL_MIN = dict(zip(TARGETS, (39, 41, 29, 39)))
 LEXER_MIN = dict(zip(TARGETS, (14, 14, 13, 14)))
 NUMERIC_MIN = dict(zip(TARGETS, (162, 162, 144, 162)))
 OUTPUT_FULL_MIN = dict(zip(TARGETS, (14, 13, 10, 13)))
+IO_BOUNDARY_COUNTS = {target: 56 for target in io_boundary.TARGETS}
 
 
 def count(value) -> bool:
@@ -107,6 +109,34 @@ def output_host() -> tuple[bool, bool]:
 
 def output_minima(posix: bool, full: bool) -> dict:
     return OUTPUT_FULL_MIN.copy() if full else dict.fromkeys(TARGETS, 5 if posix else 2)
+
+
+def io_boundary_evidence_ok(out: Path, work: Path) -> bool:
+    """Require complete, independently checked raw file/stdin evidence."""
+    try:
+        summary = json.loads((out / "summary.json").read_text(encoding="utf-8"),
+                             object_pairs_hook=unique_object)
+        rows = [json.loads(line, object_pairs_hook=unique_object)
+                for line in (out / "results.jsonl").read_text(encoding="utf-8").splitlines()]
+        if (not isinstance(summary, dict)
+                or summary.get("status") != "pass"
+                or summary.get("cases") != io_boundary.EXPECTED_CASES
+                or summary.get("total") != io_boundary.EXPECTED_TOTAL
+                or summary.get("fixture_manifest_sha256") != io_boundary.FIXTURE_MANIFEST_SHA256
+                or summary.get("failure") != [] or summary.get("matrix_errors") != []
+                or summary.get("counts") != {t: {"pass": n, "total": n} for t, n in IO_BOUNDARY_COUNTS.items()}
+                or not all(isinstance(row, dict) and row.get("status") == "pass" for row in rows)
+                or io_boundary.matrix_errors(io_boundary.fixtures(), rows)):
+            return False
+        artifacts = {}
+        for target in IO_BOUNDARY_COUNTS:
+            ext = {"js": "js", "native": "exe", "wasm": "wasm"}[target]
+            artifacts[target] = sha(work / f"_build/{target}/release/build/cmd/query/query.{ext}")
+            if not (out / f"build-{target}.log").is_file():
+                return False
+        return summary.get("artifact_sha256") == artifacts
+    except (OSError, ValueError, TypeError, KeyError, RuntimeError, AttributeError):
+        return False
 
 
 def consumer_evidence_ok(out: Path, work: Path, output: str, workflows: bool) -> bool:
@@ -243,7 +273,8 @@ def main() -> int:
     report = {"status": "running", "mode": "full" if a.cts else "regular", "steps": [], "checks": {}, "matrix": {},
               "expected_minima": {"tests_per_target": FULL_MIN if a.cts else REGULAR_MIN,
                                   "cli": CLI_MIN, "jsonl": JSONL_MIN, "lexer": LEXER_MIN,
-                                  "document_numeric": NUMERIC_MIN, "output_write": output_minima(posix, full_device)},
+                                  "document_numeric": NUMERIC_MIN, "output_write": output_minima(posix, full_device),
+                                  "io_boundary": IO_BOUNDARY_COUNTS},
               "cli_target_counts": {}}
     e = Evidence(out, a.timeout, report)
     e.write()
@@ -336,6 +367,15 @@ def main() -> int:
                                        output_summary[0].get("output_write_cli_passed")))
         report["output_write_cli_processes"] = output_summary[0]["output_write_cli_passed"]
         report["cli_target_counts"]["output_write"] = output_summary[0]["targets"]
+        # Wasm-GC does not expose file/stdin; the cross-chunk audit therefore
+        # has its own three-target matrix, rather than a fake four-target pass.
+        boundary_out = out / "io-boundary"
+        e.run("query-io-boundary", [sys.executable, "-O", str(work / "tools/query_io_boundary_smoke.py"),
+                                   "--library", str(work), "--workdir", str(boundary_out),
+                                   "--moon", moon, "--moonrun", moonrun, "--node", node], work)
+        e.require("io-boundary-cli-process-matrix", io_boundary_evidence_ok(boundary_out, work))
+        report["io_boundary_cli_processes"] = io_boundary.EXPECTED_TOTAL
+        report["cli_target_counts"]["io_boundary"] = IO_BOUNDARY_COUNTS.copy()
         for script, dirname in (("consumer_smoke.py", "consumer"), ("consumer_workflows.py", "audit-application")):
             output = e.run(dirname, [sys.executable, str(work / "tools" / script), "--library", str(work), "--workdir", str(out / dirname), "--moon", moon], work)
             e.require(f"{dirname}-four-target-evidence", consumer_evidence_ok(out / dirname, work, output, dirname == "audit-application"))

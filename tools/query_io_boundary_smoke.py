@@ -13,6 +13,7 @@ import shutil
 import subprocess
 import tempfile
 from dataclasses import dataclass
+from json_value_equal import json_value_equal
 
 CHUNK = 65536
 TARGETS = ("js", "native", "wasm")
@@ -125,6 +126,25 @@ def validate_cases(cases):
         raise ValueError("fixed fixture or independent oracle manifest changed")
 
 
+def unique_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON member: {key}")
+        result[key] = value
+    return result
+
+
+def read_json(raw):
+    return json.loads(raw, object_pairs_hook=unique_object)
+
+
+def same_diagnostic(detail, case):
+    return (isinstance(detail, dict) and detail.get("kind") == case.kind
+            and type(detail.get("exit_code")) is int and detail["exit_code"] == case.code
+            and (case.line is None or (type(detail.get("line")) is int and detail["line"] == case.line)))
+
+
 def matrix_errors(cases, records):
     """Check the full process matrix even when Python assertions are disabled."""
     validate_cases(cases)
@@ -152,19 +172,14 @@ def matrix_errors(cases, records):
         # A recorded pass must still agree with the frozen independent oracle.
         if (
             row.get("input_sha256") != hashlib.sha256(case.data).hexdigest()
-            or row.get("exit") != case.code
-            or row.get("actual") != case.expected
+            or type(row.get("exit")) is not int or row["exit"] != case.code
+            or not json_value_equal(row.get("actual"), case.expected)
             or row.get("errors") != []
         ):
             errors.append(f"inconsistent recorded pass: {case.name}/{row.get('target')}/{row.get('source')}")
         if case.code:
             detail = row.get("diagnostic")
-            if (
-                not isinstance(detail, dict)
-                or detail.get("kind") != case.kind
-                or detail.get("exit_code") != case.code
-                or (case.line is not None and detail.get("line") != case.line)
-            ):
+            if not same_diagnostic(detail, case):
                 errors.append(f"inconsistent error pass: {case.name}/{row.get('target')}/{row.get('source')}")
     return errors
 
@@ -187,21 +202,17 @@ def run_case(case, target, source, path, command, repo):
         errors.append(f"exit {rc} != {case.code}")
     try:
         if case.jsonl:
-            actual = [json.loads(row) for row in stdout.splitlines()]
+            actual = [read_json(row) for row in stdout.splitlines()]
         else:
-            actual = json.loads(stdout) if stdout else None
-        if actual != case.expected:
+            actual = read_json(stdout) if stdout else None
+        if not json_value_equal(actual, case.expected):
             errors.append("output mismatch")
     except (ValueError, UnicodeError) as exc:
         errors.append("output parse: " + type(exc).__name__)
     if case.code:
         try:
-            diagnostic = json.loads(stderr)["error"]
-            if (
-                diagnostic["kind"] != case.kind
-                or diagnostic["exit_code"] != case.code
-                or (case.line is not None and diagnostic.get("line") != case.line)
-            ):
+            diagnostic = read_json(stderr)["error"]
+            if not same_diagnostic(diagnostic, case):
                 errors.append("diagnostic mismatch")
         except (ValueError, UnicodeError, KeyError, TypeError) as exc:
             errors.append("diagnostic parse: " + type(exc).__name__)

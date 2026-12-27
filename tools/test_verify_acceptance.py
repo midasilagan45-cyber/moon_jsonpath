@@ -61,6 +61,56 @@ class AcceptanceFloorsTest(unittest.TestCase):
         self.assertEqual(v.output_minima(True, False), dict.fromkeys(v.TARGETS, 5))
         self.assertEqual(v.output_minima(True, True), v.OUTPUT_FULL_MIN)
 
+    def test_io_boundary_requires_complete_raw_records_and_artifacts(self):
+        probe = v.io_boundary
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "evidence"; out.mkdir()
+            work = Path(tmp) / "checkout"; work.mkdir()
+            artifacts = {}
+            records = []
+            for case in probe.fixtures():
+                for target in probe.TARGETS:
+                    for source in probe.SOURCES:
+                        detail = {"kind": case.kind, "exit_code": case.code, "line": case.line} if case.code else None
+                        records.append({"case": case.name, "target": target, "source": source,
+                                        "status": "pass", "input_sha256": v.hashlib.sha256(case.data).hexdigest(),
+                                        "exit": case.code, "actual": case.expected,
+                                        "diagnostic": detail, "errors": []})
+            for target in probe.TARGETS:
+                ext = {"js": "js", "native": "exe", "wasm": "wasm"}[target]
+                artifact = work / f"_build/{target}/release/build/cmd/query/query.{ext}"
+                artifact.parent.mkdir(parents=True)
+                artifact.write_bytes(target.encode())
+                artifacts[target] = v.sha(artifact)
+                (out / f"build-{target}.log").write_text("synthetic unit fixture")
+            summary = {"status": "pass", "cases": probe.EXPECTED_CASES,
+                       "total": probe.EXPECTED_TOTAL, "fixture_manifest_sha256": probe.FIXTURE_MANIFEST_SHA256,
+                       "failure": [], "matrix_errors": [], "artifact_sha256": artifacts,
+                       "counts": {t: {"pass": n, "total": n} for t, n in v.IO_BOUNDARY_COUNTS.items()}}
+            def write_summary(value):
+                (out / "summary.json").write_text(json.dumps(value))
+            def write_rows(value):
+                (out / "results.jsonl").write_text("\n".join(map(json.dumps, value)) + "\n")
+            write_summary(summary); write_rows(records)
+            self.assertTrue(v.io_boundary_evidence_ok(out, work))
+            for changed in (
+                dict(summary, total=162),
+                dict(summary, counts={"js": {"pass": 112, "total": 112}, "native": {"pass": 56, "total": 56}}),
+                dict(summary, fixture_manifest_sha256="0" * 64),
+                dict(summary, artifact_sha256=dict(artifacts, wasm="0" * 64)),
+            ):
+                with self.subTest(changed=changed):
+                    write_summary(changed)
+                    self.assertFalse(v.io_boundary_evidence_ok(out, work))
+            write_summary(summary)
+            for changed in (records[:-1], records[:-1] + [records[0]],
+                            [dict(records[0], actual=["wrong"])] + records[1:]):
+                write_rows(changed)
+                self.assertFalse(v.io_boundary_evidence_ok(out, work))
+            write_rows(records)
+            (out / "build-js.log").rename(out / "missing-build-js.log")
+            self.assertFalse(v.io_boundary_evidence_ok(out, work))
+
     def test_missing_consumer_report_and_log_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp); logs = out/'logs'; logs.mkdir()
