@@ -4,7 +4,7 @@
 [![RFC 9535](https://img.shields.io/badge/RFC-9535%20JSONPath-blue)](https://www.rfc-editor.org/rfc/rfc9535)
 [![RFC 9485](https://img.shields.io/badge/RFC-9485%20I--Regexp-teal)](https://www.rfc-editor.org/rfc/rfc9485)
 [![License](https://img.shields.io/badge/License-Apache--2.0-green)](LICENSE)
-[![Mooncakes 0.2.6](https://img.shields.io/badge/Mooncakes-0.2.6-blue)](docs/registry-release.md)
+[![Mooncakes 0.2.7](https://img.shields.io/badge/Mooncakes-0.2.7-blue)](docs/registry-release.md)
 [![MoonBit CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/workflows/ci.yml/badge.svg)](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/workflows/ci.yml)
 
 MoonBit 的 JSONPath 查询库，支持 [RFC 9535](https://www.rfc-editor.org/rfc/rfc9535) 语法。可以直接查询标准库 `Json`；返回值、对应路径、首个结果或是否存在均有独立接口。`iregexp/` 子包可以单独使用，实现 [RFC 9485](https://www.rfc-editor.org/rfc/rfc9485) 的 I-Regexp 匹配。
@@ -17,16 +17,16 @@ A MoonBit JSONPath library using the standard `Json` type, with a standalone I-R
 
 ## 快速开始 / Quick start
 
-**无需克隆仓库即可试用**（已发布 0.2.6，安装 MoonBit SDK 后）：
+**无需克隆仓库即可试用**（已发布 0.2.7，安装 MoonBit SDK 后）：
 
 ```sh
-moonx midasilagan45-cyber/jsonpath/cmd/query@0.2.6 \
+moonx midasilagan45-cyber/jsonpath/cmd/query@0.2.7 \
   --query '$[?@.level=="ERROR"].message' \
   --json '[{"level":"INFO","message":"ready"},{"level":"ERROR","message":"failed"}]' --mode nodes
 # [{"path":"$[1]['message']","value":"failed"}]
 ```
 
-也可使用 `mkdir -p ./jsonpath-bin && moon install --bin "$PWD/jsonpath-bin" midasilagan45-cyber/jsonpath/cmd/query@0.2.6` 安装本地 Native 命令行工具（Linux 实测）。[无仓库安装、文件权限及独立验证](docs/registry-cli-install.md)。
+也可使用 `mkdir -p ./jsonpath-bin && moon install --bin "$PWD/jsonpath-bin" midasilagan45-cyber/jsonpath/cmd/query@0.2.7` 安装本地 Native 命令行工具（Linux 实测）。[无仓库安装、文件权限及独立验证](docs/registry-cli-install.md)。
 
 **真实数据案例**：以 Kubernetes v1.34.0 的 3.8 MB 公开 OpenAPI 文档进行离线目录查询，Native 与线性 Wasm 各 6 条查询、1,736 个匹配的位置和值全部与独立参考结果一致。[运行说明和验证脚本](docs/real-openapi-workflow.md)。
 
@@ -67,16 +67,16 @@ moon run --target native --frozen cmd/query -- \
 
 ## 作为库使用 / Library API
 
-模块已在 [Mooncakes](https://mooncakes.io/) 公开发布。此仓库源码版本为 `0.2.7`；各版本发行状态及匿名下载验证见[发行记录](docs/registry-release.md)；历史版本 `0.2.5`、`0.2.4`、`0.2.3`、`0.2.2`、`0.2.1`、`0.2.0`、`0.1.1`、`0.1.0` 仍可安装；注册表版本可用 `moon view midasilagan45-cyber/jsonpath --json` 查询。独立项目安装对应发行版无需注册表账号：
+模块已在 [Mooncakes](https://mooncakes.io/) 公开发布。此仓库源码版本为 `0.2.7`；各版本发行状态及匿名下载验证见[发行记录](docs/registry-release.md)；历史版本 `0.2.6`、`0.2.5`、`0.2.4`、`0.2.3`、`0.2.2`、`0.2.1`、`0.2.0`、`0.1.1`、`0.1.0` 仍可安装；注册表版本可用 `moon view midasilagan45-cyber/jsonpath --json` 查询。独立项目安装对应发行版无需注册表账号：
 
 ```sh
-moon add midasilagan45-cyber/jsonpath@0.2.6
+moon add midasilagan45-cyber/jsonpath@0.2.7
 ```
 
 也可手动在 `moon.mod` 写入：
 
 ```moonbit
-import { "midasilagan45-cyber/jsonpath@0.2.6", }
+import { "midasilagan45-cyber/jsonpath@0.2.7", }
 ```
 
 在 `moon.pkg` 导入需要的包：
