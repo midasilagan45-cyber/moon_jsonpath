@@ -264,3 +264,24 @@ Eight additional CLI package whitebox tests check option combinations and struct
 The original independent branch had 172 regular tests without generated CTS/holdouts. The integrated a2ed204-based version retains all eleven independent holdouts and the original 3290 Unicode-integrity tests; the new CLI adds 8 (total 3298 and 182 regular). Strict check, all prior tests, the original consumer check/build/run, fixed demo CLI and original two public declarations remain verified; the new external audit-report check/build/run also passes on the four targets. Reproduction with the fixed standard tests: [validation.md](validation.md). No old tests were removed; prior generated inputs were reproduced with identical hashes. These observations are local engineering acceptance, not certification by RFC authors or contest organizers.
 
 Integrated acceptance (a2ed204 + CLI): four targets each **3298/3298**, actual CLI process suite **240/240**, original and new external consumers on all four; prior Max files unchanged. Generate the fixed CTS and all ten old holdouts, plus the Unicode oracle as in [iregexp-unicode-integrity.md](iregexp-unicode-integrity.md), before running the complete matrix.
+
+### Exact file-boundary regression / 文件分块边界复测
+
+```sh
+python3 tools/query_io_boundary_smoke.py --workdir /tmp/jsonpath-io-boundary-new
+```
+
+This separate offline smoke test builds the real JS (Node.js), Native and
+linear Wasm CLI and exercises 28 fixed byte fixtures via both file and stdin.
+The fixtures position two-, three- and four-byte UTF-8 sequences, escaped
+surrogates, split CRLF, invalid UTF-8, a later-line BOM and a truncated final
+record around the 65,536-byte boundary. File offsets are exact; pipe reads can
+be subdivided by the operating system. The oracle checks output values, exit
+codes, diagnostic kind and physical record line, and prior successful rows.
+The retained work directory contains generated synthetic bytes, build logs,
+per-process JSON records and a summary, including any failures. It does not
+modify runtime code, download data, or claim that Wasm-GC supports file/stdin.
+
+Verified on 2026-12-27 (UTC+8) against the published 0.2.7 runtime: all
+168 process checks passed (56 per supported target). This is additional
+engineering evidence, not a contest score or a change to the runtime API.
