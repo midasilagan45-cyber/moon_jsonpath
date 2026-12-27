@@ -4,28 +4,16 @@
 [![RFC 9535](https://img.shields.io/badge/RFC-9535%20JSONPath-blue)](https://www.rfc-editor.org/rfc/rfc9535)
 [![RFC 9485](https://img.shields.io/badge/RFC-9485%20I--Regexp-teal)](https://www.rfc-editor.org/rfc/rfc9485)
 [![License](https://img.shields.io/badge/License-Apache--2.0-green)](LICENSE)
-[![Mooncakes 0.3.0](https://img.shields.io/badge/Mooncakes-0.3.0-blue)](docs/registry-release.md)
+[![Mooncakes 0.3.0](https://img.shields.io/badge/Mooncakes-0.3.0-blue)](https://mooncakes.io/docs/midasilagan45-cyber/jsonpath@0.3.0)
 [![MoonBit CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/workflows/ci.yml/badge.svg)](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/workflows/ci.yml)
 
 MoonBit 的 JSONPath 查询库，支持 [RFC 9535](https://www.rfc-editor.org/rfc/rfc9535) 语法。可以直接查询标准库 `Json`；返回值、对应路径、首个结果或是否存在均有独立接口。`iregexp/` 子包可以单独使用，实现 [RFC 9485](https://www.rfc-editor.org/rfc/rfc9485) 的 I-Regexp 匹配。
 
 A MoonBit JSONPath library using the standard `Json` type, with a standalone I-Regexp matcher. The same API has been exercised on JS, Wasm, Wasm-GC and Native. The module has no third-party package dependency.
 
-**核心验证证据（0.3.0 源码）**：固定上游 RFC 9535 JSONPath CTS 四端各 753/753；独立生成测试与常规测试完整矩阵各 4677/4677；[0.2.4 四端基准](docs/four-target-benchmark.md)；[匿名安装与发行记录](docs/registry-release.md)。这些是可复现的测试结果，不是认证或赛事评分。
-
-**公开 API 对照（0.2.6 / MoonJSON 0.5.2、0.7.0）**：相同 SDK、独立合成数据及 63 个查询用例，三发行版四端均通过；本库另外验证规范化位置。Native 5,000 条日志的已编译 ERROR 过滤查询，配对耗时比中位数 3.80×，独立复测 3.25×（共享主机有波动）；重复索引联合及部分普通全值查询则慢于对照库。参见[完整对照、边界及可复现代码](docs/public-api-comparison.md)。另有 [0.2.8 与 MoonJSON 0.7.0 同口径复测](docs/public-api-comparison.md#028-vs-moonjson-070-exact-release-follow-up-2026-12-27)，全部原始记录和慢项都保留。
-
-**完整标准测试集对照（0.2.8 / MoonJSON 0.7.0）**：同一固定上游 RFC 9535 CTS 全部753例，两份准确发行包四端逐项验证，本库均753/753（含值和规范化路径），对照库均745/753（值与非法语法拒绝）。[八项可复现差异、原始结果及复现下载](docs/full-rfc9535-comparison.md)。此结果仅衡量当前JSONPath接口的标准合规性。
-
-**预编译值查询（0.3.0 已发布）**：新增可选PreparedValueQuery接口，一次准备纯Child执行计划，反复查询不同Json文档；旧Query接口完全保留。[使用方式、性能证据与适用边界](docs/prepared-values.md)。完整本地验收通过，正式包可匿名安装；另有实际四端外部消费者测试。
-
-**0.3.0 真实任务与部署对照**：同一实际锁文件的 339 条依赖记录，首值和存在检测任务在 Native / JS 全部 24 个配对中位数领先 MoonJSON 0.7.0 的完整选择后处理方法；这是任务专用接口优势。两种 Wasm 主机的等价全值查询 12/16 项中位数领先，宽切片、递归以及部分部署体积/冷启动仍有劣势。[完整结果、限制与可移植复现包](docs/competitive-evidence-030.md)。
-
 ## 快速开始 / Quick start
 
-**在线试用**：[JSONPath 浏览器实验台](https://midasilagan45-cyber.github.io/moon_jsonpath/)，使用编译后的 MoonBit JavaScript 引擎，可验证六种查询模式、正则及规范化路径，无需登录且输入不上传。[从源码构建与运行](docs/browser-playground.md)。
-
-**无需克隆仓库即可试用**（已发布 0.3.0，安装 MoonBit SDK 后）：
+**一条命令试用**：无需克隆仓库、无需 Mooncakes 账号；安装 [MoonBit SDK](https://www.moonbitlang.com/download/) 后运行下面的 0.3.0 发行版。实测 SDK 为 `moonc v1.0.0-rc3+59b6157b9`、`moon 0.1.20261218`（Linux）。
 
 ```sh
 moonx midasilagan45-cyber/jsonpath/cmd/query@0.3.0 \
@@ -33,6 +21,14 @@ moonx midasilagan45-cyber/jsonpath/cmd/query@0.3.0 \
   --json '[{"level":"INFO","message":"ready"},{"level":"ERROR","message":"failed"}]' --mode nodes
 # [{"path":"$[1]['message']","value":"failed"}]
 ```
+
+**也可以直接打开**：[JSONPath 浏览器实验台](https://midasilagan45-cyber.github.io/moon_jsonpath/)，使用编译后的 MoonBit JavaScript 引擎，可试验六种查询模式、正则及规范化路径，无需登录且输入不上传。[从源码构建与运行](docs/browser-playground.md)。
+
+**核验证据入口**：
+
+- [仓库验收清单](SUBMISSION_CHECKLIST.md)：九项工程要求、公开版本、实际 CI 和复现命令。
+- [Mooncakes 0.3.0](https://mooncakes.io/docs/midasilagan45-cyber/jsonpath@0.3.0) · [发行及匿名安装记录](docs/registry-release.md) · [标准合规 CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52153279704)，四后端各 4,677/4,677（含固定 RFC 9535 CTS 753/753）。
+- [竞品同口径对照](docs/full-rfc9535-comparison.md) · [真实任务、部署成本与复现包](docs/competitive-evidence-030.md)，明确保留当前未领先的工作负载。
 
 也可使用 `mkdir -p ./jsonpath-bin && moon install --bin "$PWD/jsonpath-bin" midasilagan45-cyber/jsonpath/cmd/query@0.3.0` 安装本地 Native 命令行工具（Linux 实测）。[无仓库安装、文件权限及独立验证](docs/registry-cli-install.md)。
 
@@ -121,6 +117,20 @@ for node in q.eval(doc, registry=registry) {
 // 多次只取值时，也使用 q.eval_values(doc, registry=registry)。
 ```
 
+`0.3.0` 还提供可选的预编译值查询：不缓存文档或结果，同一个计划可用于不同 JSON 输入。将下面完整 `main` 示例放入已按上述步骤仅导入 `moonbitlang/core/json` 与 `@jsonpath`（本例无需 `@iregexp`，严格检查时请省略该导入） 的可执行项目中：
+
+```moonbit
+fn main {
+  let query = try! @jsonpath.prepare_values("$.items[2,0,2].id")
+  let a = try! @json.parse("{\"items\":[{\"id\":1},{\"id\":2},{\"id\":3}]}")
+  let b = try! @json.parse("{\"items\":[{\"id\":4},{\"id\":5},{\"id\":6}]}")
+  println(Json::array(query.eval_values(a)).stringify()) // [3,1,3]
+  println(Json::array(query.eval_values(b)).stringify()) // [6,4,6]
+}
+```
+
+适用于高频重复的值查询；一次性查询仍可直接使用既有 API。[准备开销与适用边界](docs/prepared-values.md)。
+
 [重复查询复用的实测对照与复现材料](docs/registry-reuse-comparison.md)：联合索引场景受益明显；其他查询的收益与竞品差距如实保留。
 
 [默认注册表延迟初始化冷解析基准](docs/parser-cold-parse-benchmark.md)：JS 与 Native 普通路径分别 2.45×、2.37× 实测加速；函数过滤有轻微波动或退步，完整原始记录与复现命令一并提供。本指标不等于端到端查询提速。
@@ -165,6 +175,18 @@ let letters = re.full_match("हिन्दी") // false: vowel signs are mark
 | `iregexp/` | 正则解析、Thompson NFA、Unicode 分类和独立测试 |
 | `cmd/main/`, `cmd/query/` | 固定 API 演示及实用查询 CLI |
 | `tools/`, `docs/` | 独立测试生成、验收、基准和设计记录 |
+
+## 竞品与性能证据 / Comparative evidence
+
+**核心验证证据（0.3.0 源码）**：固定上游 RFC 9535 JSONPath CTS 四端各 753/753；独立生成测试与常规测试完整矩阵各 4677/4677；[0.2.4 四端基准](docs/four-target-benchmark.md)；[匿名安装与发行记录](docs/registry-release.md)。这些是可复现的测试结果，不是认证或赛事评分。
+
+**公开 API 对照（0.2.6 / MoonJSON 0.5.2、0.7.0）**：相同 SDK、独立合成数据及 63 个查询用例，三发行版四端均通过；本库另外验证规范化位置。Native 5,000 条日志的已编译 ERROR 过滤查询，配对耗时比中位数 3.80×，独立复测 3.25×（共享主机有波动）；重复索引联合及部分普通全值查询则慢于对照库。参见[完整对照、边界及可复现代码](docs/public-api-comparison.md)。另有 [0.2.8 与 MoonJSON 0.7.0 同口径复测](docs/public-api-comparison.md#028-vs-moonjson-070-exact-release-follow-up-2026-12-27)，全部原始记录和慢项都保留。
+
+**完整标准测试集对照（0.2.8 / MoonJSON 0.7.0）**：同一固定上游 RFC 9535 CTS 全部753例，两份准确发行包四端逐项验证，本库均753/753（含值和规范化路径），对照库均745/753（值与非法语法拒绝）。[八项可复现差异、原始结果及复现下载](docs/full-rfc9535-comparison.md)。此结果仅衡量当前JSONPath接口的标准合规性。
+
+**预编译值查询（0.3.0 已发布）**：新增可选PreparedValueQuery接口，一次准备纯Child执行计划，反复查询不同Json文档；旧Query接口完全保留。[使用方式、性能证据与适用边界](docs/prepared-values.md)。完整本地验收通过，正式包可匿名安装；另有实际四端外部消费者测试。
+
+**0.3.0 真实任务与部署对照**：同一实际锁文件的 339 条依赖记录，首值和存在检测任务在 Native / JS 全部 24 个配对中位数领先 MoonJSON 0.7.0 的完整选择后处理方法；这是任务专用接口优势。两种 Wasm 主机的等价全值查询 12/16 项中位数领先，宽切片、递归以及部分部署体积/冷启动仍有劣势。 同一实际锁文件的四后端全值对照 13/20 项中位数领先（Native 5/5，JS 2/5，普通 Wasm 4/5，Wasm-GC 2/5），没有全面领先。[完整结果、限制与可移植复现包](docs/competitive-evidence-030.md)。
 
 ## 验证 / Verification
 
