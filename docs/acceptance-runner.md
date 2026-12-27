@@ -38,17 +38,18 @@ python3 tools/verify_acceptance.py \
 | 长十进制文档 | 162 | 162 | 144 | 162 |
 | 输出故障与慢消费者（Linux /dev/full） | 14 | 13 | 10 | 13 |
 
-总数必须和每端报告之和相等，目标不能重复或缺失。真实输出故障组另按宿主能力验证：runner 独立检查 POSIX 和 Linux `/dev/full`，与测试工具报告匹配；其他宿主仅要求实际支持的故障用例（POSIX 无 `/dev/full` 每端至少5项，非 POSIX 每端至少2项），不伪称运行了不可用的故障设备。测试脚本仍必须真实成功退出。
+总数必须和每端报告之和相等，目标不能重复或缺失。跨 64 KiB 输入块的 file/stdin 独立检查额外要求 JS、Native、线性 Wasm 各 56/56，合计 168/168；Wasm-GC 不支持该输入方式，因此不计入该专项。保留固定语料清单、逐进程原始结果和实际构建产物 SHA-256；即使 Python 开启优化模式也不可跳过。真实输出故障组另按宿主能力验证：runner 独立检查 POSIX 和 Linux `/dev/full`，与测试工具报告匹配；其他宿主仅要求实际支持的故障用例（POSIX 无 `/dev/full` 每端至少5项，非 POSIX 每端至少2项），不伪称运行了不可用的故障设备。测试脚本仍必须真实成功退出。
 
 验收规则的负向单元测试可单独运行（仅验证报告检查逻辑，不是 MoonBit 运行时测试）：
 
 ```sh
 python3 -m unittest discover -s tools -p test_verify_acceptance.py
+python3 -O -m unittest discover -s tools -p test_query_io_boundary_smoke.py
 ```
 
 ## 结果与失败路径 / Evidence
 
-`report.json` 包含准确 Git commit、模式、源工作树是否存在未提交的已跟踪变化、完整模式输入 SHA-256、每步真实退出状态/耗时/日志名、四目标测试数、各组 CLI 进程总数、逐目标实际计数/最低门槛及独立断言。`consumer/` 和 `audit-application/` 目录保留独立项目和逐目标日志，`checkout/` 是用于验收的隔离源码以及构建产物。若任一步失败，会立即记录失败并保留当前结果；权威状态为程序的退出码与报告 `status`，不是部分阶段 PASS 行。测试完成且不再需要证据时，用户可以删除这个单独创建的证据目录，原源码无须清理。
+`report.json` 包含准确 Git commit、模式、源工作树是否存在未提交的已跟踪变化、完整模式输入 SHA-256、每步真实退出状态/耗时/日志名、四目标测试数、各组 CLI 进程总数、逐目标实际计数/最低门槛及独立断言。`io-boundary/` 保留跨块读取专项的原始记录和构建日志。`consumer/` 和 `audit-application/` 目录保留独立项目和逐目标日志，`checkout/` 是用于验收的隔离源码以及构建产物。若任一步失败，会立即记录失败并保留当前结果；权威状态为程序的退出码与报告 `status`，不是部分阶段 PASS 行。测试完成且不再需要证据时，用户可以删除这个单独创建的证据目录，原源码无须清理。
 
 可用 `--moon`、`--moonrun`、`--node` 指定已安装工具位置，或环境变量 `MOON_BIN`、`MOONRUN_BIN`、`NODE_BIN`；`--timeout` 设置每步上限（默认900秒）。这不是隔离沙箱。仅在自己信任的代码、SDK 和公开固定输入上执行。
 
