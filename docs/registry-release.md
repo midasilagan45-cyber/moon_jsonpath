@@ -123,3 +123,11 @@ moon run --target native --frozen .
 - Node.js CLI 新增只读文件和标准输入，支持真实 JSON Lines 输入；维持 16 MiB 上限、严格 UTF-8 和原公有 API。不支持 Wasm-GC 文件/stdin。见 [CLI 使用说明](query-cli.md)。
 - 已验收的同一源码树：完整测试四端各 4661/4661；CLI 247/247、JSONL 148/148、词法 55/55、十进制文档 630/630、输出交付 50/50。
 - 新无凭据环境实际执行 `moon add midasilagan45-cyber/jsonpath@0.2.7`，JS、Wasm、Wasm-GC、Native 四端严格 check/run 均输出 `CONSUMER_SMOKE_OK`。
+
+
+## 0.2.8 · 延迟构造解析注册表与浏览器交互示例
+
+- 公开发行：2026-12-27 21:56:25（北京时间），Mooncakes HTTP 200；匿名查询最新版本 0.2.8，未撤回，旧版本保留。源码 [a6128f3](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/a6128f36bb58bd97932cfddffdf5d6a261715e7e)，[主分支 CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52118638757) 成功，[PR #2](https://github.com/midasilagan45-cyber/moon_jsonpath/pull/2) 八项检查通过。
+- 发布 ZIP 655352 字节，293 个文件，SHA-256 `5f34d979d786d3020b1847f783ae756a08c7e3315bcf4ad81fbfd5c32ff2ff59`；匿名下载、注册表元数据及发布包一致。包内文件逐字节核对通过。
+- 四后端常规测试各 236/236，固定 CTS 与独立生成完整测试各 4663/4663（[GitHub Full Conformance](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52119045205) 四端实际成功），CLI 247/247、JSONL 148/148、词法 55/55、十进制文档 630/630、输出交付 50/50、跨块 I/O 168/168。编译浏览器引擎 19 项契约测试通过，见 [构建与运行](browser-playground.md)。
+- 新无凭据环境实际执行 `moon add midasilagan45-cyber/jsonpath@0.2.8`，JS、Wasm、Wasm-GC、Native 四端严格 check/run 均输出 `CONSUMER_SMOKE_OK`。
