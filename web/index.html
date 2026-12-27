@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="referrer" content="no-referrer">
+<title>MoonBit JSONPath Playground</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><div class="wrap top"><a class="brand" href="./">moon_jsonpath <span>PLAYGROUND</span></a><a href="https://github.com/midasilagan45-cyber/moon_jsonpath" rel="noopener noreferrer">GitHub ↗</a></div></header>
+<main class="wrap">
+<section class="intro"><div class="eyebrow">RFC 9535 · RFC 9485 · MoonBit</div><h1>JSONPath 查询实验台</h1><p>直接在浏览器中运行 MoonBit 查询引擎。选择示例或输入 JSON，比较节点、路径、值、首值和存在性结果。</p><div class="tags"><span>本地计算</span><span>无需账号</span><span>不上传 JSON</span></div></section>
+<section class="panel">
+<div class="toolbar"><label for="example">示例</label><select id="example"><option value="store">商品 · 价格过滤</option><option value="config">配置 · 缺值与 null</option><option value="logs">日志 · 正则筛选</option><option value="union">数组 · 重复索引</option></select><button id="load" type="button" class="secondary">载入示例</button></div>
+<div class="editors">
+<div><label for="document">JSON 文档</label><textarea id="document" spellcheck="false" aria-label="JSON 文档"></textarea></div>
+<div><label for="query">JSONPath 表达式</label><textarea id="query" rows="4" spellcheck="false" aria-label="JSONPath 表达式"></textarea><label for="mode">输出模式</label><select id="mode"><option value="nodes">Nodes · 路径与值</option><option value="paths">Paths · 规范化路径</option><option value="values">Values · 匹配值</option><option value="first">First · 首值</option><option value="exists">Exists · 存在性</option><option value="check">Check · 查询语法</option></select><button class="run" id="run" type="button">执行查询 <kbd>Ctrl / ⌘ + Enter</kbd></button></div>
+</div>
+</section>
+<section class="panel result"><div class="result-header"><h2>查询结果</h2><div id="metrics" aria-live="polite">等待引擎</div><button class="secondary" id="copy" type="button" disabled>复制</button></div><div id="status" role="status"></div><pre id="output" tabindex="0" aria-label="查询结果"></pre></section>
+<footer>此演示有输入、结果及执行时间限制；完整命令行和库使用方式见 <a href="https://github.com/midasilagan45-cyber/moon_jsonpath" rel="noopener noreferrer">项目仓库</a>。</footer>
+</main>
+<script type="module" src="app.mjs"></script>
+</body>
+</html>
