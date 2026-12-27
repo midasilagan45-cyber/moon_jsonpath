@@ -130,3 +130,8 @@ Each run agrees on the direction of the Native level-filter and repeated-union d
 | native | all-values | warm | 1.292 | 1.095 | 1.177 |
 
 Own is faster in 4 of the 12 elapsed-time cells and 5 of the 12 whole-process CPU cells. Several same-binary A/A controls fluctuate materially; these measurements identify bottlenecks, not a universal ranking. Native repeated-index union remains slower, while Native ERROR filtering retains an advantage. No claim of overall superiority or contest score. Earlier versions and results above remain unchanged.
+
+
+## Full upstream CTS follow-up (2026-12-28)
+
+The pinned 753-case upstream RFC 9535 corpus was also run against both exact published releases on all four backends. See the [full CTS report and raw reproduction bundle](full-rfc9535-comparison.md). The JSONPath-facing results were 753/753 for this library (values + paths and direct/compiled agreement) and 745/753 for MoonJSON 0.7.0 (values and invalid syntax rejection); no performance conclusion is drawn from this compliance result.
