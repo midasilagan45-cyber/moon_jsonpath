@@ -108,3 +108,25 @@ A separate reviewer reran the strict harness in a copied, verified initialized w
 | Native | union-repeat | 0.709 | 1.481 | 0.835 |
 
 Each run agrees on the direction of the Native level-filter and repeated-union difference, but A/A variability precludes extrapolation. The matched data for this secondary check are in `root-recheck/`.
+
+
+## 0.2.8 vs MoonJSON 0.7.0: exact release follow-up (2026-12-27)
+
+[Reproduce this version-pinned follow-up and inspect all raw records](public-api-comparison-028-repro.zip). Package SHA-256 locks both checked. Both public releases passed the 63 independent fixtures on all four backends: 504 verdicts; own values plus normalized locations, peer values only. All 180 benchmark processes validated expected results. Five randomized paired rounds, same 5,000-row synthetic data, JS and Native, cold and warm. Ratio = peer/own query time (>1 means own faster); A/A is the same own binary. Whole-process CPU ratios are reported separately.
+
+| Backend | Query | Mode | Paired peer/own | A/A | CPU peer/own |
+| --- | --- | --- | ---: | ---: | ---: |
+| js | union-repeat | cold | 0.391 | 1.011 | 0.474 |
+| js | union-repeat | warm | 0.261 | 0.787 | 0.304 |
+| js | level-filter | cold | 0.796 | 0.547 | 1.307 |
+| js | level-filter | warm | 1.687 | 1.235 | 1.161 |
+| js | all-values | cold | 0.977 | 1.008 | 0.538 |
+| js | all-values | warm | 0.691 | 0.484 | 0.559 |
+| native | union-repeat | cold | 0.447 | 0.788 | 0.472 |
+| native | union-repeat | warm | 0.199 | 0.645 | 0.233 |
+| native | level-filter | cold | 3.239 | 0.825 | 1.988 |
+| native | level-filter | warm | 2.406 | 0.989 | 1.799 |
+| native | all-values | cold | 0.565 | 1.233 | 0.574 |
+| native | all-values | warm | 1.292 | 1.095 | 1.177 |
+
+Own is faster in 4 of the 12 elapsed-time cells and 5 of the 12 whole-process CPU cells. Several same-binary A/A controls fluctuate materially; these measurements identify bottlenecks, not a universal ranking. Native repeated-index union remains slower, while Native ERROR filtering retains an advantage. No claim of overall superiority or contest score. Earlier versions and results above remain unchanged.
