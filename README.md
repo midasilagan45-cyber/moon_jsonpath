@@ -19,6 +19,8 @@ A MoonBit JSONPath library using the standard `Json` type, with a standalone I-R
 
 **预编译值查询（0.3.0 已发布）**：新增可选PreparedValueQuery接口，一次准备纯Child执行计划，反复查询不同Json文档；旧Query接口完全保留。[使用方式、性能证据与适用边界](docs/prepared-values.md)。完整本地验收通过，正式包可匿名安装；另有实际四端外部消费者测试。
 
+**0.3.0 真实任务与部署对照**：同一实际锁文件的 339 条依赖记录，首值和存在检测任务在 Native / JS 全部 24 个配对中位数领先 MoonJSON 0.7.0 的完整选择后处理方法；这是任务专用接口优势。两种 Wasm 主机的等价全值查询 12/16 项中位数领先，宽切片、递归以及部分部署体积/冷启动仍有劣势。[完整结果、限制与可移植复现包](docs/competitive-evidence-030.md)。
+
 ## 快速开始 / Quick start
 
 **在线试用**：[JSONPath 浏览器实验台](https://midasilagan45-cyber.github.io/moon_jsonpath/)，使用编译后的 MoonBit JavaScript 引擎，可验证六种查询模式、正则及规范化路径，无需登录且输入不上传。[从源码构建与运行](docs/browser-playground.md)。
