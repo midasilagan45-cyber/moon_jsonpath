@@ -65,8 +65,10 @@ class BatchSuite(Suite):
         self.pass_(name,rc)
 
     def live_stdin(self):
-        cmd=([str(self.artifact)] if self.target=="native" else
-            [self.moonrun,str(self.artifact),"--"])+self.args("$.message","first",source="--stdin")
+        runner = ([self.node, str(self.artifact)] if self.target == "js" else
+                  [str(self.artifact)] if self.target == "native" else
+                  [self.moonrun, str(self.artifact), "--"])
+        cmd = runner + self.args("$.message","first",source="--stdin")
         p=subprocess.Popen(cmd,cwd=self.repo,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
         pending=b""
         def receive(expected):
@@ -141,7 +143,7 @@ class BatchSuite(Suite):
         large="x"*49000
         self.verify("drain_full_successful_prefix",a("$[0,0,0,0,0,0,0,0]","values",q([large])+"\n{"),rows([large]*8),code=4,kind="invalid_json",line=2)
         self.verify("public_moon_run",a("$.id","values",q(items[0])+"\n"+q(items[1])),rows([0],[1]),via_moon=True)
-        if self.target in ("wasm","native"):
+        if self.target in ("js","wasm","native"):
             path=self.work/"audit log 📑.jsonl"
             payload=source.encode()
             path.write_bytes(payload)

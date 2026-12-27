@@ -52,7 +52,7 @@ def verify(suite):
     s.failure("batch_invalid_query_before_record",
               ["--jsonl", "--query", unicode_prefix + "\\q']", "--mode", "first", "--json", "null\ntrue"],
               5, "query_lex", pos=len(unicode_prefix), message_contains="invalid escape sequence")
-    if s.target in ("native", "wasm"):
+    if s.target in ("js", "native", "wasm"):
         f = s.work / "long-key.json"
         value = q({key: "found"}).encode("utf-8")
         f.write_bytes(value)

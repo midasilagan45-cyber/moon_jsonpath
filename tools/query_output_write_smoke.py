@@ -45,7 +45,7 @@ class OutputSuite(Suite):
             ("full_help", ["--help"], None, b""),
             ("full_inline_batch", ["--jsonl", "--query", "$", "--json", "[1]\n[2]\n"], 1, b""),
         ]
-        if self.target in ("native", "wasm"):
+        if self.target in ("js", "native", "wasm"):
             cases.extend([
                 ("full_stdin_single", ["--query", "$", "--stdin"], None, b"[1]"),
                 ("full_stdin_batch", ["--jsonl", "--query", "$", "--stdin"], 1, b"[1]\n[2]\n"),
