@@ -11,6 +11,8 @@ pub fn exists(String, @json.Json, registry? : FuncRegistry) -> Bool raise JsonPa
 
 pub fn parse(String, registry? : FuncRegistry) -> Query raise JsonPathError
 
+pub fn prepare_values(String, registry? : FuncRegistry) -> PreparedValueQuery raise JsonPathError
+
 pub fn query(String, @json.Json, registry? : FuncRegistry) -> Array[Node] raise JsonPathError
 
 pub fn query_first(String, @json.Json, registry? : FuncRegistry) -> @json.Json? raise JsonPathError
@@ -118,6 +120,9 @@ pub(all) enum PathSegment {
   Name(String)
   Index(Int32)
 }
+
+type PreparedValueQuery
+pub fn PreparedValueQuery::eval_values(Self, @json.Json, registry? : FuncRegistry) -> Array[@json.Json]
 
 #derive(Eq, @debug.Debug)
 pub struct Query {

@@ -17,6 +17,8 @@ A MoonBit JSONPath library using the standard `Json` type, with a standalone I-R
 
 **完整标准测试集对照（0.2.8 / MoonJSON 0.7.0）**：同一固定上游 RFC 9535 CTS 全部753例，两份准确发行包四端逐项验证，本库均753/753（含值和规范化路径），对照库均745/753（值与非法语法拒绝）。[八项可复现差异、原始结果及复现下载](docs/full-rfc9535-comparison.md)。此结果仅衡量当前JSONPath接口的标准合规性。
 
+**预编译值查询（0.3.0 候选源码）**：新增可选PreparedValueQuery接口，一次准备纯Child执行计划，反复查询不同Json文档；旧Query接口完全保留。[使用方式、性能证据与适用边界](docs/prepared-values.md)。当前正式Mooncakes发行版仍为0.2.8，候选需要完成完整验收。
+
 ## 快速开始 / Quick start
 
 **在线试用**：[JSONPath 浏览器实验台](https://midasilagan45-cyber.github.io/moon_jsonpath/)，使用编译后的 MoonBit JavaScript 引擎，可验证六种查询模式、正则及规范化路径，无需登录且输入不上传。[从源码构建与运行](docs/browser-playground.md)。
@@ -71,7 +73,7 @@ moon run --target native --frozen cmd/query -- \
 
 ## 作为库使用 / Library API
 
-模块已在 [Mooncakes](https://mooncakes.io/) 公开发布。此仓库源码版本为 `0.2.8`；已发布的稳定版为 `0.2.8`，安装与发行状态及匿名下载验证见[发行记录](docs/registry-release.md)；历史版本 `0.2.7`、`0.2.6`、`0.2.5`、`0.2.4`、`0.2.3`、`0.2.2`、`0.2.1`、`0.2.0`、`0.1.1`、`0.1.0` 仍可安装；注册表版本可用 `moon view midasilagan45-cyber/jsonpath --json` 查询。独立项目安装对应发行版无需注册表账号：
+模块已在 [Mooncakes](https://mooncakes.io/) 公开发布。此候选工作树源码版本为 `0.3.0`；已发布的稳定版为 `0.2.8`，安装与发行状态及匿名下载验证见[发行记录](docs/registry-release.md)；历史版本 `0.2.7`、`0.2.6`、`0.2.5`、`0.2.4`、`0.2.3`、`0.2.2`、`0.2.1`、`0.2.0`、`0.1.1`、`0.1.0` 仍可安装；注册表版本可用 `moon view midasilagan45-cyber/jsonpath --json` 查询。独立项目安装对应发行版无需注册表账号：
 
 ```sh
 moon add midasilagan45-cyber/jsonpath@0.2.8
