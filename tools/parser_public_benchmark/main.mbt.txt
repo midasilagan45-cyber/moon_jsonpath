@@ -1,0 +1,55 @@
+///|
+fn main {
+  let case = @env.get_env_var("PARSER_CASE").unwrap_or("simple")
+  let common = try! @json.parse(
+    "{\"payload\":{\"id\":17},\"events\":[{\"id\":0,\"level\":\"ERROR\"},{\"id\":1,\"level\":\"INFO\"},{\"id\":2,\"level\":\"ERROR\"},{\"id\":3,\"level\":\"INFO\"},{\"id\":4,\"level\":\"ERROR\"}]}",
+  )
+  let (text, doc, values, segments, reps) = match case {
+    "simple" => ("$.payload.id", common, "[17]", 2, 100000)
+    "union" => ("$.events[4,0,4,-1].id", common, "[4,0,4,4]", 3, 60000)
+    "wildcard" => ("$.events[*].id", common, "[0,1,2,3,4]", 3, 60000)
+    "literal_filter" =>
+      ("$.events[?@.level=='ERROR'].id", common, "[0,2,4]", 3, 40000)
+    "function_filter" =>
+      ("$.events[?match(@.level,'ERROR')].id", common, "[0,2,4]", 3, 40000)
+    "nested_function" =>
+      (
+        "$[?length(value(@.name))==3]",
+        try! @json.parse(
+          "[{\"name\":\"cat\"},{\"name\":\"x\"},{\"name\":\"dog\"}]",
+        ),
+        "[{\"name\":\"cat\"},{\"name\":\"dog\"}]",
+        1,
+        30000,
+      )
+    _ => abort("unknown case")
+  }
+  let expected = try! @json.parse(values)
+  let expected = match expected {
+    Json::Array(v) => v
+    _ => abort("expected array")
+  }
+  let check = fn() {
+    let q = try! @jp.parse(text)
+    q.segments.length() == segments && q.eval_values(doc) == expected
+  }
+  if !check() {
+    abort("wrong public API result")
+  }
+  let sink = @bench.Bench()
+  for _ in 0..<1000 {
+    sink.keep(try! @jp.parse(text))
+  }
+  let start = @bench.monotonic_clock_start()
+  let mut count = 0
+  for _ in 0..<reps {
+    let q = try! @jp.parse(text)
+    sink.keep(q)
+    count += q.segments.length()
+  }
+  let us = @bench.monotonic_clock_end(start)
+  if count != reps * segments || !check() {
+    abort("wrong timed output")
+  }
+  println("\{case},\{reps},\{count},\{us}")
+}

@@ -47,3 +47,6 @@ __pycache__/
 
 # Independent scalar name/string lexer and diagnostics holdout
 /generated_lexer_span_holdout_test.mbt
+
+# Browser demo engine is generated from the MoonBit JS backend
+/web/engine.mjs

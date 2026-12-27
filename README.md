@@ -17,6 +17,8 @@ A MoonBit JSONPath library using the standard `Json` type, with a standalone I-R
 
 ## 快速开始 / Quick start
 
+**浏览器交互示例（源码）**：使用编译后的 MoonBit JavaScript 引擎，可直接在浏览器中验证六种查询模式、正则及规范化路径。[构建与运行说明](docs/browser-playground.md)。
+
 **无需克隆仓库即可试用**（已发布 0.2.7，安装 MoonBit SDK 后）：
 
 ```sh
@@ -67,7 +69,7 @@ moon run --target native --frozen cmd/query -- \
 
 ## 作为库使用 / Library API
 
-模块已在 [Mooncakes](https://mooncakes.io/) 公开发布。此仓库源码版本为 `0.2.7`；各版本发行状态及匿名下载验证见[发行记录](docs/registry-release.md)；历史版本 `0.2.6`、`0.2.5`、`0.2.4`、`0.2.3`、`0.2.2`、`0.2.1`、`0.2.0`、`0.1.1`、`0.1.0` 仍可安装；注册表版本可用 `moon view midasilagan45-cyber/jsonpath --json` 查询。独立项目安装对应发行版无需注册表账号：
+模块已在 [Mooncakes](https://mooncakes.io/) 公开发布。此仓库源码版本为 `0.2.8`；已发布的稳定版为 `0.2.7`，安装与发行状态及匿名下载验证见[发行记录](docs/registry-release.md)；历史版本 `0.2.6`、`0.2.5`、`0.2.4`、`0.2.3`、`0.2.2`、`0.2.1`、`0.2.0`、`0.1.1`、`0.1.0` 仍可安装；注册表版本可用 `moon view midasilagan45-cyber/jsonpath --json` 查询。独立项目安装对应发行版无需注册表账号：
 
 ```sh
 moon add midasilagan45-cyber/jsonpath@0.2.7
@@ -114,6 +116,8 @@ for node in q.eval(doc, registry=registry) {
 ```
 
 [重复查询复用的实测对照与复现材料](docs/registry-reuse-comparison.md)：联合索引场景受益明显；其他查询的收益与竞品差距如实保留。
+
+[默认注册表延迟初始化冷解析基准](docs/parser-cold-parse-benchmark.md)：JS 与 Native 普通路径分别 2.45×、2.37× 实测加速；函数过滤有轻微波动或退步，完整原始记录与复现命令一并提供。本指标不等于端到端查询提速。
 
 扩展函数采用 `ValueType`、`NodesType`、`LogicalType` 的显式类型声明。用 `FuncRegistry::register` 注册，查询和求值时传入同一个 registry；参见[独立 consumer](docs/consumer-parser.md)及[运行时类型契约](docs/runtime-type-contract.md)。
 
