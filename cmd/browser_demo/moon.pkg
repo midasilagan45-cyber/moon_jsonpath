@@ -1,0 +1,12 @@
+import {
+  "moonbitlang/core/json",
+  "midasilagan45-cyber/jsonpath" @jp,
+}
+
+supported_targets = "js"
+
+options(
+  link: { "js": { "format": "esm" } },
+)
+
+pkgtype(kind: "foreign_library")
