@@ -1,29 +1,38 @@
-# 浏览器 JSONPath 实验台
+# JSONPath 浏览器实验台
 
-实验台使用 MoonBit JS 后端编译的同一查询库。界面只负责输入与显示，不重新实现 JSONPath。浏览器中的独立 Web Worker 执行解析和求值，输入的 JSON 不发送到服务器。
+[打开实验台](https://midasilagan45-cyber.github.io/moon_jsonpath/) · [对照本地 CLI 原始结果](worked-examples.md) · [I-Regexp 示例](../examples/iregexp/main.mbt)
 
-## 从源码运行
+浏览器在独立 Web Worker 中执行由 MoonBit 编译的 JS 引擎。编辑的文档和查询保留在本页，不经服务器执行。切换示例、重置或重新载入页面会丢弃当前编辑。请用合成数据演示。
 
-需要 MoonBit SDK、Node.js 和 Python 3。仓库根目录执行：
+## 三分钟试用
+
+| 操作 | 观察结果 |
+| --- | --- |
+| 选择「商品筛选」，分别点击两个“素描本”下的路径 | 原始下标是 0 和 3。每条路径都可作为查询重新执行。点击「返回上次查询」还原原来的筛选 |
+| 选择「支付排障」，切换「原始输出」 | 三个请求逐行命中 1、0、2 个 span，第二行仍有输出。把 `match` 改成 `search`，观察 `repay-api` 是否出现 |
+| 支付示例中切换到节点，点击第三行的路径 | 查询切换到该行的原始 JSON 并定位一个节点。返回时还原完整 JSONL 及原查询 |
+| 选择「配置审计」，把 `false` 改成 `"false"` 再执行 | 原来选中两个关闭 TLS 的对象，修改后只选中一个写成字符串的配置 |
+| 输入 `$["😀"]#`，执行后点击「定位错误」 | 选中非法字符 `#`。查询偏移按 Unicode 标量计，选区已换算为浏览器使用的 UTF-16 单位 |
+
+输出模式支持节点、值、路径、首值、存在性和语法检查。按 Ctrl 或 ⌘ 加 Enter 执行。修改文档或表达式会取消旧查询并清空旧结果。语法检查只验证查询。更多示例保留图书价格、字段缺失与 null、正则筛选及重复索引。
+
+## 数据、输出与边界
+
+- 构建脚本从 `examples/` 读取三份原始输入，与命令行演示共用查询表达式。网页资产不包含这些用例的标准答案。
+- JSONL 预览按 LF 或 CRLF 划分物理行。非空输入中的空白行、行首 BOM 和无效 JSON 会报告首个出错行。本页一次性显示整批结果。处理流式输入、保留首个错误前的成功输出请用 [CLI](query-cli.md)。
+- 预览使用引擎返回的 JSON。若再次序列化可能改变数字或成员顺序，则直接显示并复制引擎原文。数值比较采用库的 binary64 语义。此保护不会还原引擎在解析时已规范化的数字。单文档首值模式的无匹配结果带有 `"found":false` 和 `"value":null`，判定时请检查 `found`。
+- 文档最多 65,536 个 UTF-16 单位，查询最多 1,024 个。批量最多 256 条，每个文档最多 5,000 个 JSON 节点。结果估算过大时提前拒绝。单次响应和批量输出均设有 262,144 单位的限制。大于 100 个匹配、100 行或 32,768 单位的结果只显示文本。缩进可能超预算时使用紧凑 JSON。`first` 和 `exists` 只显示是否命中，批量模式统计命中的行数。
+- 引擎加载超时 20 秒，加载完成后执行超时 3 秒。计时只涵盖 Worker 的本次运算及结果转换。浏览器预览耗时不应用于比较其他库的查询速度。
+
+## 在本地构建
+
+安装 MoonBit SDK、Node.js、Python 3.10+ 和 Bash，在仓库根目录运行下列命令。
 
 ```sh
 bash tools/build_browser_demo.sh
 python3 -m http.server 4173 --bind 127.0.0.1 --directory web
 ```
 
-打开 `http://127.0.0.1:4173/`。构建命令会生成 `web/engine.mjs` 并执行 19 项接口测试；其余四个网页文件是静态界面源代码。直接以 `file://` 打开会受浏览器模块加载限制，请通过 HTTP 服务访问。
+打开 `http://127.0.0.1:4173/`。构建生成 `web/engine.mjs` 和 `web/samples.mjs`，执行[引擎契约](../tools/test_browser_demo.mjs)、[示例与 JSONL](../tools/test_browser_examples.mjs)及 [Worker 生命周期](../tools/test_browser_worker_lifecycle.mjs)测试。浏览器模块需要 HTTP(S) 服务。
 
-## 四个可复现实例
-
-- 商品价格过滤：两个标题 `Systems`、`Databases`，Nodes 模式同时返回 `$['store']['book'][0]['title']` 与 `$['store']['book'][2]['title']`。
-- 配置审查：`owner` 为 JSON null 的服务是 `worker`；省略 `owner` 的 `legacy` 不匹配。First 模式区分缺值与实际 null，Exists 模式检测存在性。
-- 日志筛查：I-Regexp `ERROR|WARN` 匹配 `disk full` 和 `slow`。
-- 重复索引：`$.events[4,0,4,-1].id` 依次返回 `E, A, E, E`，保留顺序及重复位置。
-
-Nodes、Paths、Values、First、Exists、Check 六种输出模式可以使用相同输入切换。无匹配为有效结果；语法无效或 JSON 无效时返回结构化错误。
-
-## 演示边界
-
-演示限制文档 65,536 字符、查询 1,024 字符、JSON 结构 5,000 个节点，并在匹配估算过大时拒绝。首次 Worker 资源加载最多等待 20 秒；加载完成后启动独立的 Worker 执行超时（3 秒），超时会终止，结果上限 262,144 字符。这些是交互界面保护措施，不是库或 CLI 的通用限制。大文件及流式 JSON Lines 请用命令行工具。此例不需要外部服务、密钥或账号。
-
-静态发布时使用 `bash tools/stage_browser_demo.sh /path/to/new-output`，只包含五个必需的网页资产及项目、Unicode 和 MoonBit core 等许可证/声明，不打包源码之外的个人文件。SDK 不在默认目录时，可显式设置 `MOONBIT_CORE_DIR`。
+运行 `bash tools/stage_browser_demo.sh /path/to/new-output` 可在新目录暂存静态资产和许可证声明。SDK 不在默认目录时，可指定 `MOONBIT_CORE_DIR`。

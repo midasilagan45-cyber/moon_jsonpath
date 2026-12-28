@@ -1,27 +1,122 @@
 <!doctype html>
 <html lang="zh-CN">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="light">
-<meta name="referrer" content="no-referrer">
-<title>MoonBit JSONPath Playground</title>
-<link rel="stylesheet" href="style.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; worker-src 'self'">
+  <title>JSONPath 实验台 · moon_jsonpath</title>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header><div class="wrap top"><a class="brand" href="./">moon_jsonpath <span>PLAYGROUND</span></a><a href="https://github.com/midasilagan45-cyber/moon_jsonpath" rel="noopener noreferrer">GitHub ↗</a></div></header>
-<main class="wrap">
-<section class="intro"><div class="eyebrow">RFC 9535 · RFC 9485 · MoonBit</div><h1>JSONPath 查询实验台</h1><p>直接在浏览器中运行 MoonBit 查询引擎。选择示例或输入 JSON，比较节点、路径、值、首值和存在性结果。</p><div class="tags"><span>本地计算</span><span>无需账号</span><span>不上传 JSON</span></div></section>
-<section class="panel">
-<div class="toolbar"><label for="example">示例</label><select id="example"><option value="store">商品 · 价格过滤</option><option value="config">配置 · 缺值与 null</option><option value="logs">日志 · 正则筛选</option><option value="union">数组 · 重复索引</option></select><button id="load" type="button" class="secondary">载入示例</button></div>
-<div class="editors">
-<div><label for="document">JSON 文档</label><textarea id="document" spellcheck="false" aria-label="JSON 文档"></textarea></div>
-<div><label for="query">JSONPath 表达式</label><textarea id="query" rows="4" spellcheck="false" aria-label="JSONPath 表达式"></textarea><label for="mode">输出模式</label><select id="mode"><option value="nodes">Nodes · 路径与值</option><option value="paths">Paths · 规范化路径</option><option value="values">Values · 匹配值</option><option value="first">First · 首值</option><option value="exists">Exists · 存在性</option><option value="check">Check · 查询语法</option></select><button class="run" id="run" type="button">执行查询 <kbd>Ctrl / ⌘ + Enter</kbd></button></div>
-</div>
-</section>
-<section class="panel result"><div class="result-header"><h2>查询结果</h2><div id="metrics" aria-live="polite">等待引擎</div><button class="secondary" id="copy" type="button" disabled>复制</button></div><div id="status" role="status"></div><pre id="output" tabindex="0" aria-label="查询结果"></pre></section>
-<footer>此演示有输入、结果及执行时间限制；完整命令行和库使用方式见 <a href="https://github.com/midasilagan45-cyber/moon_jsonpath" rel="noopener noreferrer">项目仓库</a>。</footer>
-</main>
-<script type="module" src="app.mjs"></script>
+  <header>
+    <div class="wrap top">
+      <a href="./" class="brand" aria-label="moon_jsonpath 首页">
+        <svg viewBox="0 0 38 38" aria-hidden="true" class="mark">
+          <rect width="38" height="38" rx="11" fill="#122d38"/>
+          <path d="M24 7a12 12 0 1 0 7 17A11.5 11.5 0 0 1 24 7Z" fill="#8aebcc"/>
+          <path d="m27 9 1.3 4.7L33 15l-4.7 1.3L27 21l-1.3-4.7L21 15l4.7-1.3Z" fill="white"/>
+        </svg>
+        moon_jsonpath
+      </a>
+      <nav aria-label="项目">
+        <span class="local"><i></i>本地计算，输入不上传</span>
+        <a href="https://github.com/midasilagan45-cyber/moon_jsonpath/blob/main/docs/worked-examples.md" target="_blank" rel="noopener noreferrer">使用文档</a>
+        <a href="https://github.com/midasilagan45-cyber/moon_jsonpath" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+      </nav>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="intro">
+      <h1>JSONPath 实验台</h1>
+      <p>选择场景，修改查询，直接查看匹配的值与位置。</p>
+      <span class="spec">MoonBit · RFC 9535 / 9485</span>
+    </div>
+    <section class="scenarios" aria-label="切换并运行示例">
+      <button class="scenario" type="button" id="locations" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8 12 3l9 5v9l-9 5-9-5Z M3 8l9 5 9-5M12 13v9M7.5 5.5l9 5"/></svg>
+        <span><strong>商品筛选</strong><small>同名商品，两个位置</small></span>
+      </button>
+      <button class="scenario" type="button" id="payments" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg>
+        <span><strong>支付排障</strong><small>逐行匹配 JSONL 链路</small></span>
+      </button>
+      <button class="scenario" type="button" id="endpoints" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 8 3v6q0 7-8 11-8-4-8-11V5Z M12 7v6M12 16v.4"/></svg>
+        <span><strong>配置审计</strong><small>递归查找 TLS 关闭项</small></span>
+      </button>
+      <div class="other">
+        <label for="example">更多示例</label>
+        <select id="example">
+          <option value="">选择示例…</option>
+          <option value="store">图书与价格</option>
+          <option value="config">缺值与 null</option>
+          <option value="logs">正则过滤</option>
+          <option value="union">重复索引</option>
+        </select>
+      </div>
+    </section>
+    <section class="bench" aria-label="查询工作区">
+      <div class="bar">
+        <div class="field expression">
+          <label for="query">JSONPath 表达式</label>
+          <textarea id="query" rows="1" wrap="soft" spellcheck="false" autocapitalize="none" autocomplete="off"></textarea>
+        </div>
+        <div class="field mode">
+          <label for="mode">输出模式</label>
+          <select id="mode">
+            <option value="nodes">节点 · Nodes</option>
+            <option value="values">值 · Values</option>
+            <option value="paths">路径 · Paths</option>
+            <option value="first">首值 · First</option>
+            <option value="exists">存在 · Exists</option>
+            <option value="check">语法 · Check</option>
+          </select>
+        </div>
+        <button type="button" class="primary" id="run" title="Ctrl 或 ⌘ + Enter">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 2.1q0-1 1-.5L14 7.5q.8.5 0 1L4 14.4q-1 .5-1-.5Z"/></svg>
+          执行查询 <kbd>⌘ / Ctrl ↵</kbd>
+        </button>
+      </div>
+      <div id="notice">
+        <span id="tip"></span>
+        <button type="button" id="back" class="link" hidden>← 返回上次查询</button>
+        <button type="button" id="load" class="link">重置示例</button>
+      </div>
+      <div class="panes">
+        <section class="pane input-pane" aria-label="编辑输入">
+          <div class="pane-title">
+            <label for="document">输入</label>
+            <span id="filename"></span>
+            <select id="format" aria-label="输入格式"><option value="json">JSON</option><option value="jsonl">JSONL</option></select>
+          </div>
+          <textarea id="document" spellcheck="false" autocapitalize="none" autocomplete="off" aria-label="JSON 或 JSON Lines 文档"></textarea>
+        </section>
+        <section class="pane result-pane" aria-label="查询结果">
+          <div class="pane-title">
+            <h2>结果</h2>
+            <span id="metrics" aria-live="polite">等待引擎</span>
+            <button type="button" class="secondary" id="view" disabled>原始输出</button>
+            <button type="button" class="secondary" id="copy" disabled>复制</button>
+          </div>
+          <div class="result-body">
+            <div id="items"></div>
+            <pre id="output" tabindex="0" aria-label="原始结果" hidden></pre>
+          </div>
+          <div class="state">
+            <span id="status" role="status">正在载入示例…</span>
+            <button type="button" class="link" id="locate" hidden>定位错误</button>
+          </div>
+        </section>
+      </div>
+    </section>
+    <footer>
+      <span>文档在浏览器内处理 · 大文件及流式日志请用 <a href="https://github.com/midasilagan45-cyber/moon_jsonpath/blob/main/docs/query-cli.md" target="_blank" rel="noopener noreferrer">命令行工具 ↗</a></span>
+      <a href="https://github.com/midasilagan45-cyber/moon_jsonpath/blob/main/docs/browser-playground.md" target="_blank" rel="noopener noreferrer">执行限制与说明</a>
+    </footer>
+    <noscript>请启用 JavaScript 运行 MoonBit 实验台。</noscript>
+  </main>
+  <script type="module" src="app.mjs"></script>
 </body>
 </html>

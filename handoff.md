@@ -33,3 +33,10 @@ bash tools/build_browser_demo.sh
 ## 本轮关注点
 
 复查复杂过滤中的宿主回调，再把标准对照与三个申报场景放到同一条可复现路径上。性能优化先固定样本和门槛，保留未领先项。文档、源码、注册表包和浏览器部署分别核验。
+
+## 2026-12-28 16:25 (UTC+8) · 回调与示例
+
+- [PR #14](https://github.com/midasilagan45-cyber/moon_jsonpath/pull/14) 合入 `3d7c329`。本地 35 步验收通过，[完整合规矩阵](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52253755787)四端各 4,695/4,695。
+- [PR #15](https://github.com/midasilagan45-cyber/moon_jsonpath/pull/15) 合入 `9e67a23`。[常规 CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52255318065)包含 `python3 tools/check_examples.py --demo`、原有示例检查与独立正则程序。演示默认 JS，四端可分别指定。
+- 网页的三份输入由同一个检查模块提供。构建后应检查标注的 JSONL 第 2 行、两个同名路径、两个 TLS 节点及大数复制。站点只在静态部署和线上回查之后才与新源码对应。
+- 下一项为独立发布包的符合性及性能对照。开发版优化需先通过正确性、双基线计时和产物体积验证，不能将开发版数据写入已发布版本。
