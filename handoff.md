@@ -52,3 +52,9 @@ bash tools/build_browser_demo.sh
 - [PR #17](https://github.com/midasilagan45-cyber/moon_jsonpath/pull/17) 的受审源码对应 `eac06e6`。本地四端各 277 个常规测试、4,704 个完整测试，35 个验收步骤通过。额外的 JSONPath 582 项和 I-Regexp 337 项在四端也全部通过。两组消费者的输出摘要在各自的四端分别相同。
 - [发行包实测](docs/release-comparison.md)含 0.3.3 和 MoonJSON 0.8.0 的值、规范化路径与解析结果。`--replay` 不联网，从归档重算。`--target all --out 新目录` 会构建独立项目。不要把五份应用输入计进 CTS 分母。
 - 浏览器的机读输出与示例复用 CLI 输入。更新求值器后，重新构建并对照发布页面上的引擎。后续的性能比较仍要注明查询形状、编译阶段、输入和未领先项。
+
+## 2026-12-28 17:27 (UTC+8) · 四端计时
+
+- [PR #18](https://github.com/midasilagan45-cyber/moon_jsonpath/pull/18) 合入 `4e11f4d`，[主线 CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52264735559) 成功。重建两个公开安装包的四端结果与归档内 3,032 条观测逐字节相同。
+- [原始业务场景](docs/scenario-timings.md)以 `86ce61f` 为源码候选，0.3.3 作同产物重复对照，MoonJSON 0.8.0 作同机对照。源码引擎与 `4e11f4d` 相同。使用 `python3 tools/report_scenarios.py` 可离线复核已保存的结果。
+- 优先检查两轮都落后的支付字符串调用。后续优化应在同一公开 API、同一输入与双基线下重新计时，另用独立数据确认，不能将本轮数字归于后来的版本。

@@ -14,7 +14,7 @@
 | §2 配置审计 | [配置](examples/environments.json)返回两个显式关闭 TLS 的节点 | 只查布尔值 false，不能据此判断网络连接 | 保留缺失、字符串和 null 对照，显示完整路径 |
 | §3 Lexer、Parser、AST、解析期类型校验 | [解析器](parser.mbt)及[诊断](error.mbt)已实现 | 复杂查询中定位错误的成本 | 用错误输入验证字符位置、错误分类和修正后查询 |
 | §3 流式求值、安全早停和有界正则缓存 | [求值屏障](docs/mixed-filter-barriers.md)、[缓存](regex_cache.mbt)和深层测试已具备 | 性能优化可能跳过回调、改变短路或增加常驻开销 | 只合入保持回调顺序并通过对照的实现 |
-| §1、§4 与 MoonJSON 实测对照和针对性优化 | [已有真实负载](docs/openapi-real-comparison-032.md)和[历史标准对照](docs/full-rfc9535-comparison.md) | [主线 JS 复测](docs/js-conjunction.md)对照 0.8.0，逆序相对自身基线无稳定提升 | 两个发布包在三场景的五份文档中均通过。继续实测四后端的三场景成本 |
+| §1、§4 与 MoonJSON 实测对照和针对性优化 | [已有真实负载](docs/openapi-real-comparison-032.md)和[历史标准对照](docs/full-rfc9535-comparison.md) | [主线 JS 复测](docs/js-conjunction.md)对照 0.8.0，逆序相对自身基线无稳定提升 | [四端三场景](docs/scenario-timings.md)对照了逐份传字符串与预编译。支付日志逐份传字符串时在四端落后，下一步分解查询解析与正则编译成本 |
 | §4 JS、Wasm、Wasm-GC、Native 全量及 CI | [常规矩阵](.github/workflows/ci.yml)每次推送与 PR 执行。[扩展矩阵](.github/workflows/full-conformance.yml)单独运行 | 数量门槛需要跟随新增测试调整 | 保存每端测试数、完整日志和提交链接 |
 | §4 CLI、JSONL、Unicode、长数字、输出故障 | [验收脚本](tools/verify_acceptance.py)和[场景测试](tools/check_examples.py)可复跑 | Wasm-GC 只接收内联输入，另三端实测文件和标准输入 | 单独列出各端覆盖和进程退出结果 |
 | §4 Mooncakes 匿名消费、许可证和复现 | [已发布 0.3.3](docs/registry-release.md)，[Apache-2.0](LICENSE)与[第三方声明](NOTICE) | 注册表包与 Git 主线可能不同 | 分别核对匿名安装、源码和 CI，禁止混用版本证据 |

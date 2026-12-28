@@ -60,10 +60,10 @@ def source(revision, dest):
             path.write_bytes(archive.extractfile(member).read())
 
 
-def project(path, library, packages, data, reps, target):
+def consumer(path, library, packages, peer):
+    """Build against a local work member or the requested registry archives only."""
     path.mkdir()
-    peer = library is None
-    if peer:
+    if library is None:
         install(path, packages)
     else:
         members = json.dumps([str(library), "."], ensure_ascii=False)
@@ -77,6 +77,11 @@ def project(path, library, packages, data, reps, target):
         'import {\n  "moonbitlang/core/bench",\n  "moonbitlang/core/env",\n'
         f'  "moonbitlang/core/json",\n  "{package}" @lib,\n}}\n'
         'pkgtype(kind: "executable")\n', encoding="utf-8")
+
+
+def project(path, library, packages, data, reps, target):
+    peer = library is None
+    consumer(path, library, packages, peer)
     prepare, evaluate = ("compile(path[:])", "select") if peer else ("prepare_values(path)", "eval_values")
     (path / "adapter.mbt").write_text(
         "///|\nfn compile_projection(path : String) -> (Json) -> Array[Json] {\n"
@@ -165,6 +170,25 @@ def verify_saved(folder, target, cases, counts, reps):
     return {f.name: sha(f) for f in (raw, stats)}
 
 
+def run_groups(folder, target, suite, commands, cases, counts, reps, cpu):
+    """Measure sequentially, then validate all saved observations before returning."""
+    with (folder / "raw.jsonl").open("x") as raw, (folder / "summary.jsonl").open("x") as stats:
+        for phase in range(2):
+            for case in cases:
+                groups = []
+                for group in range(10):
+                    sequence = order(phase, group)
+                    n = 150000 if case == "pod_type" else reps
+                    row = {a: measure(commands[a], case, n, counts[case], cpu) for a in sequence}
+                    groups.append(row)
+                    record = dict(target=target, case=case, phase=phase, group=group, order=sequence, rows=row)
+                    print(json.dumps(record), file=raw, flush=True)
+                result = dict(target=target, case=case, phase=phase, **summary(groups))
+                print(json.dumps(result), file=stats, flush=True)
+                print(suite, case, phase + 1, result["ratios"], "both wins", result["both_wins"], flush=True)
+    return verify_saved(folder, target, cases, counts, reps)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, required=True, help="New directory outside the checkout")
@@ -225,21 +249,8 @@ def main():
             print(arm, info["binaries"][suite][arm], flush=True)
         save()
         commands["stableTwin"] = commands["stable"]
-        with (folder / "raw.jsonl").open("x") as raw, (folder / "summary.jsonl").open("x") as stats:
-            for phase in range(2):
-                for case in selection[suite]:
-                    groups = []
-                    for group in range(10):
-                        sequence = order(phase, group)
-                        n = 150000 if case == "pod_type" else reps
-                        row = {a: measure(commands[a], case, n, counts[case], cpu) for a in sequence}
-                        groups.append(row)
-                        record = dict(target=args.target, case=case, phase=phase, group=group, order=sequence, rows=row)
-                        print(json.dumps(record), file=raw, flush=True)
-                    result = dict(target=args.target, case=case, phase=phase, **summary(groups))
-                    print(json.dumps(result), file=stats, flush=True)
-                    print(suite, case, phase + 1, result["ratios"], "both wins", result["both_wins"], flush=True)
-        info["reports"][suite] = verify_saved(folder, args.target, selection[suite], counts, reps)
+        info["reports"][suite] = run_groups(
+            folder, args.target, suite, commands, selection[suite], counts, reps, cpu)
     info["status"] = "complete"
     save()
 
