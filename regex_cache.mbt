@@ -312,3 +312,26 @@ fn literal_full_match(pattern : String, text : String) -> Bool? {
   }
   Some(true)
 }
+
+///|
+// Both the standard functions and the compact AST use the same I-Regexp
+// semantics, admission policy and per-query resource limits.
+fn RegexCache::test_pattern(
+  self : RegexCache,
+  text : String,
+  pattern : String,
+  full : Bool,
+) -> Bool {
+  if full && literal_full_match(pattern, text) is Some(result) {
+    return result
+  }
+  match self.compiled_for(pattern) {
+    Some(regex) =>
+      if full {
+        regex.full_match(text)
+      } else {
+        regex.search(text)
+      }
+    None => false
+  }
+}

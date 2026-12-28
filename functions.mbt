@@ -140,17 +140,7 @@ pub fn FuncRegistry::default() -> FuncRegistry {
         (
           FuncValue::Value(Some(Json::String(text))),
           FuncValue::Value(Some(Json::String(pat))),
-        ) =>
-          FuncValue::Logical(
-            match literal_full_match(pat, text) {
-              Some(result) => result
-              None =>
-                match regex_cache.compiled_for(pat) {
-                  Some(regex) => regex.full_match(text)
-                  None => false
-                }
-            },
-          )
+        ) => FuncValue::Logical(regex_cache.test_pattern(text, pat, true))
         _ => FuncValue::Logical(false)
       }
     },
@@ -165,13 +155,7 @@ pub fn FuncRegistry::default() -> FuncRegistry {
         (
           FuncValue::Value(Some(Json::String(text))),
           FuncValue::Value(Some(Json::String(pat))),
-        ) =>
-          FuncValue::Logical(
-            match regex_cache.compiled_for(pat) {
-              Some(regex) => regex.search(text)
-              None => false
-            },
-          )
+        ) => FuncValue::Logical(regex_cache.test_pattern(text, pat, false))
         _ => FuncValue::Logical(false)
       }
     },

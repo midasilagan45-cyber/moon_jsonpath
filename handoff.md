@@ -64,3 +64,9 @@ bash tools/build_browser_demo.sh
 - [PR #19](https://github.com/midasilagan45-cyber/moon_jsonpath/pull/19) 合入 `8c53c3e`，[主线 CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52299771977) 成功。原始基线使用固定的 `86ce61f`，四端逐份支付查询均落后。
 - [短正则版本](docs/payment-match.md)将三份支付记录的 Native 外部分配请求从 823 降至 404。只改默认函数的内部调度，独立正则入口、公开签名与自定义函数覆盖规则保持原状。
 - 对照当前 Git 版本时使用 `python3 tools/bench_scenarios.py --git-control --payments --target all --out ../payments`。对 MoonJSON 的领先要求每轮至少 8 组且配对耗时比至少 1.05。后续优先检查默认函数注册和每份文档重复解析的成本。
+
+## 2026-12-28 21:51 (UTC+8) · 逐份查询
+
+- [PR #20](https://github.com/midasilagan45-cyber/moon_jsonpath/pull/20) 合入 `930de15`。[主线 CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52304616294)、[全量](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52304685998)、[Pages](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52304729059) 成功。部署的 14 个资源逐字节核对一致。
+- [紧凑过滤语法树](docs/field-filter.md)保留了 24 项三场景和 12 项 OpenAPI 记录。支付逐份调用的配对耗时比为 1.88–2.47×，四端均两轮各 10/10 组胜出。`python3 tools/report_scenarios.py --field-study` 可离线重算。已发布的 0.3.3 没有这些改动。
+- 后续优先复核纯索引和配置递归的直接调用。需要保留显式函数表、错误对象一致性与通用解析路径。
