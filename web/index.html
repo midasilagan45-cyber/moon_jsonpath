@@ -111,6 +111,45 @@
         </section>
       </div>
     </section>
+    <details id="study">
+      <summary id="study-heading">
+        <strong>四端性能对照</strong>
+        <span id="study-name"></span>
+        <span class="study-toggle" aria-hidden="true"></span>
+      </summary>
+      <div class="study-body">
+        <div class="study-controls">
+          <label>固定样本
+            <select id="study-sample">
+              <option value="locations">商品筛选</option>
+              <option value="payments">支付排障</option>
+              <option value="endpoints">配置审计</option>
+            </select>
+          </label>
+          <label>调用方式
+            <select id="study-mode">
+              <option value="direct">直接查询</option>
+              <option value="prepared">预编译后复用</option>
+              <option value="first">逐份编译再查</option>
+            </select>
+          </label>
+          <strong id="study-score" aria-live="polite"></strong>
+        </div>
+        <p id="study-call"></p>
+        <code id="study-query"></code>
+        <p class="study-caption">MoonJSON 0.8.0 耗时 ÷ 本库耗时，越大越好。每轮显示配对中位比和本库更快的组数。</p>
+        <table>
+          <caption>两轮本地测量 · 只查值 · <span id="study-scale"></span></caption>
+          <thead>
+            <tr><th scope="col">目标</th><th scope="col">第一轮</th><th scope="col">第二轮</th><th scope="col">结论</th></tr>
+          </thead>
+          <tbody id="study-rows"></tbody>
+        </table>
+        <p id="study-warning" hidden></p>
+        <p>两轮比值均达到 1.05 且每轮至少 8 组更快才判本库领先。固定样本在预热进程内测量，不含读取文件、解析 JSON、生成路径及输出。修改上方输入不影响这份报告。</p>
+        <a href="https://github.com/midasilagan45-cyber/moon_jsonpath/blob/2972e2ff32e170f2e027de1c852054966f4f59cf/docs/prepared-field.md" target="_blank" rel="noopener noreferrer">Git 2972e2f · 原始数据与复算方法 ↗</a>
+      </div>
+    </details>
     <footer>
       <span>文档在浏览器内处理 · 大文件及流式日志请用 <a href="https://github.com/midasilagan45-cyber/moon_jsonpath/blob/main/docs/query-cli.md" target="_blank" rel="noopener noreferrer">命令行工具 ↗</a></span>
       <a href="https://github.com/midasilagan45-cyber/moon_jsonpath/blob/main/docs/browser-playground.md" target="_blank" rel="noopener noreferrer">执行限制与说明</a>

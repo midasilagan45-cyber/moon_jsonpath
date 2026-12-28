@@ -13,13 +13,13 @@ A zero-dependency MoonBit JSONPath engine with normalized paths, a JSON Lines CL
 
 [在线试用](https://midasilagan45-cyber.github.io/moon_jsonpath/) · [三组完整示例](docs/worked-examples.md) · [库接口](pkg.generated.mbti) · [CLI 选项](docs/query-cli.md) · [实测对照](#竞品与性能证据--comparative-evidence) · [验收清单](SUBMISSION_CHECKLIST.md)
 
-在[四端本地对照](docs/prepared-field.md)中，支付排障的直接查询有 **80/80** 组快于 MoonJSON 0.8.0，预编译后复用为 **80/80** 组。数据限于 Git 源码和仓库示例，Mooncakes 0.3.3 的结果单独列出。
+[查看四端实测](https://midasilagan45-cyber.github.io/moon_jsonpath/#example=payments&view=bench) · 支付日志的直接查询和预编译复用各有 **80/80** 组快于 MoonJSON 0.8.0。若每份日志都重新编译再查，只有 Wasm-GC 稳定领先。[测试方法与局限](docs/prepared-field.md)限定了 Git 版本和样本，Mooncakes 0.3.3 的结果单独列出。
 
 ## 快速开始 / Quick start
 
 ### 先在浏览器试用
 
-[打开实验台](https://midasilagan45-cyber.github.io/moon_jsonpath/)，点击两个同名商品下的路径，回查各自的原始节点。切换「支付排障」能看见第二行的空结果，再用「配置审计」区分布尔值和字符串。所有查询都在浏览器内执行。[三分钟操作指南](docs/browser-playground.md)
+[商品筛选](https://midasilagan45-cyber.github.io/moon_jsonpath/#example=locations)能回查两个同名商品的原始位置。[支付排障](https://midasilagan45-cyber.github.io/moon_jsonpath/#example=payments)展示三份日志逐行命中 1、0、2 条。[配置审计](https://midasilagan45-cyber.github.io/moon_jsonpath/#example=endpoints)区分布尔值和字符串。所有查询都在浏览器内执行。[三分钟操作指南](docs/browser-playground.md)
 
 ### 30 秒试一次查询
 

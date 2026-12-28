@@ -16,6 +16,14 @@
 
 输出模式支持节点、值、路径、首值、存在性和语法检查。按 Ctrl 或 ⌘ 加 Enter 执行。修改文档或表达式会取消旧查询并清空旧结果。语法检查只验证查询。更多示例保留图书价格、字段缺失与 null、正则筛选及重复索引。
 
+## 用支付示例读对照表
+
+[打开支付排障](https://midasilagan45-cyber.github.io/moon_jsonpath/#example=payments)先看三份输入的命中结果。展开「四端性能对照」或[直达支付报告](https://midasilagan45-cyber.github.io/moon_jsonpath/#example=payments&view=bench)，切换直接查询、预编译后复用和逐份编译再查。每行有两轮数据。以 JS 直接查询为例，第一轮的 2.091× 表示十组中 MoonJSON 耗时除以本库耗时的中位数，10/10 表示十组均由本库用时更短。第二轮用旧版 `3cbf8d6` 的同一程序做两次对照，配对中位比为 1.173，超出预定范围，因此保留测量波动提示。
+
+- 查询区的毫秒数是浏览器刚运行的结果。表内的数字来自 [Git 2972e2f 的固定实验](prepared-field.md)，使用同一批预设输入及表达式，比较只返回值的库调用。商品和配置默认展示节点，表内不计生成路径的成本。每张表内两轮用同一刻度，切换样本或调用方式时以标明的满格数值为准。
+- 选择上方三个主示例会同步对照样本。单独切换表格、改写表达式或输入不会让本地实测数据变成对新查询的测量。逐份编译的支付案例只有 Wasm-GC 达到领先门槛。
+- 直达链接仅在打开页面时识别 `#example=locations`、`#example=payments`、`#example=endpoints` 及各自追加的 `&view=bench`。直达报告时焦点落在报告标题，按 Tab 即可选择样本。无效片段回到商品示例。页面不从链接填入自定义查询或文档，不把编辑内容写回 URL，也不会在页面已打开后因片段变化覆盖草稿。
+
 ## 数据、输出与边界
 
 - 构建脚本从 `examples/` 读取三份原始输入，与命令行演示共用查询表达式。网页资产不包含这些用例的标准答案。
@@ -33,6 +41,6 @@ bash tools/build_browser_demo.sh
 python3 -m http.server 4173 --bind 127.0.0.1 --directory web
 ```
 
-打开 `http://127.0.0.1:4173/`。构建生成 `web/engine.mjs` 和 `web/samples.mjs`，执行[引擎契约](../tools/test_browser_demo.mjs)、[示例与 JSONL](../tools/test_browser_examples.mjs)及 [Worker 生命周期](../tools/test_browser_worker_lifecycle.mjs)测试。浏览器模块需要 HTTP(S) 服务。
+打开 `http://127.0.0.1:4173/`。构建生成 `web/engine.mjs` 和 `web/samples.mjs`，执行[引擎契约](../tools/test_browser_demo.mjs)、[示例与 JSONL](../tools/test_browser_examples.mjs)、[直达链接与对照表](../tools/test_browser_launch.mjs)及 [Worker 生命周期](../tools/test_browser_worker_lifecycle.mjs)测试。浏览器模块需要 HTTP(S) 服务。
 
 运行 `bash tools/stage_browser_demo.sh /path/to/new-output` 可在新目录暂存静态资产和许可证声明。SDK 不在默认目录时，可指定 `MOONBIT_CORE_DIR`。

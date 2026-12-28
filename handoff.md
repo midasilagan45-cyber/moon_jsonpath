@@ -88,3 +88,9 @@ bash tools/build_browser_demo.sh
 - [PR #23](https://github.com/midasilagan45-cyber/moon_jsonpath/pull/23) 通过八项检查，主分支为 [2972e2f](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/2972e2ff32e170f2e027de1c852054966f4f59cf)。三场景直接与预编译对照固定在该版，使用 `python3 tools/report_scenarios.py --prepared-study --check-source 2972e2f`。之后的输入清单包含更新的 CLI，不能用变更后的 HEAD 复核这个旧归档。
 - 当前 Git CLI 使用 [`--jsonl --mode matches`](docs/worked-examples.md) 直接输出每条命中。`values` 保留输入行号和空结果，`nodes` 可定位行内路径。运行 `python3 tools/check_examples.py --demo` 对照两种输出。已发布包仍为 0.3.3，未发布此选项。
 - 测试重点为一行的多个命中、无命中、故障顺序和退出码。Wasm-GC 仅支持内联输入，写失败时宿主可能中止。后续可用浏览器直接打开支付示例，保持输入本地处理。独立 OpenAPI 的单索引直接查询和逻辑或仍需要性能对照。
+
+## 2026-12-28 23:40 UTC+8 · 浏览器支付入口
+
+- [PR #24](https://github.com/midasilagan45-cyber/moon_jsonpath/pull/24) 已合入 [6329212](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/632921246ad7518af889e3f949dbe7615cd8c621)。[常规 CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52327694624) 与[完整验收](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52327762116)通过。四端本地常规各 301 项，扩展各 4,728 项，示例 58 项，Python 77 项。
+- [网页复现](docs/browser-playground.md)用 `bash tools/build_browser_demo.sh`。从固定实验生成对照表。只需运行 `python3 tools/report_scenarios.py --prepared-study` 即可复算。若核对构建输入，请在完整仓库注明 `--check-source 2972e2f`。线上展示用的固定版本不能用于声称后续实现已提速。
+- 后续重点是每份文档重新编译的支付查询。对照时保留直接查询、预编译后复用以及独立样本，并复核注册表覆盖、异常诊断、不同文档和查询对象重入。
