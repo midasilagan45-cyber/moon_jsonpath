@@ -1,4 +1,4 @@
-import { samples } from "./samples.mjs";
+import { samples, comparisons } from "./samples.mjs";
 
 const examples = {
   ...samples,
@@ -32,6 +32,75 @@ const tips = {
   union: "重复索引会产生重复结果，顺序保留。",
 };
 
+const sampleLabels = { locations: "商品筛选", payments: "支付排障", endpoints: "配置审计" };
+const targetLabels = { js: "JS", wasm: "Wasm", "wasm-gc": "Wasm-GC", native: "Native" };
+const modeLabels = { direct: "直接查询", prepared: "预编译后复用", first: "逐份编译再查" };
+const calls = {
+  direct: "每份文档直接调用 query_values 和 select，均传入表达式。",
+  prepared: "先调用 prepare_values 和 compile，只计重复执行的时间。",
+  first: "每份文档重新调用 prepare_values 和 compile，再执行一次，两步都计时。",
+};
+
+function installStudy(document, $, open) {
+  const sample = $("study-sample"), mode = $("study-mode");
+  mode.value = "direct";
+  sample.value = "locations";
+
+  function render() {
+    const key = sample.value, method = mode.value;
+    const data = comparisons[method + "-" + (key === "locations" ? "catalog" : key)];
+    const rows = Object.values(data);
+    const scale = Math.ceil(Math.max(...rows.flatMap(row => row.ratios.map(([r]) => Number(r)))));
+    const warnings = [];
+    $("study-scale").textContent = "当前表满格 " + scale + "×";
+    $("study-name").textContent = sampleLabels[key] + " · " + modeLabels[method] + " · 固定样本";
+    $("study-call").textContent = calls[method];
+    $("study-query").textContent = samples[key].query;
+    $("study-rows").replaceChildren();
+    let wins = 0, leads = 0;
+    for (const [target, row] of Object.entries(data)) {
+      const tr = document.createElement("tr");
+      const heading = document.createElement("th");
+      heading.scope = "row";
+      heading.textContent = targetLabels[target];
+      tr.append(heading);
+      for (const [ratio, count] of row.ratios) {
+        wins += count;
+        const cell = document.createElement("td");
+        const bar = document.createElement("meter");
+        bar.setAttribute("aria-hidden", "true");
+        bar.max = scale;
+        bar.value = Number(ratio);
+        const amount = document.createElement("b");
+        amount.textContent = ratio + "×";
+        const groups = document.createElement("span");
+        groups.textContent = count + "/10";
+        cell.append(amount, groups, bar);
+        tr.append(cell);
+      }
+      const verdict = document.createElement("td");
+      if (row.verdict === "Git") leads++;
+      verdict.textContent = { Git: "本库领先", MoonJSON: "对方领先", "—": "未决" }[row.verdict];
+      verdict.className = row.verdict === "Git" ? "lead" : "";
+      tr.append(verdict);
+      $("study-rows").append(tr);
+      if (row.aa) warnings.push(targetLabels[target] + "（" + row.aa.join(" / ") + "）");
+    }
+    $("study-score").textContent = leads + "/4 端本库领先 · " + wins + "/80 组更快";
+    $("study-warning").hidden = warnings.length === 0;
+    $("study-warning").textContent = warnings.length
+      ? "旧版 3cbf8d6 同一程序重复运行有波动 · " + warnings.join("、") + "。至少一轮比值超出 0.9–1.1，请留意测量噪声。"
+      : "";
+  }
+
+  for (const control of [sample, mode]) control.addEventListener("change", render);
+  $("study").open = open;
+  return key => {
+    if (Object.hasOwn(samples, key)) sample.value = key;
+    render();
+  };
+}
+
 function serialize(result) {
   if (result.exact !== undefined) return result.exact;
   if (result.jsonl) {
@@ -52,7 +121,7 @@ function display(value, card = false) {
   return JSON.stringify(value, null, 2);
 }
 
-export function startPlayground({ document, navigator, Worker, setTimeout, clearTimeout }) {
+export function startPlayground({ document, location, navigator, Worker, setTimeout, clearTimeout }) {
   const $ = id => document.getElementById(id);
   let active = null;
   let serial = 0;
@@ -265,6 +334,7 @@ export function startPlayground({ document, navigator, Worker, setTimeout, clear
   function load(name) {
     const item = examples[name];
     current = name;
+    updateStudy(name);
     previous = null;
     $("back").hidden = true;
     for (const key of Object.keys(samples)) $(key).setAttribute("aria-pressed", String(key === name));
@@ -330,7 +400,17 @@ export function startPlayground({ document, navigator, Worker, setTimeout, clear
       run();
     }
   });
-  load("locations");
+  // Resolve a fixed example once. Never read editor contents from URLs or
+  // overwrite a draft on a later fragment change.
+  const named = Object.keys(samples);
+  const report = named.find(key => location?.hash === `#example=${key}&view=bench`);
+  const initial = report ?? named.find(key => location?.hash === `#example=${key}`);
+  const updateStudy = installStudy(document, $, Boolean(report));
+  load(initial ?? "locations");
+  if (report) {
+    $("study-heading").focus({ preventScroll: true });
+    $("study").scrollIntoView({ block: "start" });
+  }
 }
 
 if (typeof window !== "undefined") startPlayground(window);
