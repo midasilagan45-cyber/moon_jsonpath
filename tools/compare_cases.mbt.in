@@ -1,0 +1,66 @@
+///|
+fn observed(values : Array[Json], paths : Array[Json], consistent : Bool) -> Json {
+  Json::object({
+    "values": Json::array(values),
+    "paths": Json::array(paths),
+    "consistent": Json::boolean(consistent),
+  })
+}
+
+///|
+fn own(selector : String, doc : Json, syntax_only : Bool) -> Json {
+  let q = @own.parse(selector) catch {
+    _ => return Json::string("rejected")
+  }
+  if syntax_only {
+    return Json::string("accepted")
+  }
+  let values = q.eval_values(doc)
+  let nodes = q.eval(doc)
+  let consistent = try {
+    values == nodes.map(fn(n) { n.value }) &&
+    values == @own.prepare_values(selector).eval_values(doc) &&
+    values == @own.query_values(selector, doc)
+  } catch {
+    _ => false
+  }
+  observed(
+    values,
+    nodes.map(fn(n) { Json::string(n.path.to_string()) }),
+    consistent,
+  )
+}
+
+///|
+fn peer(selector : String, doc : Json, syntax_only : Bool) -> Json {
+  let q = @peer.compile(selector[:]) catch {
+    _ => return Json::string("rejected")
+  }
+  if syntax_only {
+    return Json::string("accepted")
+  }
+  let values = q.select(doc)
+  let nodes = q.select_located(doc)
+  let consistent = try {
+    values == nodes.map(fn(n) { n.1 }) && values == @peer.select(doc, selector[:])
+  } catch {
+    _ => false
+  }
+  observed(values, nodes.map(fn(n) { Json::string(n.0) }), consistent)
+}
+
+///|
+fn run_case(id : Int32, syntax_only : Bool, query : String, document : String) -> Unit {
+  guard (try! @json.parse(query)) is Json::String(selector) else {
+    abort("malformed selector fixture")
+  }
+  let left = own(selector, try! @json.parse(document), syntax_only)
+  let right = peer(selector, try! @json.parse(document), syntax_only)
+  println(
+    Json::object({
+      "id": Json::number(id.to_double()),
+      "own": left,
+      "peer": right,
+    }).stringify(),
+  )
+}
