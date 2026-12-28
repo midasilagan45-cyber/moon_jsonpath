@@ -400,7 +400,11 @@ fn FilterSession::function_call(
   self.jobs.push(fn() {
     match self.registry.get(name) {
       None => self.deliver(FuncValue::Value(None), done)
-      Some(spec) => self.function_args(spec, args, 0, [], current, done)
+      Some(spec) =>
+        match try_stock_count(spec, args, self.root, current) {
+          Some(value) => self.deliver(value, done)
+          None => self.function_args(spec, args, 0, [], current, done)
+        }
     }
   })
 }

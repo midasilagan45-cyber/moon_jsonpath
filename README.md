@@ -28,7 +28,7 @@ moonx midasilagan45-cyber/jsonpath/cmd/query@0.3.2 \
 
 - [仓库验收清单](SUBMISSION_CHECKLIST.md)：九项工程要求、公开版本、实际 CI 和复现命令。
 - [Mooncakes 0.3.2](https://mooncakes.io/docs/midasilagan45-cyber/jsonpath@0.3.2) · [发行及匿名安装记录](docs/registry-release.md) · [标准合规 CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52198673245)，四后端各 4,680/4,680（含固定 RFC 9535 CTS 753/753）。
-- [竞品同口径对照](docs/full-rfc9535-comparison.md) · [真实任务、部署成本与复现包](docs/competitive-evidence-030.md)，[最新 0.3.2 真实全值对照](docs/tokenizer-common-tail.md#real-world-full-selection-comparison)，明确保留当前未领先的工作负载。
+- [竞品同口径对照](docs/full-rfc9535-comparison.md) · [真实任务、部署成本与复现包](docs/competitive-evidence-030.md)，[0.3.2 真实全值对照](docs/tokenizer-common-tail.md#real-world-full-selection-comparison) · [Kubernetes OpenAPI 投影数据四端对照](docs/openapi-real-comparison-032.md) · [count 与 Unicode 类别实现优化及复现](docs/count-category-optimization.md)，明确保留当前未领先的工作负载。
 
 也可使用 `mkdir -p ./jsonpath-bin && moon install --bin "$PWD/jsonpath-bin" midasilagan45-cyber/jsonpath/cmd/query@0.3.2` 安装本地 Native 命令行工具（Linux 实测）。[无仓库安装、文件权限及独立验证](docs/registry-cli-install.md)。
 
