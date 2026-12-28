@@ -55,7 +55,7 @@
 
 ```sh
 moon view midasilagan45-cyber/jsonpath --json
-moon add midasilagan45-cyber/jsonpath@0.3.0
+moon add midasilagan45-cyber/jsonpath@0.3.1
 ```
 
 在 `moon.pkg` 导入：
@@ -140,3 +140,11 @@ moon run --target native --frozen .
 - 已提交快照的完整本地验收 35/35 步通过，四端各 4677/4677；CLI 247/247、JSONL 148/148、词法 55/55、文档数字 630/630、输出交付 50/50、跨块 I/O 168/168。独立消费者及审计应用四端 check/run 成功。完整固定 CTS 另行核对新准备接口四端各 753/753。
 - 实际在新的无登录凭据 HOME 执行 `moon add midasilagan45-cyber/jsonpath@0.3.0`，无本地 workspace。匿名下载 ZIP 与 SHA 一致；四端实际严格 check/run 输出 `PREPARED_CONSUMER_SMOKE_OK`。另实际运行 `moonx midasilagan45-cyber/jsonpath/cmd/query@0.3.0`，并安装 Native `query` 可执行文件，均返回预期规范化路径及值。
 - 发布 ZIP 内 README 保留构建时的候选状态及旧稳定版说明；以上公开注册表回执及仓库最新 README 为更新后的正式发行信息。测试结果不代表赛事认证或官方评分。
+
+## 0.3.1 · Deduplicated Unicode category pages
+
+- 公开发布：2026-12-28 08:12:42（北京时间），HTTP 200；新无凭据环境匿名查询最新版本 0.3.1、未撤回，历史 12 个发行版均保留。发行源码 [d51d8b1](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/d51d8b1a339ca08ce2960aa00b5dcd9f7fb437df)；[PR #6](https://github.com/midasilagan45-cyber/moon_jsonpath/pull/6) 八项成功，[主分支 CI #99](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52192980749) 四端成功。
+- Mooncakes 上载 ZIP 936,308 字节、307 成员，SHA-256 `d6c43452ff7c6b79d46eb61b0b18d85636627bc87dd53447f58952d15295ad93`；匿名下载缓存 ZIP 与注册表摘要完全一致，全部 307 个文件逐字节一致。
+- 同一发行源码完整本地验收 35/35 步，四端各 4677/4677（含标准 CTS 753/753）；CLI247、JSON Lines148、lexer55、numeric630、output50、I/O168 均通过。
+- 新无凭据 HOME 执行 `moon add midasilagan45-cyber/jsonpath@0.3.1`，独立消费者四端运行实际输出 `UNICODE_031_CONSUMER_SMOKE_OK`，检查 Prepared 查询复用、规范化路径与多文字系统类别；匿名 `moonx` 与 Native 安装的 CLI 返回真实预期路径及值。
+- [Unicode 表去重的实测证据](unicode-page-dedup.md)：生成表与固定 UCD 全码点一致，公开 API 不变；四后端最小编译产物变小，不宣称所有负载或发行 ZIP 均领先竞品。
