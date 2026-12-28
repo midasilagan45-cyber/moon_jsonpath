@@ -180,7 +180,7 @@ let letters = re.full_match("हिन्दी") // false: vowel signs are mark
 
 **核心验证证据（0.3.0 源码）**：固定上游 RFC 9535 JSONPath CTS 四端各 753/753；独立生成测试与常规测试完整矩阵各 4677/4677；[0.2.4 四端基准](docs/four-target-benchmark.md)；[匿名安装与发行记录](docs/registry-release.md)。这些是可复现的测试结果，不是认证或赛事评分。
 
-**公开 API 对照（0.2.6 / MoonJSON 0.5.2、0.7.0）**：相同 SDK、独立合成数据及 63 个查询用例，三发行版四端均通过；本库另外验证规范化位置。Native 5,000 条日志的已编译 ERROR 过滤查询，配对耗时比中位数 3.80×，独立复测 3.25×（共享主机有波动）；重复索引联合及部分普通全值查询则慢于对照库。参见[完整对照、边界及可复现代码](docs/public-api-comparison.md)。另有 [0.2.8 与 MoonJSON 0.7.0 同口径复测](docs/public-api-comparison.md#028-vs-moonjson-070-exact-release-follow-up-2026-12-27)，全部原始记录和慢项都保留。
+**公开 API 对照（0.2.6 / MoonJSON 0.5.2、0.7.0）**：相同 SDK、独立合成数据及 63 个查询用例，三发行版四端均通过；本库另外验证规范化位置。Native 5,000 条日志的已编译 ERROR 过滤查询，配对耗时比中位数 3.80×，独立复测 3.25×（共享主机有波动）；重复索引联合及部分普通全值查询则慢于对照库。参见[完整对照、边界及可复现代码](docs/public-api-comparison.md)。新增 [Unicode 两级类别表去重](docs/unicode-page-dedup.md)：保持 Unicode 17 与公开 API，独立分类验证、实际产物体积和双轮性能结果。另有 [0.2.8 与 MoonJSON 0.7.0 同口径复测](docs/public-api-comparison.md#028-vs-moonjson-070-exact-release-follow-up-2026-12-27)，全部原始记录和慢项都保留。
 
 **完整标准测试集对照（0.2.8 / MoonJSON 0.7.0）**：同一固定上游 RFC 9535 CTS 全部753例，两份准确发行包四端逐项验证，本库均753/753（含值和规范化路径），对照库均745/753（值与非法语法拒绝）。[八项可复现差异、原始结果及复现下载](docs/full-rfc9535-comparison.md)。此结果仅衡量当前JSONPath接口的标准合规性。
 
