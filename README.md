@@ -15,6 +15,10 @@ A zero-dependency MoonBit JSONPath engine with normalized paths, a JSON Lines CL
 
 ## 快速开始 / Quick start
 
+### 先在浏览器试用
+
+[打开实验台](https://midasilagan45-cyber.github.io/moon_jsonpath/)，点击两个同名商品下的路径，回查各自的原始节点。切换「支付排障」能看见第二行的空结果，再用「配置审计」区分布尔值和字符串。所有查询都在浏览器内执行。[三分钟操作指南](docs/browser-playground.md)
+
 ### 30 秒试一次查询
 
 安装 [MoonBit SDK](https://www.moonbitlang.com/download/) 后，在 Bash 中运行已发布的 CLI。首次运行可能需要联网下载公开包，无需账号。
@@ -188,7 +192,9 @@ let letters = re.full_match("हिन्दी") // false: vowel signs are mark
 
 ## 验证 / Verification
 
-以下是 Mooncakes 0.3.3 对应发行源码的历史记录。当前主线新增回归，详见[实验记录](experiments.md)。2026-12-28 在固定 SDK `moon 0.1.20261218`、`moonc v1.0.0-rc3+59b6157b9` 的 Linux 环境实测：
+[主线完整矩阵](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52253755787)在 `3d7c329` 上四端各 4,695/4,695，含新增的回调截短回归。[三场景 CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52255318065)在 `9e67a23` 上逐端运行真实 CLI 和独立正则示例。详见[实验记录](experiments.md)。
+
+以下是 Mooncakes 0.3.3 对应发行源码的历史记录。2026-12-28 在固定 SDK `moon 0.1.20261218`、`moonc v1.0.0-rc3+59b6157b9` 的 Linux 环境实测：
 
 | 测试 | JS | Wasm | Wasm-GC | Native |
 | --- | ---: | ---: | ---: | ---: |

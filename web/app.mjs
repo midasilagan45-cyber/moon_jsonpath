@@ -1,34 +1,336 @@
-const $=id=>document.getElementById(id);
-const examples={
- store:{document:{store:{book:[{title:"Systems",price:9.5},{title:"Networks",price:28},{title:"Databases",price:12}]}},query:"$.store.book[?@.price < 15].title",mode:"nodes"},
- config:{document:{services:[{id:"api",owner:"team-a"},{id:"worker",owner:null},{id:"legacy"}]},query:"$.services[?@.owner == null].id",mode:"nodes"},
- logs:{document:[{level:"INFO",message:"ready"},{level:"ERROR",message:"disk full"},{level:"WARN",message:"slow"}],query:"$[?match(@.level, 'ERROR|WARN')].message",mode:"nodes"},
- union:{document:{events:[{id:"A"},{id:"B"},{id:"C"},{id:"D"},{id:"E"}]},query:"$.events[4,0,4,-1].id",mode:"nodes"}
+import { samples } from "./samples.mjs";
+
+const examples = {
+  ...samples,
+  store: {
+    document: { store: { book: [
+      { title: "Systems", price: 9.5 }, { title: "Networks", price: 28 }, { title: "Databases", price: 12 },
+    ] } },
+    query: "$.store.book[?@.price < 15].title",
+  },
+  config: {
+    document: { services: [{ id: "api", owner: "team-a" }, { id: "worker", owner: null }, { id: "legacy" }] },
+    query: "$.services[?@.owner == null].id",
+  },
+  logs: {
+    document: [
+      { level: "INFO", message: "ready" },
+      { level: "ERROR", message: "disk full" },
+      { level: "WARN", message: "slow" },
+    ],
+    query: "$[?match(@.level, 'ERROR|WARN')].message",
+  },
+  union: { document: { events: ["A", "B", "C", "D", "E"].map(id => ({ id })) }, query: "$.events[4,0,4,-1].id" },
 };
-let active=null,serial=0,output="";
-function status(message,error=false){$("status").textContent=message;$("status").className=error?"error":"";}
-function finish(ticket,result,elapsed){if(active?.ticket!==ticket)return;clearTimeout(active.timer);active.worker.terminate();active=null;$("run").disabled=false;output=JSON.stringify(result.ok?result.result:result.error,null,2);$("output").textContent=output;$("metrics").textContent=result.ok?`${result.count} · ${elapsed.toFixed(2)} ms`:"执行失败";status(result.ok?"查询完成":"错误："+result.error.kind,!result.ok);$("copy").disabled=false;}
-function run(){
- if(active){clearTimeout(active.timer);active.worker.terminate();active=null;}
- const query=$("query").value,doc=$("document").value,mode=$("mode").value;
- output="";$("output").textContent="";$("copy").disabled=true;$("run").disabled=false;
- if(query.length>1024||doc.length>65536){$("metrics").textContent="执行失败";status("超过演示输入限制",true);return;}
- let worker;try{worker=new Worker("./worker.mjs",{type:"module"});}catch(e){$("metrics").textContent="执行失败";status("无法启动引擎："+e.message,true);return;}
- const ticket=++serial;
- active={worker,ticket,phase:"loading",timer:setTimeout(()=>finish(ticket,{ok:false,error:{kind:"engine_load_timeout",message:"引擎资源加载超时；请检查网络后重试。"}},0),20000)};
- $("run").disabled=true;$("copy").disabled=true;$("metrics").textContent="加载中";status("正在加载 MoonBit 引擎…");
- worker.onmessage=({data})=>{
-  if(active?.ticket!==ticket)return;
-  if(data.kind==="ready"&&active.phase==="loading"){
-   clearTimeout(active.timer);active.phase="running";
-   active.timer=setTimeout(()=>finish(ticket,{ok:false,error:{kind:"timeout",message:"演示执行超时，已停止；请缩小输入或查询范围。"}},0),3000);
-   $("metrics").textContent="运行中";status("正在本地执行 MoonBit 引擎…");
-   worker.postMessage({id:ticket,document:doc,query,mode});return;
+const tips = {
+  locations: "价格低于 100 且有库存。点击路径，分别回查两个同名商品。",
+  payments: "只保留支付服务的 ERROR 记录。第二行的 repay-api 不满足整串匹配。",
+  endpoints: "只匹配布尔值 false。字符串、空值和缺少 tls 的配置都不会命中。",
+  store: "将价格上限改为 30，观察命中数量变化。",
+  config: "字段缺失和 JSON null 有不同的含义。",
+  logs: "使用 I-Regexp 同时匹配 ERROR 与 WARN。",
+  union: "重复索引会产生重复结果，顺序保留。",
+};
+
+function serialize(result) {
+  if (result.exact !== undefined) return result.exact;
+  if (result.jsonl) {
+    return result.result.map(row => JSON.stringify(row) + "\n").join("");
   }
-  if(active.phase==="running"&&data.id===ticket)finish(ticket,data.result,data.elapsed);
- };
- worker.onerror=()=>finish(ticket,{ok:false,error:{kind:"engine_load",message:"引擎初始化或执行失败；请确认示例通过 HTTP(S) 打开。"}},0);
+  return display(result.ok ? result.result : result.error);
 }
 
-function load(){const e=examples[$("example").value];$("document").value=JSON.stringify(e.document,null,2);$("query").value=e.query;$("mode").value=e.mode;run();}
-$("load").addEventListener("click",load);$("run").addEventListener("click",run);$("copy").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(output);status("已复制结果");}catch{status("无法操作剪贴板，请手动选择结果复制。",true);}});document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Enter"){e.preventDefault();run();}});load();
+// Limit expansion before allocating indentation. Each structural character
+// adds at most one newline and two spaces per open container. Counting even
+// brackets in strings is conservative. Card inputs total at most 32768 units.
+function display(value, card = false) {
+  const compact = JSON.stringify(value);
+  if (compact.length > 16384) return compact;
+  const opens = compact.match(/[\[{]/g)?.length ?? 0;
+  const budget = card ? 8 * compact.length : 262144;
+  if ((2 + 2 * opens) * compact.length > budget) return compact;
+  return JSON.stringify(value, null, 2);
+}
+
+export function startPlayground({ document, navigator, Worker, setTimeout, clearTimeout }) {
+  const $ = id => document.getElementById(id);
+  let active = null;
+  let serial = 0;
+  let current = "locations";
+  let previous = null;
+  let output = "";
+  let resultVersion = 0;
+
+  function status(message, error = false) {
+    $("status").textContent = message;
+    $("status").className = error ? "error" : "";
+  }
+
+  function input() {
+    return {
+      document: $("document").value, query: $("query").value,
+      mode: $("mode").value, format: $("format").value,
+    };
+  }
+
+  function fill(data) {
+    $("document").value = data.document;
+    $("query").value = data.query;
+    $("mode").value = data.mode;
+    $("format").value = data.format;
+    $("document").scrollTop = 0;
+    $("query").scrollTop = 0;
+  }
+
+  function clearResult() {
+    resultVersion++;
+    output = "";
+    $("output").textContent = "";
+    $("output").hidden = true;
+    $("items").replaceChildren();
+    $("items").hidden = false;
+    $("locate").hidden = true;
+    $("locate").onclick = null;
+    $("copy").disabled = true;
+    $("view").disabled = true;
+    $("view").hidden = true;
+    $("view").textContent = "原始输出";
+  }
+
+  function stop() {
+    if (active) {
+      clearTimeout(active.timer);
+      active.worker.terminate();
+      active = null;
+    }
+    $("run").disabled = false;
+  }
+
+  function selectPath(path, line) {
+    const source = input();
+    previous ??= { ...source, file: $("filename").textContent, tip: $("tip").textContent };
+    $("back").hidden = false;
+    if (line !== undefined) {
+      source.document = source.document.split("\n")[line - 1];
+      $("filename").textContent = "原始第 " + line + " 行";
+    }
+    fill({ ...source, query: path, format: "json", mode: "nodes" });
+    $("tip").textContent = "正在按规范化路径回查。返回上次查询可查看全部匹配。";
+    run();
+  }
+
+  function append(parent, tag, value, className = "") {
+    const el = document.createElement(tag);
+    el.className = className;
+    el.textContent = value;
+    parent.append(el);
+    return el;
+  }
+
+  function drawMatches(parent, nodes, mode, line) {
+    if (!nodes.length) append(parent, "p", "没有匹配的节点", "empty");
+    for (const [index, node] of nodes.entries()) {
+      const path = mode === "nodes" ? node.path : node;
+      const hit = append(parent, "div", "", "hit");
+      append(hit, "strong", "MATCH " + String(index + 1).padStart(2, "0"));
+      if (mode === "nodes") append(hit, "pre", display(node.value, true));
+      const link = append(hit, "button", path, "path");
+      link.type = "button";
+      link.title = "只查询这个位置";
+      if (path.length > 1024) {
+        link.disabled = true;
+        link.title = "路径超过演示查询长度限制";
+      } else {
+        link.addEventListener("click", () => selectPath(path, line));
+      }
+    }
+  }
+
+  function draw(result) {
+    output = serialize(result);
+    $("output").textContent = output;
+    $("copy").disabled = output.length === 0;
+    const nodes = result.mode === "nodes" || result.mode === "paths";
+    const canPreview = result.ok && result.exact === undefined && (nodes || result.jsonl) && result.count <= 100 &&
+      output.length <= 32768 && (!result.jsonl || result.result.length <= 100);
+    $("output").hidden = canPreview;
+    $("items").hidden = !canPreview;
+    $("view").disabled = !canPreview;
+    $("view").hidden = !canPreview;
+    if (!canPreview) return;
+    if (!result.jsonl) {
+      drawMatches($("items"), result.result, result.mode);
+      return;
+    }
+    if (!result.result.length) append($("items"), "p", "输入为空，没有记录", "empty");
+    for (const row of result.result) {
+      const block = append($("items"), "div", "", "record");
+      append(block, "strong", "第 " + row.line + " 行");
+      if (nodes) {
+        drawMatches(block, row.result, result.mode, row.line);
+      } else if (result.mode === "values") {
+        if (!row.result.length) append(block, "p", "没有匹配的节点", "empty");
+        for (const value of row.result) append(block, "pre", JSON.stringify(value));
+      } else {
+        append(block, "pre", JSON.stringify(row.result));
+      }
+    }
+  }
+
+  function showError(error) {
+    const row = error.line;
+    const position = error.kind === "query" && / at (\d+):/.exec(error.message);
+    const prefix = row ? "第 " + row + " 行 · " : "";
+    status(prefix + "错误 · " + error.kind, true);
+    if (!row && !position) return;
+    $("locate").hidden = false;
+    $("locate").onclick = () => {
+      const target = row ? $("document") : $("query");
+      let from, to;
+      if (row) {
+        const lines = target.value.split("\n");
+        from = lines.slice(0, row - 1).reduce((sum, text) => sum + text.length + 1, 0);
+        to = from + lines[row - 1].length;
+      } else {
+        // Engine offsets count Unicode scalars. DOM offsets count UTF-16 units.
+        const chars = Array.from(target.value);
+        const offset = Number(position[1]);
+        from = chars.slice(0, offset).join("").length;
+        to = from + (chars[offset]?.length ?? 0);
+      }
+      target.focus();
+      target.setSelectionRange(from, to);
+    };
+  }
+
+  function finish(ticket, result, elapsed) {
+    if (active?.ticket !== ticket) return;
+    stop();
+    draw(result);
+    if (result.ok) {
+      const rows = result.jsonl ? result.result.length + " 行 · " : "";
+      let matches = result.count + " 个匹配";
+      if (result.mode === "check") matches = "语法有效";
+      if (result.mode === "first" || result.mode === "exists") {
+        matches = result.jsonl ? result.count + " 行有匹配" : result.count ? "有匹配" : "无匹配";
+      }
+      $("metrics").textContent = rows + matches + " · " + elapsed.toFixed(2) + " ms";
+      status(result.exact === undefined ? "查询完成" : "查询完成，已保留引擎输出原文");
+    } else {
+      $("metrics").textContent = "执行失败";
+      showError(result.error);
+    }
+  }
+
+  function run() {
+    stop();
+    clearResult();
+    const request = input();
+    if (request.query.length > 1024 || request.document.length > 65536) {
+      $("metrics").textContent = "执行失败";
+      status("超过演示输入限制", true);
+      return;
+    }
+    let worker;
+    try {
+      worker = new Worker("./worker.mjs", { type: "module" });
+    } catch (e) {
+      $("metrics").textContent = "执行失败";
+      status("无法启动引擎 · " + e.message, true);
+      return;
+    }
+    const ticket = ++serial;
+    const fail = (kind, message) => finish(ticket, { ok: false, error: { kind, message } }, 0);
+    active = { worker, ticket, phase: "loading",
+      timer: setTimeout(() => fail("engine_load_timeout", "引擎资源加载超时，请检查网络并重试。"), 20000) };
+    $("run").disabled = true;
+    $("metrics").textContent = "加载中";
+    status("正在加载 MoonBit 引擎…");
+    worker.onmessage = ({ data }) => {
+      if (active?.ticket !== ticket) return;
+      if (data.kind === "ready" && active.phase === "loading") {
+        clearTimeout(active.timer);
+        active.phase = "running";
+        active.timer = setTimeout(() => fail("timeout", "运行超时，请缩小输入或查询范围。"), 3000);
+        $("metrics").textContent = "运行中";
+        status("正在本地执行 MoonBit 引擎…");
+        worker.postMessage({ id: ticket, ...request });
+        return;
+      }
+      if (active.phase === "running" && data.id === ticket) finish(ticket, data.result, data.elapsed);
+    };
+    worker.onerror = () => fail("engine_load", "引擎初始化或运行失败，请使用 HTTP(S) 打开页面。");
+  }
+
+  function load(name) {
+    const item = examples[name];
+    current = name;
+    previous = null;
+    $("back").hidden = true;
+    for (const key of Object.keys(samples)) $(key).setAttribute("aria-pressed", String(key === name));
+    $("example").value = Object.hasOwn(samples, name) ? "" : name;
+    $("filename").textContent = item.file || "示例文档";
+    $("tip").textContent = tips[name];
+    fill({ ...item, document: typeof item.document === "string" ? item.document : JSON.stringify(item.document, null, 2),
+      format: item.format || "json", mode: item.mode || "nodes" });
+    run();
+  }
+
+  function edited() {
+    stop();
+    clearResult();
+    $("tip").textContent = "按 Ctrl / ⌘ + Enter 执行，或点击执行查询。";
+    $("metrics").textContent = "待执行";
+    status("输入已修改");
+  }
+
+  for (const key of Object.keys(samples)) $(key).addEventListener("click", () => load(key));
+  $("example").addEventListener("change", () => {
+    if ($("example").value) load($("example").value);
+  });
+  $("load").addEventListener("click", () => load(current));
+  $("back").addEventListener("click", () => {
+    if (!previous) return;
+    fill(previous);
+    $("filename").textContent = previous.file;
+    $("tip").textContent = previous.tip;
+    previous = null;
+    $("back").hidden = true;
+    run();
+  });
+  $("document").addEventListener("input", () => {
+    $("filename").textContent = "自定义文档";
+    edited();
+  });
+  $("query").addEventListener("input", edited);
+  $("mode").addEventListener("change", run);
+  $("format").addEventListener("change", () => { edited(); run(); });
+  $("run").addEventListener("click", run);
+  $("view").addEventListener("click", () => {
+    const raw = $("output").hidden;
+    $("items").hidden = raw;
+    $("output").hidden = !raw;
+    $("view").textContent = raw ? "查看卡片" : "原始输出";
+  });
+  $("copy").addEventListener("click", async () => {
+    const version = resultVersion;
+    try {
+      await navigator.clipboard.writeText(output);
+      if (version === resultVersion) status("已复制结果");
+    } catch {
+      if (version === resultVersion) {
+        if ($("output").hidden) $("view").click();
+        status("无法访问剪贴板，请手动选择并复制。", true);
+      }
+    }
+  });
+  document.addEventListener("keydown", e => {
+    if (!e.isComposing && (e.ctrlKey || e.metaKey) && e.key === "Enter") {
+      e.preventDefault();
+      run();
+    }
+  });
+  load("locations");
+}
+
+if (typeof window !== "undefined") startPlayground(window);

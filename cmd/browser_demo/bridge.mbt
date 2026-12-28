@@ -10,12 +10,21 @@ fn failure(kind : String, message : String) -> String {
 }
 
 ///|
-fn success(mode : String, result : Json, count : Int32) -> String {
+fn success(
+  mode : String,
+  result : Json,
+  count : Int32,
+  as_text : Bool,
+) -> String {
   Json::object({
     "ok": Json::boolean(true),
     "mode": Json::string(mode),
     "count": Json::number(count.to_double()),
-    "result": result,
+    "result": if as_text {
+      Json::string(result.stringify())
+    } else {
+      result
+    },
   }).stringify()
 }
 
@@ -106,6 +115,28 @@ fn bounded_output(
 /// public MoonBit library and runs in a dedicated worker in the browser.
 #export_name("run_jsonpath")
 pub fn run_jsonpath(document : String, text : String, mode : String) -> String {
+  run_query(document, text, mode, false)
+}
+
+///|
+// Keep the original export intact. The preview also needs the serialized
+// result so that JS Number conversion cannot silently change selected values.
+#export_name("run_jsonpath_text")
+pub fn run_jsonpath_text(
+  document : String,
+  text : String,
+  mode : String,
+) -> String {
+  run_query(document, text, mode, true)
+}
+
+///|
+fn run_query(
+  document : String,
+  text : String,
+  mode : String,
+  as_text : Bool,
+) -> String {
   if text.length() > 1024 || document.length() > 65536 {
     return failure("demo_limit", "Input exceeds the browser demo limit.")
   }
@@ -113,7 +144,7 @@ pub fn run_jsonpath(document : String, text : String, mode : String) -> String {
     e => return failure("query", Show::to_string(e))
   }
   if mode == "check" {
-    return success(mode, Json::boolean(true), 1)
+    return success(mode, Json::boolean(true), 1, as_text)
   }
   let root = @json.parse(document) catch {
     e => return failure("json", Show::to_string(e))
@@ -168,7 +199,7 @@ pub fn run_jsonpath(document : String, text : String, mode : String) -> String {
     }
     _ => return failure("mode", "Unknown result mode.")
   }
-  let response = success(mode, result, count)
+  let response = success(mode, result, count, as_text)
   if response.length() > 262144 {
     failure("demo_limit", "The result is too large to display.")
   } else {
