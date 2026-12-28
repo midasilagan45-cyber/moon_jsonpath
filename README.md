@@ -13,10 +13,10 @@ A MoonBit JSONPath library using the standard `Json` type, with a standalone I-R
 
 ## 快速开始 / Quick start
 
-**一条命令试用**：无需克隆仓库、无需 Mooncakes 账号；安装 [MoonBit SDK](https://www.moonbitlang.com/download/) 后运行下面的已核验 0.3.1 预编译命令行。最新 0.3.2 的库安装和 Native CLI 安装也已核验（见下方）。实测 SDK 为 `moonc v1.0.0-rc3+59b6157b9`、`moon 0.1.20261218`（Linux）。
+**一条命令试用**：无需克隆仓库、无需 Mooncakes 账号；安装 [MoonBit SDK](https://www.moonbitlang.com/download/) 后运行下面的已核验 0.3.2 预编译命令行。库安装和 Native CLI 安装亦已核验（见下方）。实测 SDK 为 `moonc v1.0.0-rc3+59b6157b9`、`moon 0.1.20261218`（Linux）。
 
 ```sh
-moonx midasilagan45-cyber/jsonpath/cmd/query@0.3.1 \
+moonx midasilagan45-cyber/jsonpath/cmd/query@0.3.2 \
   --query '$[?@.level=="ERROR"].message' \
   --json '[{"level":"INFO","message":"ready"},{"level":"ERROR","message":"failed"}]' --mode nodes
 # [{"path":"$[1]['message']","value":"failed"}]
