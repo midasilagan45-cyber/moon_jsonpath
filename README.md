@@ -171,6 +171,19 @@ let letters = re.full_match("हिन्दी") // false: vowel signs are mark
 
 ## 竞品与性能证据 / Comparative evidence
 
+### 主线 JS 已编译查询
+
+提取公开锁文件和 OpenAPI 中被查询的字段。三个实现都使用相同的字段投影和 SDK，核对输出后再计时。下表为四轮配对耗时比的范围，取对照耗时除以本次主线候选耗时，大于 1 表示本库更快。比较对象为改动前的 `9e67a23` 和 MoonJSON 0.8.0。此项优化尚未进入 Mooncakes 0.3.3。
+
+| 实际任务 | 结果数 | 改动前 ÷ 主线 | MoonJSON ÷ 主线 |
+|---|---:|---:|---:|
+| TypeScript 常见依赖版本 | 26 | 1.75–1.90× | 3.40–3.86× |
+| TypeScript 罕见依赖版本 | 1 | 1.90–1.98× | 3.30–3.47× |
+| Kubernetes 数组字段引用 | 324 | 1.49–1.72× | 3.67–4.23× |
+| 常见版本，反转两个判断 | 26 | 0.96–1.01× | 2.48–2.67× |
+
+JS 最小普通消费者增加 3,561 字节。反转判断后没有稳定提速。Linux 或 WSL2 下，在完整克隆中执行 `python3 tools/bench_filters.py --suite all --out ../filter-run`。见[13 个任务、计时边界、未领先项与原始数据](docs/js-conjunction.md)。
+
 <details>
 <summary>历史发行版的完整对照、未领先项与复现材料</summary>
 

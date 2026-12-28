@@ -1,0 +1,80 @@
+///|
+fn tally(values : Array[Json]) -> Map[String, Int32] {
+  let counts : Map[String, Int32] = Map([])
+  for v in values {
+    let key = v.stringify()
+    counts[key] = counts.get(key).unwrap_or(0) + 1
+  }
+  counts
+}
+
+///|
+fn same_values(
+  a : Array[Json],
+  want : Map[String, Int32],
+  count : Int32,
+) -> Bool {
+  if a.length() != count {
+    return false
+  }
+  let actual = tally(a)
+  if actual.length() != want.length() {
+    return false
+  }
+  for k, v in want {
+    if actual.get(k) != Some(v) {
+      return false
+    }
+  }
+  true
+}
+
+///|
+fn main {
+  let kind = @env.get_env_var("CONTROL_CASE").unwrap_or("all_ops")
+  guard load_inputs() is Json::Object(data) else { abort("fixture") }
+  let doc = data["doc"]
+  guard data["cases"] is Json::Array(cases) else { abort("cases") }
+  let mut chosen : (String, Array[Json])? = None
+  for c in cases {
+    guard c
+      is Json::Array([Json::String(k), Json::String(q), Json::Array(want)]) else {
+      abort("case")
+    }
+    if k == kind {
+      chosen = Some((q, want))
+      break
+    }
+  }
+  guard chosen is Some((path, want)) else { abort("case not found") }
+  let q = compile_projection(path)
+  let expected = tally(want)
+  guard q(doc) == want else { abort("independent ordered values") }
+  guard same_values(q(doc), expected, want.length()) else {
+    abort("wrong independent full-value multiset")
+  }
+  if @env.get_env_var("SMOKE").unwrap_or("") == "1" {
+    println("OK,\{kind},\{want.length()}")
+    return
+  }
+  let reps = if kind == "pod_type" { 150000 } else { __REPS__ }
+  let sink = @bench.Bench()
+  for _ in 0..<10 {
+    sink.keep(q(doc))
+  }
+  let mut result : Array[Json] = []
+  let mut count = 0
+  let t = @bench.monotonic_clock_start()
+  for _ in 0..<reps {
+    result = q(doc)
+    count += result.length()
+    sink.keep(result)
+  }
+  let wall = @bench.monotonic_clock_end(t)
+  guard result == want && same_values(result, expected, want.length()) &&
+    count == reps * want.length() &&
+    wall > 0.0 else {
+    abort("after")
+  }
+  println("\{kind},\{reps},\{count},\{wall/reps.to_double()}")
+}
