@@ -2,6 +2,7 @@
 // The category codes are the fixed order in make_unicode_table.py. Mask
 // construction is independent of the scalar lookup, so one classification
 // can answer any number of positive/negative predicates.
+#cfg(target="js")
 fn unicode_category_mask(name : String) -> Int32 {
   match name {
     "L" => 0x1f
@@ -42,6 +43,53 @@ fn unicode_category_mask(name : String) -> Int32 {
     "Cn" => 1 << 28
     // General-category Cs is deliberately not an I-Regexp category name.
     _ => 0
+  }
+}
+
+///|
+// Columns a..z, rows L, M, N, P, Z, S, C. Nonzero is the fixed
+// generator's category bit index plus one. Zero rejects unknown names;
+// The Cs name is excluded by RFC 9485; major C retains reserved bit 29.
+#cfg(not(target="js"))
+let category_name_codes : Bytes = b"\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x02\x04\x00\x05\x00\x00\x00\x00\x03\x01\x00\x00\x00\x00\x00\x00\x00\x07\x00\x08\x00\x00\x00\x00\x00\x00\x00\x00\x06\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x09\x00\x00\x00\x00\x00\x00\x00\x0a\x00\x00\x0b\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x0c\x0d\x0f\x11\x00\x00\x10\x00\x00\x00\x00\x00\x12\x00\x00\x00\x0e\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x14\x00\x00\x00\x15\x00\x00\x13\x00\x00\x00\x00\x00\x00\x00\x00\x00\x17\x00\x00\x00\x00\x00\x00\x00\x18\x00\x16\x00\x19\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x1a\x00\x00\x1b\x00\x00\x00\x00\x00\x00\x00\x1d\x1c\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"
+
+///|
+#cfg(not(target="js"))
+fn unicode_category_mask(name : String) -> Int32 {
+  let n = name.length()
+  if n != 1 && n != 2 {
+    return 0
+  }
+  let row = match name[0].to_int() {
+    76 => 0
+    77 => 1
+    78 => 2
+    80 => 3
+    90 => 4
+    83 => 5
+    67 => 6
+    _ => return 0
+  }
+  if n == 1 {
+    return match row {
+      0 => 0x1f
+      1 => 0xe0
+      2 => 0x700
+      3 => 0x3f800
+      4 => 0x1c0000
+      5 => 0x1e00000
+      _ => 0x3e000000
+    }
+  }
+  let column = name[1].to_int() - 97
+  if column < 0 || column >= 26 {
+    return 0
+  }
+  let code = category_name_codes[row * 26 + column].to_int()
+  if code == 0 {
+    0
+  } else {
+    1 << (code - 1)
   }
 }
 
