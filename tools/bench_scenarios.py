@@ -16,7 +16,8 @@ from compare_releases import TARGETS, scenarios
 
 REVISION = "86ce61f92bd7022bbe99781b586b6c78f1d06eae"
 SHORT_MATCH = "930de152a13bef801ae029055b4cd30048503228"
-GIT_CONTROLS = {rev[:7]: rev for rev in (REVISION, SHORT_MATCH)}
+FIELD_FILTER = "f1441bbddf1c251d9a3b8523388f9f9a1f61f2e9"
+GIT_CONTROLS = {rev[:7]: rev for rev in (REVISION, SHORT_MATCH, FIELD_FILTER)}
 FIXTURE_SHA256 = "99c57e2579dcfc4c75ff2363f67da0bb7a7182e49fb204fec6fa99b4a2afb917"
 REPS = {"prepared": 25_000, "direct": 2_500}
 BATCHES = {"catalog": ["locations"], "payments": ["payments-1", "payments-2", "payments-3"],

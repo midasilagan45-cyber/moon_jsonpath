@@ -10,7 +10,7 @@
 2. 在完整克隆中运行 `python3 tools/compare_releases.py --replay`。只需 Python 3.10+，可重算已保存的四端发行包输出。核对从 0 开始的 [CTS 编号 543](docs/release-comparison.md#八个差异)，观察字面量 `^` 对匹配结果的影响。
 3. 在已准备好 MoonBit SDK、Node 和 Python 的环境中运行 `python3 tools/check_examples.py --demo`，现场验证三条查询及可独立使用的 I-Regexp。初次安装或编译时间取决于环境。
 
-运行 `python3 tools/report_scenarios.py --field-study` 可离线复核[直接支付查询](docs/field-filter.md)、24 项三场景计时和 12 项 OpenAPI 对照。查看 `direct-payments` 四行，分别核对两轮配对耗时比和胜组数。
+运行 `python3 tools/report_scenarios.py --walk-study` 可离线复核[三场景与独立 OpenAPI 的 24 + 16 项记录](docs/descendant-filter.md)。查看 `direct-payments` 和 `direct-endpoints` 的两轮配对耗时比与胜组数。完整克隆可追加 `--check-source HEAD` 核对本次构建的源码。若已更新版本，请使用本次源码对应的 Git 提交。
 
 [实际构建两个发行包](docs/release-comparison.md#从公开包重新执行)、[真实数据性能实验](docs/js-conjunction.md)与[三场景四端性能复核](docs/scenario-timings.md)可以单独运行。使用 `python3 tools/report_scenarios.py` 可从本地原始记录重算 24 项结果。加上 `--payment-study` 重算[短正则版本](docs/payment-match.md)的 24 项对照。
 

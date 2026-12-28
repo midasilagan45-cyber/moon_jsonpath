@@ -4,6 +4,7 @@
 // versions of the standard functions, always use the public Query AST.
 priv struct FieldFilter {
   input : SingularQuery
+  descendant : String?
   tests : Array[FieldTest]
   output : SingularQuery
 }
@@ -87,8 +88,20 @@ fn Parser::field_filter(p : Parser) -> FieldFilter? {
   let root = p.next()
   guard !root.after_blank &&
     root.kind is TokenKind::Dollar &&
-    p.field_chain() is Some(input) &&
-    p.next().kind is TokenKind::LBracket &&
+    p.field_chain() is Some(input) else {
+    return None
+  }
+  let descendant = if p.peek().kind is TokenKind::DotDot {
+    ignore(p.next())
+    let field = p.next()
+    guard !field.after_blank && field.kind is TokenKind::Ident(key) else {
+      return None
+    }
+    Some(key)
+  } else {
+    None
+  }
+  guard p.next().kind is TokenKind::LBracket &&
     p.next().kind is TokenKind::Question else {
     return None
   }
@@ -107,7 +120,7 @@ fn Parser::field_filter(p : Parser) -> FieldFilter? {
     p.peek().kind is TokenKind::Eof else {
     return None
   }
-  Some({ input, tests, output, })
+  Some({ input, descendant, tests, output, })
 }
 
 ///|
@@ -140,14 +153,68 @@ fn FieldFilter::collect(
 }
 
 ///|
-fn FieldFilter::values(self : FieldFilter, root : Json) -> Array[Json] {
-  let out : Array[Json] = []
-  let cache = RegexCache::new()
-  if eval_singular(self.input, root, root) is Some(source) &&
-    value_children(source) is Some(children) {
+fn FieldFilter::append_children(
+  self : FieldFilter,
+  source : Json,
+  cache : RegexCache,
+  out : Array[Json],
+) -> Unit {
+  if value_children(source) is Some(children) {
     while children.next() is Some(row) {
       self.collect(row, cache, out)
     }
   }
+}
+
+///|
+fn FieldFilter::values(self : FieldFilter, root : Json) -> Array[Json] {
+  guard eval_singular(self.input, root, root) is Some(start) else { return [] }
+  let out : Array[Json] = []
+  let cache = RegexCache::new()
+  guard self.descendant is Some(key) else {
+    self.append_children(start, cache, out)
+    return out
+  }
+  self.visit_member(start, key, 16, cache, out)
   out
+}
+
+///|
+// This plan cannot invoke callbacks. Use direct collection traversal at
+// shallow depths, then hand each remaining subtree (including its root) to
+// the iterative descendant cursor. The call stack does not grow with input.
+fn FieldFilter::visit_member(
+  self : FieldFilter,
+  node : Json,
+  key : String,
+  remaining : Int32,
+  cache : RegexCache,
+  out : Array[Json],
+) -> Unit {
+  if remaining == 0 {
+    let cursor = ValueStageCursor::new(Descendant([Name(key)]), node)
+    while cursor.next() is Some(source) {
+      self.append_children(source, cache, out)
+    }
+    return
+  }
+  match node {
+    Json::Object(obj) => {
+      if obj.get(key) is Some(source) {
+        self.append_children(source, cache, out)
+      }
+      obj.each(fn(_, child) {
+        if child is Json::Array(_) || child is Json::Object(_) {
+          self.visit_member(child, key, remaining - 1, cache, out)
+        }
+      })
+    }
+    Json::Array(items) =>
+      for child in items {
+        if child is Json::Array(_) || child is Json::Object(_) {
+          self.visit_member(child, key, remaining - 1, cache, out)
+        }
+      }
+    _ => ()
+  }
 }
