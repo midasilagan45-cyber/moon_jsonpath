@@ -15,7 +15,7 @@
 | 3. 核心功能与源码结构 | [实现结构](README.md#实现结构--source-layout)、[完整 RFC 9535 CTS 对照](docs/full-rfc9535-comparison.md) |
 | 4. README、安装、使用与复现 | [快速开始](README.md#快速开始--quick-start)、[注册表安装](docs/registry-release.md)、[外部 consumer](docs/consumer-parser.md) |
 | 5. CI 核对/构建/测试 | [工作流](.github/workflows/ci.yml)、[2026-12-28 已验证发行 CI #125](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52211286030) 对应 [6e4f769](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/6e4f769f430f8dec44132e98d2622825195039ae)；[当前 CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/workflows/ci.yml) |
-| 6. 可运行示例 | README 的 `moonx` 0.3.3 命令和 Native 0.3.3 安装示例、[浏览器体验](https://midasilagan45-cyber.github.io/moon_jsonpath/)、`moon run --frozen cmd/main` |
+| 6. 可运行示例 | [`python3 tools/check_examples.py --demo`](docs/worked-examples.md) 运行三组查询和独立正则示例。README 的 `moonx` 0.3.3 命令和 Native 0.3.3 安装示例、[浏览器体验](https://midasilagan45-cyber.github.io/moon_jsonpath/)、`moon run --frozen cmd/main` |
 | 7. 核心测试 | [0.3.3 完整合规 CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52211400254)，每端 4,688/4,688，含 CTS 753/753；[一键验收](docs/acceptance-runner.md) |
 | 8. Mooncakes | [公开 0.3.3](https://mooncakes.io/docs/midasilagan45-cyber/jsonpath@0.3.3)、[匿名安装及 SHA-256](docs/registry-release.md) |
 | 9. 开源许可与来源 | [Apache-2.0](LICENSE)、[NOTICE](NOTICE)、[第三方许可目录](third_party/) |

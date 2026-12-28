@@ -7,73 +7,57 @@
 [![Mooncakes 0.3.3](https://img.shields.io/badge/Mooncakes-0.3.3-blue)](https://mooncakes.io/docs/midasilagan45-cyber/jsonpath@0.3.3)
 [![MoonBit CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/workflows/ci.yml/badge.svg)](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/workflows/ci.yml)
 
-MoonBit 的 JSONPath 查询库，支持 [RFC 9535](https://www.rfc-editor.org/rfc/rfc9535) 语法。可以直接查询标准库 `Json`；返回值、对应路径、首个结果或是否存在均有独立接口。`iregexp/` 子包可以单独使用，实现 [RFC 9485](https://www.rfc-editor.org/rfc/rfc9485) 的 I-Regexp 匹配。
+**用 MoonBit 从 JSON 和 JSONL 里筛出数据，连同可回查的原始位置一起返回。** 支持 RFC 9535 查询、规范化路径与自定义强类型函数。库只依赖 MoonBit 标准库，内含可单独导入的 [RFC 9485 I-Regexp](iregexp/) 引擎。
 
-A MoonBit JSONPath library using the standard `Json` type, with a standalone I-Regexp matcher. The same API has been exercised on JS, Wasm, Wasm-GC and Native. The module has no third-party package dependency.
+A zero-dependency MoonBit JSONPath engine with normalized paths, a JSON Lines CLI and a standalone I-Regexp matcher. Tested on JS, Wasm, Wasm-GC and Native.
+
+[在线试用](https://midasilagan45-cyber.github.io/moon_jsonpath/) · [三组完整示例](docs/worked-examples.md) · [库接口](pkg.generated.mbti) · [CLI 选项](docs/query-cli.md) · [验收清单](SUBMISSION_CHECKLIST.md)
 
 ## 快速开始 / Quick start
 
-**从一个实际问题开始**　[筛选有库存的商品、从 JSONL 追踪支付错误、定位多层配置里关闭 TLS 的接口](docs/worked-examples.md)。三组示例包含输入文件、可复制的命令、精确输出和四端检查脚本。
+### 30 秒试一次查询
 
-**一条命令试用**：无需克隆仓库、无需 Mooncakes 账号；安装 [MoonBit SDK](https://www.moonbitlang.com/download/) 后运行下面的已核验 0.3.3 预编译命令行。库安装和 Native CLI 安装亦已核验（见下方）。实测 SDK 为 `moonc v1.0.0-rc3+59b6157b9`、`moon 0.1.20261218`（Linux）。
+安装 [MoonBit SDK](https://www.moonbitlang.com/download/) 后，在 Bash 中运行已发布的 CLI。首次运行可能需要联网下载公开包，无需账号。
 
 ```sh
 moonx midasilagan45-cyber/jsonpath/cmd/query@0.3.3 \
   --query '$[?@.level=="ERROR"].message' \
   --json '[{"level":"INFO","message":"ready"},{"level":"ERROR","message":"failed"}]' --mode nodes
-# [{"path":"$[1]['message']","value":"failed"}]
-```
-
-**也可以直接打开**：[JSONPath 浏览器实验台](https://midasilagan45-cyber.github.io/moon_jsonpath/)，使用编译后的 MoonBit JavaScript 引擎，可试验六种查询模式、正则及规范化路径，无需登录且输入不上传。[从源码构建与运行](docs/browser-playground.md)。
-
-**核验证据入口**：
-
-- [仓库验收清单](SUBMISSION_CHECKLIST.md)：九项工程要求、公开版本、实际 CI 和复现命令。
-- [Mooncakes 0.3.3](https://mooncakes.io/docs/midasilagan45-cyber/jsonpath@0.3.3) · [发行及匿名安装记录](docs/registry-release.md) · [标准合规 CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52211400254)，四后端各 4,688/4,688（含固定 RFC 9535 CTS 753/753）。
-- [竞品同口径对照](docs/full-rfc9535-comparison.md) · [真实任务、部署成本与复现包](docs/competitive-evidence-030.md)，[0.3.2 真实全值对照](docs/tokenizer-common-tail.md#real-world-full-selection-comparison) · [Kubernetes OpenAPI 投影数据四端对照](docs/openapi-real-comparison-032.md) · [count 与 Unicode 类别实现优化及复现](docs/count-category-optimization.md)，明确保留当前未领先的工作负载。
-
-也可使用 `mkdir -p ./jsonpath-bin && moon install --bin "$PWD/jsonpath-bin" midasilagan45-cyber/jsonpath/cmd/query@0.3.3` 安装本地 Native 命令行工具（Linux 实测）。[无仓库安装、文件权限及独立验证](docs/registry-cli-install.md)。
-
-**真实数据案例**：以 Kubernetes v1.34.0 的 3.8 MB 公开 OpenAPI 文档进行离线目录查询，Native 与线性 Wasm 各 6 条查询、1,736 个匹配的位置和值全部与独立参考结果一致。[运行说明和验证脚本](docs/real-openapi-workflow.md)。 另以固定版本 TypeScript 的依赖锁定文件演示版本、可选依赖、引擎约束等元数据查询；JS、Native 与线性 Wasm 的文件/stdin 共 36/36 次真实进程通过。[复现步骤](docs/real-lockfile-workflow.md)。
-
-
-在已安装 MoonBit SDK 的环境克隆此仓库。从仓库根目录检查、构建、运行固定示例：
-
-```sh
-moon check --deny-warn --frozen
-moon build --frozen
-moon test --frozen
-moon run --frozen cmd/main
-```
-
-查询实际 JSON 文件。例如从日志筛出错误消息：
-
-```sh
-moon run --target native --frozen cmd/query -- \
-  --query '$[?@.level=="ERROR"].message' \
-  --file examples/audit-log.json --mode nodes
 ```
 
 ```json
-[{"path":"$[2]['message']","value":"disk write failed"}]
+[{"path":"$[1]['message']","value":"failed"}]
 ```
 
-配置筛选示例：
+### 在本地跑完三个场景
+
+克隆仓库，在根目录运行下列命令。需要 MoonBit SDK、Python 3.10+ 和 Node.js，无需第三方 Python 包。
 
 ```sh
-moon run --target native --frozen cmd/query -- \
-  --query '$.services[?@.enabled==true && @.timeout_ms>$.defaults.timeout_ms].name' \
-  --file examples/service-config.json --mode values
-# ["worker"]
+python3 tools/check_examples.py --demo
 ```
 
-`cmd/query` 支持 `nodes`、`paths`、`values`、`first`、`exists`、`check` 六种模式。所有目标支持 `--json`；Node.js、Native 和线性 Wasm 实测支持文件与标准输入。无匹配是正常结果，错误返回非零退出码。 使用 `--jsonl` 对日志逐行查询，一行一个 JSON 文档，每个成功记录输出一行带原物理行号的 JSON；Node.js / Native / 线性 Wasm 支持真实流式文件和标准输入，首个错误即停。Node.js 使用只读文件描述符与 64 KiB 输入块，保持 16 MiB 总输入上限；Wasm-GC 仍仅支持内联输入。`first` 区分缺少结果与实际 JSON `null`。
+| 输入 | 要解决的问题 | 输出中值得核对的细节 |
+| --- | --- | --- |
+| [商品目录](examples/catalog.json) | 单价低于 100 且有库存的商品在哪里？ | 两个“素描本”分别来自 `products[0]` 和 `products[3]` |
+| [支付链路](examples/payment-traces.jsonl) | 哪些请求出现了支付服务错误？ | 三行分别命中 1、0、2 条，`repay-api` 被排除 |
+| [环境配置](examples/environments.json) | 哪些节点显式关闭了 TLS？ | 返回生产与测试环境各一个完整节点，字符串 `"false"` 不命中 |
 
-[命令行完整说明、实际用例和错误格式](docs/query-cli.md)。长十进制指数抵消在文档输入与 JSON Lines 中保留原数值拼写，比较使用正确的 binary64 值：[兼容性说明与独立测试](docs/cli-document-numbers.md)。Node、Native 与线性 Wasm 支持可检查的输出交付；不同宿主的失败语义和逐行确认成本见[真实 I/O 交付验证](docs/cli-output-delivery.md)。
+这条命令会编译并执行 `cmd/query`，校验真实结果，最后运行独立正则示例。默认使用 JS。可加 `--target wasm`、`--target wasm-gc` 或 `--target native`。各目标支持 `--json`，文件与标准输入适用于 JS、线性 Wasm 和 Native。详见[三条查询及原始输出](docs/worked-examples.md)。
+
+<details>
+<summary>其他运行方式、真实数据和 CLI 边界</summary>
+
+- [无仓库安装与文件权限](docs/registry-cli-install.md)和[各发行版验证记录](docs/registry-release.md)。Linux 上可执行 `mkdir -p ./jsonpath-bin && moon install --bin "$PWD/jsonpath-bin" midasilagan45-cyber/jsonpath/cmd/query@0.3.3` 安装 Native CLI。
+- [Kubernetes OpenAPI](docs/real-openapi-workflow.md)使用 3.8 MB 的真实文档，核对 6 条查询的 1,736 个位置与值。[TypeScript 依赖锁文件](docs/real-lockfile-workflow.md)演示版本、可选依赖和引擎约束查询。
+- `nodes`、`paths`、`values`、`first`、`exists`、`check` 六种模式。`first` 区分缺值与 JSON `null`。`--jsonl` 保留物理行号，发生错误时停止。输入上限为 16 MiB。[数字处理](docs/cli-document-numbers.md)和[真实输出错误](docs/cli-output-delivery.md)分别有专项测试。
+- [浏览器示例](docs/browser-playground.md)由 MoonBit 编译，文档在本机处理。需要查看库调用、切片及注册函数时可运行 `moon run --frozen cmd/main`。
+
+</details>
 
 ## 作为库使用 / Library API
 
-模块已在 [Mooncakes](https://mooncakes.io/) 公开发布。最新正式发行版为 `0.3.3`，安装与发行状态及匿名下载验证见[发行记录](docs/registry-release.md)；历史版本 `0.3.2`、`0.3.1`、`0.3.0`、`0.2.8`、`0.2.7`、`0.2.6`、`0.2.5`、`0.2.4`、`0.2.3`、`0.2.2`、`0.2.1`、`0.2.0`、`0.1.1`、`0.1.0` 仍可安装；注册表版本可用 `moon view midasilagan45-cyber/jsonpath --json` 查询。独立项目安装对应发行版无需注册表账号：
+通过 [Mooncakes 0.3.3](https://mooncakes.io/docs/midasilagan45-cyber/jsonpath@0.3.3) 匿名安装。在独立项目中运行下列命令。版本查询、安装实测及源码对应关系见[发行记录](docs/registry-release.md)。
 
 ```sh
 moon add midasilagan45-cyber/jsonpath@0.3.3
@@ -141,7 +125,9 @@ fn main {
 
 ### 独立 I-Regexp / Standalone I-Regexp
 
-`iregexp/` 可以不经过 JSONPath 调用：
+无需调用 JSONPath。仓库根目录运行 `moon run --frozen examples/iregexp`，可直接对照 `repay-api` 和 `pay-支付` 的匹配结果。[完整程序与解释](docs/worked-examples.md#只用-i-regexp)
+
+以下片段展示日期、Unicode 分类和编译复用。
 
 ```moonbit
 let matched = @iregexp.full_match("[0-9]{4}-[0-9]{2}-[0-9]{2}", "2026-12-24")
@@ -176,9 +162,13 @@ let letters = re.full_match("हिन्दी") // false: vowel signs are mark
 | `functions.mbt`, `regex_cache.mbt` | 内置函数、自定义注册表及有界编译复用 |
 | `iregexp/` | 正则解析、Thompson NFA、Unicode 分类和独立测试 |
 | `cmd/main/`, `cmd/query/` | 固定 API 演示及实用查询 CLI |
+| `examples/`, `web/` | 输入、独立 I-Regexp 示例和本地浏览器实验台 |
 | `tools/`, `docs/` | 独立测试生成、验收、基准和设计记录 |
 
 ## 竞品与性能证据 / Comparative evidence
+
+<details>
+<summary>历史发行版的完整对照、未领先项与复现材料</summary>
 
 **核心验证证据（0.3.3 源码）**：固定上游 RFC 9535 JSONPath CTS 四端各 753/753；独立生成测试与常规测试完整矩阵各 4688/4688；[0.2.4 四端基准](docs/four-target-benchmark.md)；[匿名安装与发行记录](docs/registry-release.md)。这些是可复现的测试结果，不是认证或赛事评分。
 
@@ -194,9 +184,11 @@ let letters = re.full_match("हिन्दी") // false: vowel signs are mark
 
 **0.3.0 真实任务与部署对照**：同一实际锁文件的 339 条依赖记录，首值和存在检测任务在 Native / JS 全部 24 个配对中位数领先 MoonJSON 0.7.0 的完整选择后处理方法；这是任务专用接口优势。两种 Wasm 主机的等价全值查询 12/16 项中位数领先，宽切片、递归以及部分部署体积/冷启动仍有劣势。 同一实际锁文件的四后端全值对照 13/20 项中位数领先（Native 5/5，JS 2/5，普通 Wasm 4/5，Wasm-GC 2/5），没有全面领先。[完整结果、限制与可移植复现包](docs/competitive-evidence-030.md)。
 
+</details>
+
 ## 验证 / Verification
 
-2026-12-28 在固定 SDK `moon 0.1.20261218`、`moonc v1.0.0-rc3+59b6157b9` 的 Linux 环境实测：
+以下是 Mooncakes 0.3.3 对应发行源码的历史记录。当前主线新增回归，详见[实验记录](experiments.md)。2026-12-28 在固定 SDK `moon 0.1.20261218`、`moonc v1.0.0-rc3+59b6157b9` 的 Linux 环境实测：
 
 | 测试 | JS | Wasm | Wasm-GC | Native |
 | --- | ---: | ---: | ---: | ---: |

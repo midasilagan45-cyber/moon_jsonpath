@@ -1,0 +1,6 @@
+import {
+  "moonbitlang/core/env",
+  "midasilagan45-cyber/jsonpath/iregexp" @re,
+}
+
+pkgtype(kind: "executable")

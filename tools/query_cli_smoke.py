@@ -5,7 +5,7 @@ No third-party Python dependencies. Builds the real MoonBit entrypoint with
 --frozen, passes real argv and real UTF-8 files/stdin, checks both output
 channels, exit status, and parsed JSON. Synthetic fixtures only.
 """
-from json_value_equal import json_value_equal
+from json_value_equal import json_value_equal, read_json
 from pathlib import Path
 import argparse
 import hashlib
@@ -70,7 +70,7 @@ class Suite:
         if raw is not None:
             check(out == raw, f"{self.target}/{case}: wrong raw JSON {out[:400]!r}")
         else:
-            actual = json.loads(out)
+            actual = read_json(out)
             if expected is not ANY:
                 check(json_value_equal(actual, expected), f"{self.target}/{case}: {actual!r} != {expected!r}")
         self.pass_(case, rc)
@@ -90,7 +90,7 @@ class Suite:
             check(len(lines) == 2 and lines[0].startswith(host_diagnostic),
                   f"{self.target}/{case}: unexpected host diagnostic {payload!r}")
             payload = lines[1]
-        actual = json.loads(payload)
+        actual = read_json(payload)
         e = actual["error"]
         check(e["kind"] == kind and e["exit_code"] == code,
               f"{self.target}/{case}: incorrect structured diagnostic {e!r}")
