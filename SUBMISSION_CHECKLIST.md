@@ -4,6 +4,14 @@
 
 公开仓库：[midasilagan45-cyber/moon_jsonpath](https://github.com/midasilagan45-cyber/moon_jsonpath)。软件采用 Apache-2.0 许可证，与标准测试及 Unicode 数据有关的第三方许可见 `third_party/`。
 
+## 三分钟验收
+
+1. [打开实验台](https://midasilagan45-cyber.github.io/moon_jsonpath/)。检查两个同名商品的不同位置，点其中一个路径回查。切换到支付排障和配置审计，观察第二行的空结果与两个关闭 TLS 的节点。
+2. 在完整克隆中运行 `python3 tools/compare_releases.py --replay`。只需 Python 3.10+，可重算已保存的四端发行包输出。核对从 0 开始的 [CTS 编号 543](docs/release-comparison.md#八个差异)，观察字面量 `^` 对匹配结果的影响。
+3. 在已准备好 MoonBit SDK、Node 和 Python 的环境中运行 `python3 tools/check_examples.py --demo`，现场验证三条查询及可独立使用的 I-Regexp。初次安装或编译时间取决于环境。
+
+[实际构建两个发行包](docs/release-comparison.md#从公开包重新执行)与[真实数据性能实验](docs/js-conjunction.md)可以单独运行。
+
 ## 可复现的交付证据
 
 已核验 SDK `moonc v1.0.0-rc3+59b6157b9`，`moon 0.1.20261218`。以下九项工程证据不代替主办方的审核结论。
@@ -12,7 +20,7 @@
 | --- | --- |
 | 1. MoonBit 为主，SDK ≥ rc3 | [模块 manifest](moon.mod)、[四端验证记录](README.md#验证--verification)及以下实际命令 |
 | 2. 公开仓库和提交历史 | [仓库提交记录](https://github.com/midasilagan45-cyber/moon_jsonpath/commits/main/)、[发行源码 6e4f769](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/6e4f769f430f8dec44132e98d2622825195039ae) |
-| 3. 核心功能与源码结构 | [实现结构](README.md#实现结构--source-layout)、[完整 RFC 9535 CTS 对照](docs/full-rfc9535-comparison.md) |
+| 3. 核心功能与源码结构 | [实现结构](README.md#实现结构--source-layout)、[完整 RFC 9535 CTS 对照](docs/release-comparison.md) |
 | 4. README、安装、使用与复现 | [快速开始](README.md#快速开始--quick-start)、[注册表安装](docs/registry-release.md)、[外部 consumer](docs/consumer-parser.md) |
 | 5. CI 核对/构建/测试 | [工作流](.github/workflows/ci.yml)、[2026-12-28 已验证发行 CI #125](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52211286030) 对应 [6e4f769](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/6e4f769f430f8dec44132e98d2622825195039ae)；[当前 CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/workflows/ci.yml) |
 | 6. 可运行示例 | [`python3 tools/check_examples.py --demo`](docs/worked-examples.md) 运行三组查询和独立正则示例。README 的 `moonx` 0.3.3 命令和 Native 0.3.3 安装示例、[浏览器体验](https://midasilagan45-cyber.github.io/moon_jsonpath/)、`moon run --frozen cmd/main` |

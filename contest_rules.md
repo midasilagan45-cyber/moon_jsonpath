@@ -5,7 +5,7 @@
 | 项目书承诺 | 当前完成度与证据 | 对照同类方案还差什么 | 下一步验证 |
 |---|---|---|---|
 | §1 纯 MoonBit、零第三方包依赖 | 已实现。[模块声明](moon.mod)与[包声明](moon.pkg)使用当前 SDK 格式 | 使用者需要分清运行时依赖和开发工具 | 让对照程序留在独立临时模块，核查消费端依赖树 |
-| §2 RFC 9535 名称、通配、索引、切片、递归和过滤 | 已覆盖。[固定 CTS](tools/make_cts_tests.py) 753 项，另有独立生成测试 | 通过有限语料不能证明所有边界安全 | 逐条比较新版本的值、位置和非法查询拒绝，保留最小反例 |
+| §2 RFC 9535 名称、通配、索引、切片、递归和过滤 | 已覆盖。[固定 CTS](tools/make_cts_tests.py) 753 项，另有独立生成测试 | 通过有限语料不能证明所有边界安全 | [0.3.3 与 0.8.0](docs/release-comparison.md) 已逐条比较值、位置与非法查询。上游版本变化后独立复测 |
 | §2 值、节点、规范化路径、首值、存在性 | 已实现。[公开接口](pkg.generated.mbti)区分空结果与 JSON null | [MoonJSON 0.8.0](https://mooncakes.io/docs/moonbitstack/moonjson@0.8.0/path) 也提供 `Path::select_located` | 用同名商品展示两个独立路径，核对重复顺序、转义和可回查性 |
 | §2 五个标准函数和强类型扩展 | 已实现。[注册表](functions.mbt)和[运行期类型测试](runtime_registry_value_type_test.mbt) | 宿主回调可改变公开数组，纯标准测试不覆盖 | 回调截短时检查直接与深层求值、调用次序和剩余选择器 |
 | §2、§3 独立 RFC 9485 子包、Unicode 和 Thompson NFA | [子包](iregexp/)可独立导入。量词上限 1,000，展开状态上限 200,000 | 使用者需要知道整串匹配、子串搜索和资源限制的区别 | [子包示例](examples/iregexp/main.mbt)覆盖 Unicode。继续复测资源上限与错误路径 |
@@ -14,7 +14,7 @@
 | §2 配置审计 | [配置](examples/environments.json)返回两个显式关闭 TLS 的节点 | 只查布尔值 false，不能据此判断网络连接 | 保留缺失、字符串和 null 对照，显示完整路径 |
 | §3 Lexer、Parser、AST、解析期类型校验 | [解析器](parser.mbt)及[诊断](error.mbt)已实现 | 复杂查询中定位错误的成本 | 用错误输入验证字符位置、错误分类和修正后查询 |
 | §3 流式求值、安全早停和有界正则缓存 | [求值屏障](docs/mixed-filter-barriers.md)、[缓存](regex_cache.mbt)和深层测试已具备 | 性能优化可能跳过回调、改变短路或增加常驻开销 | 只合入保持回调顺序并通过对照的实现 |
-| §1、§4 与 MoonJSON 实测对照和针对性优化 | [已有真实负载](docs/openapi-real-comparison-032.md)和[历史标准对照](docs/full-rfc9535-comparison.md) | [主线 JS 复测](docs/js-conjunction.md)对照 0.8.0，逆序相对自身基线无稳定提升 | 复核其他后端与三组示例的成本，并分别验证两个发布包 |
+| §1、§4 与 MoonJSON 实测对照和针对性优化 | [已有真实负载](docs/openapi-real-comparison-032.md)和[历史标准对照](docs/full-rfc9535-comparison.md) | [主线 JS 复测](docs/js-conjunction.md)对照 0.8.0，逆序相对自身基线无稳定提升 | 两个发布包在三场景的五份文档中均通过。继续实测四后端的三场景成本 |
 | §4 JS、Wasm、Wasm-GC、Native 全量及 CI | [常规矩阵](.github/workflows/ci.yml)每次推送与 PR 执行。[扩展矩阵](.github/workflows/full-conformance.yml)单独运行 | 数量门槛需要跟随新增测试调整 | 保存每端测试数、完整日志和提交链接 |
 | §4 CLI、JSONL、Unicode、长数字、输出故障 | [验收脚本](tools/verify_acceptance.py)和[场景测试](tools/check_examples.py)可复跑 | Wasm-GC 只接收内联输入，另三端实测文件和标准输入 | 单独列出各端覆盖和进程退出结果 |
 | §4 Mooncakes 匿名消费、许可证和复现 | [已发布 0.3.3](docs/registry-release.md)，[Apache-2.0](LICENSE)与[第三方声明](NOTICE) | 注册表包与 Git 主线可能不同 | 分别核对匿名安装、源码和 CI，禁止混用版本证据 |

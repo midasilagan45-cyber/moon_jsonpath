@@ -11,7 +11,7 @@
 
 A zero-dependency MoonBit JSONPath engine with normalized paths, a JSON Lines CLI and a standalone I-Regexp matcher. Tested on JS, Wasm, Wasm-GC and Native.
 
-[在线试用](https://midasilagan45-cyber.github.io/moon_jsonpath/) · [三组完整示例](docs/worked-examples.md) · [库接口](pkg.generated.mbti) · [CLI 选项](docs/query-cli.md) · [验收清单](SUBMISSION_CHECKLIST.md)
+[在线试用](https://midasilagan45-cyber.github.io/moon_jsonpath/) · [三组完整示例](docs/worked-examples.md) · [库接口](pkg.generated.mbti) · [CLI 选项](docs/query-cli.md) · [实测对照](#竞品与性能证据--comparative-evidence) · [验收清单](SUBMISSION_CHECKLIST.md)
 
 ## 快速开始 / Quick start
 
@@ -170,6 +170,19 @@ let letters = re.full_match("हिन्दी") // false: vowel signs are mark
 | `tools/`, `docs/` | 独立测试生成、验收、基准和设计记录 |
 
 ## 竞品与性能证据 / Comparative evidence
+
+### 发行包的 JSONPath 标准测试
+
+两边都返回值与规范化路径。下面的结果在 JS、Wasm、Wasm-GC、Native 各自复现，按单端计数。使用同一份上游 CTS，另外对照商品、三条支付记录及环境配置。
+
+| 实测项目 | moon_jsonpath 0.3.3 | MoonJSON 0.8.0 |
+|---|---:|---:|
+| 合法查询的值和路径 | 483/483 | 477/483 |
+| 非法查询在解析时拒绝 | 270/270 | 268/270 |
+| CTS 合计 | **753/753** | **745/753** |
+| 三场景的五份文档，单独统计 | 5/5 | 5/5 |
+
+差异来自正则里的 `^`、`$` 和单值查询中的空白。运行 `python3 tools/compare_releases.py --replay` 可离线重算已保存的结果。运行 `python3 tools/compare_releases.py --target all --match-archive --out ../release-check` 可从公开包重新构建。[逐项结果、数据版本和执行说明](docs/release-comparison.md)
 
 ### 主线 JS 已编译查询
 
