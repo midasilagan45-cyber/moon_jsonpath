@@ -1,4 +1,4 @@
-# Tokenizer common tail (0.3.2 candidate)
+# Tokenizer common tail (0.3.2 release)
 
 The tokenizer now returns the TokenKind from each matching branch and constructs the Token once at the shared tail. Scalar offsets, after_blank, exact lexical errors, quoted string decoding, signed number parsing and EOF remain the same. No public API changes. On the original compiler-emitted JS function, the repeated constructor/push paths were replaced by the shared operation: 14,675 → 9,256 bytes (−36.9%). This reduction is local codegen, not a universal query performance claim.
 
@@ -7,7 +7,7 @@ Correctness: a frozen prior-tokenizer differential checked 27,946 inputs on each
 ## Measured footprint
 Both tiny public API consumers give the same size savings; their exact outputs are independently checked. Baseline from official anonymous 0.3.1 install. Same SDK and flags.
 
-| Target | 0.3.1 plain bytes | Candidate bytes | Saved bytes |
+| Target | 0.3.1 plain bytes | 0.3.2 bytes | Saved bytes |
 |---|---:|---:|---:|
 | js | 801,571 | 796,152 | 5,419 |
 | wasm | 169,969 | 168,765 | 1,204 |
@@ -61,3 +61,32 @@ Two rounds of 40 cells × 10 groups × three arms = 2,400 validated benchmark pr
 |native|long_value_arg|1.105/1.092|0.913/0.963|0/10, 5/10|
 
 [Raw evidence and reproduction](tokenizer-common-tail-repro.zip), SHA-256 `9dd2b9c09545a75274352bed6f11fab2bf632f76e0b5fb6a81a8fcfc92964903`. Baseline commit `64529f228790366751c494481f09467169190cfe`.
+
+## Real-world full-selection comparison
+
+Exact public 0.3.2 branch versus 0.3.1, its independent A/A twin, and MoonJSON 0.7.0. Same 339-dependency TypeScript lockfile, five fixed oracle lists, 20 cells × 10 groups × 4 arms = 800 correct processes. Higher ratios favor 0.3.2. No cell met the >10% loss against both references with at least 8/10 both losses guard. Median ahead of the peer in 13/20 cells; this is not a universal speed advantage.
+
+| Target | Case | 0.3.1 / new | Twin / new | Peer / new | New wins vs peer |
+|---|---|---:|---:|---:|---:|
+| js | dense | 1.049 | 1.064 | 0.890 | 3/10 |
+| js | sparse | 0.963 | 0.908 | 0.992 | 5/10 |
+| js | reverse | 1.003 | 0.961 | 0.845 | 0/10 |
+| js | stride | 1.010 | 1.090 | 1.348 | 10/10 |
+| js | union | 0.889 | 0.874 | 1.071 | 6/10 |
+| native | dense | 1.056 | 0.936 | 1.077 | 9/10 |
+| native | sparse | 0.990 | 1.013 | 1.238 | 9/10 |
+| native | reverse | 1.095 | 1.077 | 1.108 | 8/10 |
+| native | stride | 1.058 | 0.989 | 1.162 | 9/10 |
+| native | union | 1.049 | 0.935 | 1.419 | 10/10 |
+| wasm | dense | 1.052 | 1.110 | 1.038 | 7/10 |
+| wasm | sparse | 1.021 | 1.021 | 1.123 | 8/10 |
+| wasm | reverse | 0.871 | 1.018 | 0.884 | 4/10 |
+| wasm | stride | 0.965 | 0.971 | 1.214 | 8/10 |
+| wasm | union | 1.053 | 0.994 | 1.263 | 10/10 |
+| wasm-gc | dense | 0.904 | 0.981 | 0.851 | 2/10 |
+| wasm-gc | sparse | 1.089 | 1.063 | 0.997 | 5/10 |
+| wasm-gc | reverse | 1.003 | 0.954 | 1.097 | 6/10 |
+| wasm-gc | stride | 1.032 | 1.133 | 1.054 | 7/10 |
+| wasm-gc | union | 1.029 | 0.998 | 0.864 | 2/10 |
+
+[Raw results, build scripts and independent validator](tokenizer-real-full-032-repro.zip), SHA-256 `4cba49915338b8c2e685ccfe1b9324398f50349315fce16d7edab7843c4f7b02`.
