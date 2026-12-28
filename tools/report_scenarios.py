@@ -3,14 +3,17 @@
 import argparse
 from collections import Counter
 import hashlib
+import io
 import json
 from pathlib import Path
+import re
 from statistics import median
+import subprocess
 import zipfile
 
 from bench_filters import sha, summary, verify_saved
 from bench_inputs import INPUTS
-from bench_scenarios import (GIT_CONTROLS, REPS, REVISION, SHORT_MATCH, TARGETS, fixture,
+from bench_scenarios import (FIELD_FILTER, GIT_CONTROLS, REPS, REVISION, SHORT_MATCH, TARGETS, fixture,
                              locked_packages, payment_counts, scenarios)
 from bench_support import OWN, PEER, ROOT, dependency
 
@@ -21,6 +24,9 @@ PAYMENT_SHA256 = "b36d560e4087ad6bd8fafb4a351c82783ac03aade4b10375f3b7502c7d6850
 
 FIELD_STUDY = ROOT / "docs" / "field-filter-evidence.zip"
 FIELD_SHA256 = "2c4258c40a77f3b0a8bcd25ac06ae13e5442a94f4f2c5bfa3645fc49bf848dff"
+
+WALK_STUDY = ROOT / "docs" / "descendant-filter-evidence.zip"
+WALK_SHA256 = "cf32b2060827f24fd419654f9ece36c4d7df5b4b712fb0cc6558c234b16cff80"
 
 
 def compare(rows, a, b):
@@ -124,15 +130,23 @@ def payment_study():
 
 def openapi_results(folder):
     info = json.loads((folder / "environment.json").read_text(encoding="utf-8"))
+    control = info["stable"]
     counts = {"read": 124, "either": 257, "index": 1}
     reps = {"read": 100, "either": 100, "index": 7500}
+    if control == SHORT_MATCH:
+        fixture_hash = "aef48f1da3069c465c704fdaa016eef3898294c7261e9d27e4b68bed050603c2"
+    elif control == FIELD_FILTER:
+        counts = {"walk": 128, **counts}
+        reps = {"walk": 100, **reps}
+        fixture_hash = "71c50c5ec95db869ef09e94fb3fc6e6ae3a339e803d28a91bceea38685c7a907"
+    else:
+        raise ValueError("Unexpected OpenAPI study")
     targets = info["targets"]
     packages = {k: list(v) for k, v in locked_packages(True).items()}
     if (info["status"] != "complete" or info["counts"] != counts or info["reps"] != reps
             or not targets or targets != [t for t in TARGETS if t in targets]
             or info["input_sha256"] != INPUTS["openapi"][1] or info["packages"] != packages
-            or info["fixture"] != "aef48f1da3069c465c704fdaa016eef3898294c7261e9d27e4b68bed050603c2"
-            or info["stable"] != SHORT_MATCH or info["peer"] != dependency(PEER)):
+            or info["fixture"] != fixture_hash or info["peer"] != dependency(PEER)):
         raise ValueError("Unexpected OpenAPI study")
     results = []
     for target in targets:
@@ -142,53 +156,136 @@ def openapi_results(folder):
                 raise ValueError("Unexpected OpenAPI log hashes")
             raw = (dest / "raw.jsonl").read_text(encoding="utf-8")
             records = [json.loads(line) for line in raw.splitlines()]
-            results.append(case_result(records, target, case, SHORT_MATCH))
+            results.append(case_result(records, target, case, control))
     return info["candidate"], results
 
 
-def field_study():
+def filter_study(archive, digest, control, secondary_count, counters, case):
     """Read only data. Never extract or execute anything from the archive."""
-    if sha(FIELD_STUDY) != FIELD_SHA256:
-        raise ValueError("Unexpected field-filter archive digest")
-    with zipfile.ZipFile(FIELD_STUDY) as kit:
+    if sha(archive) != digest:
+        raise ValueError("Unexpected filter archive digest")
+    with zipfile.ZipFile(archive) as kit:
         revision, rows = evaluate(zipfile.Path(kit, "scenarios/"))
-        if len(rows) != 24 or any(r.get("control") != SHORT_MATCH for r in rows):
+        if len(rows) != 24 or any(r.get("control") != control for r in rows):
             raise ValueError("Incomplete field-filter study")
         secondary = openapi_results(zipfile.Path(kit, "openapi/"))
         library = json.loads(kit.read("library.json"))
-        if (len(secondary[1]) != 12 or library["candidate_snapshot"] != revision or library["openapi_snapshot"] != secondary[0]
-                or library["control"] != SHORT_MATCH):
+        if (len(secondary[1]) != secondary_count or any(r["control"] != control for r in secondary[1])
+                or library["candidate_snapshot"] != revision or library["openapi_snapshot"] != secondary[0]
+                or library["control"] != control):
             raise ValueError("Unexpected source snapshots")
-        data = json.loads(kit.read("screen/G2/allocations.json"))
+        data = json.loads(kit.read(counters))
         allocations = []
         for arm in ("before", "after"):
-            trials = data[arm]["rows"]["direct-payments"]
+            trials = data[arm]["rows"][case]
             if len(trials) != 3 or not trials[0] == trials[1] == trials[2]:
                 raise ValueError("Inconsistent allocation trials")
             n, requests, size = trials[0]
-            if n != REPS["direct"] or requests % n or size % n:
+            if (any(type(x) is not int or x <= 0 for x in trials[0]) or n != REPS["direct"]
+                    or requests > size or requests % n or size % n):
                 raise ValueError("Unexpected allocation counters")
             allocations.append((requests // n, size // n))
     return (revision, rows), secondary, allocations
 
 
+def field_study():
+    return filter_study(FIELD_STUDY, FIELD_SHA256, SHORT_MATCH, 12, "screen/G2/allocations.json", "direct-payments")
+
+
+def walk_study():
+    return filter_study(WALK_STUDY, WALK_SHA256, FIELD_FILTER, 16, "allocations.json", "direct-endpoints")
+
+
+def source_hashes(ref):
+    """Read raw Git blobs. Checkout and archive line endings can depend on core.autocrlf."""
+    tree = subprocess.check_output(["git", "ls-tree", "-rz", "--full-tree", ref], cwd=ROOT)
+    entries = []
+    for item in tree.rstrip(b"\0").split(b"\0"):
+        if not item:
+            continue
+        header, name = item.split(b"\t", 1)
+        mode, kind, oid = header.split()
+        leaf = name.rsplit(b"/", 1)[-1]
+        # Mirror the regular-file and package selection in bench_filters.source.
+        if kind != b"blob" or mode not in (b"100644", b"100755"):
+            continue
+        library = leaf.endswith(b".mbt") and not leaf.endswith((b"_test.mbt", b"_wbtest.mbt"))
+        if leaf in (b"moon.mod", b"moon.pkg") or library:
+            entries.append((name.decode("utf-8"), oid))
+    ids = b"".join(oid + b"\n" for _, oid in entries)
+    blobs = io.BytesIO(subprocess.check_output(["git", "cat-file", "--batch"], cwd=ROOT, input=ids))
+    actual = {}
+    for name, oid in entries:
+        header = blobs.readline().split()
+        if len(header) != 3 or header[:2] != [oid, b"blob"] or not header[2].isdigit():
+            raise ValueError("Unexpected Git object")
+        size = int(header[2])
+        raw = blobs.read(size)
+        if len(raw) != size or blobs.read(1) != b"\n" or name in actual:
+            raise ValueError("Invalid Git blob stream")
+        actual[name] = hashlib.sha256(raw).hexdigest()
+    if blobs.read(1):
+        raise ValueError("Unexpected trailing Git objects")
+    return actual
+
+
+def verify_source_files(expected, actual):
+    if not expected or actual != expected:
+        diff = sorted(path for path in actual.keys() | expected.keys() if actual.get(path) != expected.get(path))
+        raise ValueError(f"Different MoonBit build inputs ({len(diff)}): {diff[:4]}")
+    return len(actual)
+
+
+def check_source(archive, digest, control, candidate):
+    """Check the source set used by bench_scenarios, independently of temporary build IDs."""
+    if candidate != "HEAD" and not re.fullmatch("[0-9a-f]{7,40}", candidate):
+        raise ValueError("Pass HEAD or a hexadecimal commit ID")
+    if sha(archive) != digest:
+        raise ValueError("Unexpected benchmark archive digest")
+    with zipfile.ZipFile(archive) as kit:
+        library = json.loads(kit.read("library.json"))
+    if library["control"] != control:
+        raise ValueError("Unexpected Git control")
+    commit = subprocess.check_output(["git", "rev-parse", "--verify", candidate + "^{commit}"],
+                                     cwd=ROOT, text=True).strip()
+    return [(ref, verify_source_files(library[key], source_hashes(ref)))
+            for ref, key in ((control, "before_sha256"), (commit, "after_sha256"))]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--walk-study", action="store_true",
+                      help="Recompute the recursive member-filter study with f1441bb as control")
     mode.add_argument("--field-study", action="store_true",
                       help="Recompute the compact field-filter study with 930de15 as control")
     mode.add_argument("--payment-study", action="store_true",
                       help="Recompute the short-match study with 86ce61f as the A/A control")
     mode.add_argument("--run", type=Path, help="Use a completed local run instead of the included archive")
+    parser.add_argument("--check-source", metavar="COMMIT",
+                        help="Verify both Git snapshots against a study (use HEAD or a hexadecimal commit ID)")
     args = parser.parse_args()
-    if args.field_study:
-        primary, secondary, allocations = field_study()
-        print("Local build snapshots of identical library sources. A/A control", SHORT_MATCH)
+    if args.check_source is not None:
+        if args.walk_study:
+            study = WALK_STUDY, WALK_SHA256, FIELD_FILTER
+        elif args.field_study:
+            study = FIELD_STUDY, FIELD_SHA256, SHORT_MATCH
+        elif args.payment_study:
+            study = PAYMENT_STUDY, PAYMENT_SHA256, REVISION
+        else:
+            parser.error("--check-source requires --payment-study, --field-study or --walk-study")
+        for ref, count in check_source(*study, args.check_source):
+            print("Verified MoonBit build inputs", ref, count)
+    if args.field_study or args.walk_study:
+        primary, secondary, allocations = walk_study() if args.walk_study else field_study()
+        control = primary[1][0]["control"]
+        print("Local build snapshots of identical library sources. A/A control", control)
         display(*primary)
         print("\nKubernetes OpenAPI, independent workload")
         display(*secondary)
-        print("\nNative external mi_malloc per batch of three documents, direct payments")
-        for name, (count, size) in zip(("930de15", "candidate"), allocations):
+        unit = "environment document, direct endpoints" if args.walk_study else "batch of three documents, direct payments"
+        print("\nNative external mi_malloc per", unit)
+        for name, (count, size) in zip((control[:7], "candidate"), allocations):
             print(name, count, "requests", size, "bytes")
     elif args.payment_study:
         print("Local measurement snapshot. Source hashes in library.json. A/A control", REVISION)

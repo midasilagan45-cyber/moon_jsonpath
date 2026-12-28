@@ -11,10 +11,10 @@
 | §2、§3 独立 RFC 9485 子包、Unicode 和 Thompson NFA | [子包](iregexp/)可独立导入。量词上限 1,000，展开状态上限 200,000 | 使用者需要知道整串匹配、子串搜索和资源限制的区别 | [子包示例](examples/iregexp/main.mbt)覆盖 Unicode。继续复测资源上限与错误路径 |
 | §2 商品筛选 | [商品目录](examples/catalog.json)含多级分类，根数组中两件同名商品命中 | 项目书查询只访问根 products | 并列演示值与位置，嵌套数组另用递归查询 |
 | §2 支付日志 | [JSONL](examples/payment-traces.jsonl)每行一请求，按行命中 1、0、2 个 span | 真实 CLI 保留行号和空结果 | 以原始输出展示行号、错误码和整串匹配 |
-| §2 配置审计 | [配置](examples/environments.json)返回两个显式关闭 TLS 的节点 | 只查布尔值 false，不能据此判断网络连接 | 保留缺失、字符串和 null 对照，显示完整路径 |
+| §2 配置审计 | [配置](examples/environments.json)返回两个显式关闭 TLS 的节点。新增[递归成员过滤](field_filter.mbt)及 12,000 层深度验证 | 仅匹配布尔值 false，不能据此判断实际网络连接 | 保留缺失、字符串、null 与层间顺序对照，显示完整路径 |
 | §3 Lexer、Parser、AST、解析期类型校验 | [解析器](parser.mbt)及[诊断](error.mbt)已实现 | 复杂查询中定位错误的成本 | 用错误输入验证字符位置、错误分类和修正后查询 |
 | §3 流式求值、安全早停和有界正则缓存 | [求值屏障](docs/mixed-filter-barriers.md)、[缓存](regex_cache.mbt)和深层测试已具备 | 性能优化可能跳过回调、改变短路或增加常驻开销 | 只合入保持回调顺序并通过对照的实现 |
-| §1、§4 与 MoonJSON 实测对照和针对性优化 | [三场景四端](docs/field-filter.md)直接支付查询每端两轮各 10/10 组胜出，配对耗时比 1.88–2.47× | 取首个操作 ID 时 JS、Wasm 和 Native 落后。重复查询仍可用预编译接口 | 核对无函数查询的注册表开销、配置递归和单值路径，保留过滤回退对照 |
+| §1、§4 与 MoonJSON 实测对照和针对性优化 | [三场景四端](docs/descendant-filter.md)的直接支付查询与配置审计均达领先门槛，胜组分别为 79/80 和 80/80 | 独立 OpenAPI 的单索引查询在 JS 与 Wasm 上落后，逻辑或有波动 | 复核预编译支付、单值路径和回退语法，保留双旧版对照 |
 | §4 JS、Wasm、Wasm-GC、Native 全量及 CI | [常规矩阵](.github/workflows/ci.yml)每次推送与 PR 执行。[扩展矩阵](.github/workflows/full-conformance.yml)单独运行 | 数量门槛需要跟随新增测试调整 | 保存每端测试数、完整日志和提交链接 |
 | §4 CLI、JSONL、Unicode、长数字、输出故障 | [验收脚本](tools/verify_acceptance.py)和[场景测试](tools/check_examples.py)可复跑 | Wasm-GC 只接收内联输入，另三端实测文件和标准输入 | 单独列出各端覆盖和进程退出结果 |
 | §4 Mooncakes 匿名消费、许可证和复现 | [已发布 0.3.3](docs/registry-release.md)，[Apache-2.0](LICENSE)与[第三方声明](NOTICE) | 注册表包与 Git 主线可能不同 | 分别核对匿名安装、源码和 CI，禁止混用版本证据 |

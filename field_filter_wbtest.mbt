@@ -32,9 +32,10 @@ test "compact plans require a complete field filter and preserve member projecti
   compare_field_query(path, doc)
   for
     fallback in [
-      "$.仓.架", "$.仓.架[*]", "$..架[?@.值]", "$.仓.架[?@.值.名]", "$.仓.架[?@.货 == @.值]",
-      "$.仓.架[?@.货 || @.值]", "$.仓.架[?@.值][0]", "$.仓.架[?match(@.货, @.货)]",
-      "$.仓.架[?length(@.货) == 2]", "$.仓.架[?@.值,0]", "$.仓.架[?(@.货)]",
+      "$.仓.架", "$.仓.架[*]", "$..架..二[?@.值]", "$.仓.架[?@.值.名]",
+      "$.仓.架[?@.货 == @.值]", "$.仓.架[?@.货 || @.值]", "$.仓.架[?@.值][0]",
+      "$.仓.架[?match(@.货, @.货)]", "$.仓.架[?length(@.货) == 2]", "$.仓.架[?@.值,0]",
+      "$.仓.架[?(@.货)]",
     ] {
     assert_false(recognizes_fields(fallback), msg=fallback)
     compare_field_query(fallback, doc)
@@ -177,4 +178,86 @@ test "long eligible filters and late fallback keep the general stack-safe parser
   let chain = "$" + ".a".repeat(1024)
   assert_false(recognizes_fields(chain))
   compare_field_query(chain, doc)
+}
+
+///|
+test "descendant field filters visit selected members and preserve parent order" {
+  let doc = @json.parse(
+    (
+      #|{"t":{"a":{"x":[{"id":2,"f":true}]},"x":[{"x":[{"id":1,"f":false}],"id":0,"f":null}],"b":[{"x":{"a":{"id":3,"f":0}}}]}}
+    ),
+  )
+  let path = "$.t..x[?@.f].id"
+  assert_true(recognizes_fields(path))
+  assert_eq(Json::array(query_values(path, doc)), @json.parse("[0,2,1,3]"))
+  compare_field_query(path, doc)
+}
+
+///|
+test "recursive shorthand accepts adjacent names and keeps the original error otherwise" {
+  let raw =
+    #|{"root":[{"🙂":[{"s":"xy","id":null},{"id":0}]},{"b":{"🙂":{"k":{"s":"x","id":"nested"}}}},{"🙂":7}]}
+  let doc = @json.parse(raw)
+  for
+    path in [
+      "$.root ..🙂 [ ? match(@.s, 'x.*') ] .id", "$..🙂[?@.s!=null]", "$.missing..🙂[?@.s]",
+      "$..🙂[?search(@.s,'[')]", "$.root..🙂[?@.s && @.id]",
+    ] {
+    assert_true(recognizes_fields(path), msg=path)
+    compare_field_query(path, doc)
+  }
+  for
+    path in [
+      "$.. 🙂[?@.s]", "$..[?@.s]", "$..['🙂'][?@.s]", "$..*[?@.s]", "$.root..🙂.items[?@.s]",
+      "$..🙂[?@.s]..id", "$.root...🙂[?@.s]", "$..🙂[?@.s || @.id]", "$..🙂[?match (@.s, 'x.*')]",
+      "$..🙂[?@.s] ", "$..🙂[?@.s] .", "$.root[?@.s]..",
+    ] {
+    assert_false(recognizes_fields(path), msg=path)
+    compare_field_query(path, doc)
+  }
+}
+
+///|
+test "recursive field filters do not deduplicate aliased objects or reuse a default function override" {
+  let shared = @json.parse("{\"rows\":[{\"tag\":\"A\"},{\"tag\":\"B\"},{}]}")
+  let doc = Json::array([shared, shared])
+  let path = "$..rows[?match(@.tag, 'A')].tag"
+  let want = [Json::string("A"), Json::string("A")]
+  assert_eq(query_values(path, doc), want)
+  let registry = FuncRegistry::default()
+  let mut calls = 0
+  registry.register("match", [ValueType, ValueType], LogicalType, fn(_) {
+    calls += 1
+    Logical(true)
+  })
+  assert_eq(
+    Json::array(query_values(path, doc, registry~)),
+    @json.parse("[\"A\",\"B\",\"A\",\"B\"]"),
+  )
+  assert_eq(calls, 6)
+  assert_eq(query_values(path, doc), want)
+}
+
+///|
+test "recursive field filters use bounded call stack on 12000 alternating containers" {
+  let leaf = @json.parse("{\"rows\":[{\"ok\":false,\"id\":1}]}")
+  let path = "$..rows[?@.ok == false].id"
+  let sibling = @json.parse("{\"rows\":[{\"ok\":false,\"id\":2}]}")
+  // Distinct IDs expose reordering, duplication and skipped siblings.
+  for depth in [0, 1, 14, 15, 16, 17, 32, 128] {
+    let mut branch = leaf
+    for _ in 0..<depth {
+      branch = Json::array([branch])
+    }
+    let tree = Json::array([branch, sibling])
+    assert_eq(query_values(path, tree), [Json::number(1), Json::number(2)])
+    compare_field_query(path, tree)
+  }
+  let mut doc = leaf
+  for _ in 0..<6000 {
+    doc = Json::object({ "nested": Json::array([doc]) })
+  }
+  assert_true(recognizes_fields(path))
+  assert_eq(query_values(path, doc), [Json::number(1)])
+  compare_field_query(path, doc)
 }

@@ -123,9 +123,10 @@ class ScenarioTests(unittest.TestCase):
         self.assertIn("js | direct-payments | 1.695–1.856 | 10 / 10 | 1.005 / 1.068 | 5 / 8", text.getvalue())
 
     def test_git_control_option_resolves_only_pinned_commits(self):
-        from bench_scenarios import REVISION, SHORT_MATCH, main
+        from bench_scenarios import FIELD_FILTER, REVISION, SHORT_MATCH, main
         for args, expected in ((["--git-control"], REVISION),
-                               (["--git-control", "930de15"], SHORT_MATCH)):
+                               (["--git-control", "930de15"], SHORT_MATCH),
+                               (["--git-control", "f1441bb"], FIELD_FILTER)):
             with tempfile.TemporaryDirectory() as tmp:
                 root = Path(tmp) / "run"
                 with (patch("sys.argv", ["bench", *args, "--out", str(root)]),
@@ -184,3 +185,68 @@ class ScenarioTests(unittest.TestCase):
                 path.write_text(json.dumps({**manifest, "fixture": "0" * 64}))
                 with self.assertRaisesRegex(ValueError, "Unexpected OpenAPI"):
                     main()
+
+    def test_source_identity_includes_names_and_bytes(self):
+        from report_scenarios import verify_source_files
+        wanted = {"nested/test.mbt": "1" * 64}
+        self.assertEqual(verify_source_files(wanted, wanted.copy()), 1)
+        for changed in ({"nested/test.mbt": "0" * 64}, {}, {**wanted, "moon.pkg": "1" * 64}):
+            with self.assertRaisesRegex(ValueError, "Different MoonBit"):
+                verify_source_files(wanted, changed)
+
+    def test_source_check_uses_unfiltered_git_blobs(self):
+        import hashlib
+        from report_scenarios import source_hashes
+        tree = (b"100644 blob ab\tnested/mod.mbt\0" b"100644 blob ba\tnested/moon.pkg\0"
+                b"100644 blob 00\tcase_test.mbt\0" b"100644 blob 10\tcase_wbtest.mbt\0"
+                b"120000 blob 20\talias.mbt\0" b"100644 blob 30\tREADME.md\0")
+        data = b"ab blob 2\nx\n\nba blob 0\n\n"
+        with patch("report_scenarios.subprocess.check_output", side_effect=[tree, data]) as git:
+            self.assertEqual(source_hashes("HEAD"), {"nested/mod.mbt": hashlib.sha256(b"x\n").hexdigest(),
+                                                     "nested/moon.pkg": hashlib.sha256(b"").hexdigest()})
+            self.assertEqual(git.call_args.args[0], ["git", "cat-file", "--batch"])
+            self.assertEqual(git.call_args.kwargs["input"], b"ab\nba\n")
+        for malformed in (data[:-1], data + b"\n", data.replace(b"ab blob", b"xx blob")):
+            with patch("report_scenarios.subprocess.check_output", side_effect=[tree, malformed]):
+                with self.assertRaisesRegex(ValueError, "Git"):
+                    source_hashes("HEAD")
+
+    def test_source_check_rejects_inapplicable_inputs_before_git(self):
+        from report_scenarios import FIELD_STUDY, FIELD_SHA256, SHORT_MATCH, check_source
+        with patch("report_scenarios.subprocess.check_output") as git:
+            for ref in ("--all", "main", "HEAD^", "abcdef", "", "1" * 41):
+                with self.assertRaisesRegex(ValueError, "commit ID"):
+                    check_source(FIELD_STUDY, FIELD_SHA256, SHORT_MATCH, ref)
+            with self.assertRaisesRegex(ValueError, "archive digest"):
+                check_source(FIELD_STUDY, "0" * 64, SHORT_MATCH, "HEAD")
+            with self.assertRaisesRegex(ValueError, "Unexpected Git control"):
+                check_source(FIELD_STUDY, FIELD_SHA256, "0" * 40, "HEAD")
+            git.assert_not_called()
+
+    def test_walk_study_replays_both_inputs_and_native_counters(self):
+        from bench_scenarios import FIELD_FILTER
+        from report_scenarios import walk_study
+        primary, extra, allocations = walk_study()
+        self.assertEqual(len(primary[1]), 24)
+        self.assertEqual(len(extra[1]), 16)
+        self.assertEqual(allocations, [(176, 4524), (45, 1328)])
+        self.assertTrue(all(row["control"] == FIELD_FILTER for row in primary[1] + extra[1]))
+        for case in ("direct-payments", "direct-endpoints", "walk"):
+            hits = [r for r in primary[1] + extra[1] if r["case"] == case]
+            self.assertEqual(len(hits), 4)
+            self.assertTrue(all(row["verdict"] == "Git" for row in hits))
+        self.assertEqual(sum(row["flag"] for row in extra[1]), 7)
+        self.assertEqual({r["target"] for r in extra[1] if r["verdict"] == "MoonJSON"}, {"js", "wasm"})
+
+    def test_control_and_fixture_must_identify_the_same_openapi_experiment(self):
+        import zipfile
+        from report_scenarios import FIELD_STUDY, WALK_STUDY, openapi_results
+        with zipfile.ZipFile(FIELD_STUDY) as first, zipfile.ZipFile(WALK_STUDY) as second:
+            a, b = [json.loads(z.read("openapi/environment.json")) for z in (first, second)]
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                for left, right in ((a, b), (b, a)):
+                    for key in ("stable", "counts", "reps", "fixture"):
+                        (root / "environment.json").write_text(json.dumps({**left, key: right[key]}))
+                        with self.assertRaisesRegex(ValueError, "Unexpected OpenAPI"):
+                            openapi_results(root)

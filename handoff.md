@@ -70,3 +70,9 @@ bash tools/build_browser_demo.sh
 - [PR #20](https://github.com/midasilagan45-cyber/moon_jsonpath/pull/20) 合入 `930de15`。[主线 CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52304616294)、[全量](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52304685998)、[Pages](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52304729059) 成功。部署的 14 个资源逐字节核对一致。
 - [紧凑过滤语法树](docs/field-filter.md)保留了 24 项三场景和 12 项 OpenAPI 记录。支付逐份调用的配对耗时比为 1.88–2.47×，四端均两轮各 10/10 组胜出。`python3 tools/report_scenarios.py --field-study` 可离线重算。已发布的 0.3.3 没有这些改动。
 - 后续优先复核纯索引和配置递归的直接调用。需要保留显式函数表、错误对象一致性与通用解析路径。
+
+## 2026-12-28 22:34 (UTC+8) · 递归成员与复算
+
+- [PR #21](https://github.com/midasilagan45-cyber/moon_jsonpath/pull/21) 合入 `f1441bb`。[主线 CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52311731102)、[完整合规](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52311840519) 和 [Pages](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52311911642) 通过，部署时核对 14 份静态文件与四种宽度的页面操作。
+- 运行 `python3 tools/report_scenarios.py --walk-study` 重算[三场景与另四条 OpenAPI 查询](docs/descendant-filter.md)。直接支付与直接配置四端均领先。三场景中本库 24 项均达领先门槛，合计赢得 479/480 组。本次源码实验没有更新 Mooncakes 0.3.3。
+- 继续检查预编译查询的支付开销与显式注册表覆盖，保留索引和逻辑或作独立对照。

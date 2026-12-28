@@ -1,5 +1,7 @@
 # 逐份处理支付日志时，过滤器做了哪些工作？
 
+本文记录 `f1441bb` 的历史实验。后续[递归成员过滤](descendant-filter.md)保留相同支付输入，另测配置审计与嵌套操作列表。可用 `python3 tools/report_scenarios.py --field-study --check-source f1441bb` 核对本版源码。
+
 ```jsonpath
 $.spans[?@.level == "ERROR" && match(@.service, "pay-.*")]
 ```

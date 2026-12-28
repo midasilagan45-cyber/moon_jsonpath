@@ -13,7 +13,7 @@ A zero-dependency MoonBit JSONPath engine with normalized paths, a JSON Lines CL
 
 [在线试用](https://midasilagan45-cyber.github.io/moon_jsonpath/) · [三组完整示例](docs/worked-examples.md) · [库接口](pkg.generated.mbti) · [CLI 选项](docs/query-cli.md) · [实测对照](#竞品与性能证据--comparative-evidence) · [验收清单](SUBMISSION_CHECKLIST.md)
 
-在[三行支付日志](docs/field-filter.md)的直接查询中，MoonJSON 0.8.0 与本库 Git 版的配对耗时比为 **1.88–2.47×**。结果限于该组输入和四端本地环境。
+在[三组项目示例的四端实测](docs/descendant-filter.md)中，支付日志和配置审计的直接查询分别有 **79/80** 和 **80/80** 组快于 MoonJSON 0.8.0。结果限于本次 Git 源码、输入和本地环境。
 
 ## 快速开始 / Quick start
 
@@ -187,31 +187,37 @@ let letters = re.full_match("हिन्दी") // false: vowel signs are mark
 
 差异来自正则里的 `^`、`$` 和单值查询中的空白。运行 `python3 tools/compare_releases.py --replay` 可离线重算已保存的结果。运行 `python3 tools/compare_releases.py --target all --match-archive --out ../release-check` 可从公开包重新构建。[逐项结果、数据版本和执行说明](docs/release-comparison.md)
 
-### 同一条支付查询，四个后端
+### 项目书里的支付排障与配置审计
 
-每份文档都传入原始查询字符串，三份[支付日志](examples/payment-traces.jsonl)分别命中 1、0、2 个节点。本库调用 `query_values`，MoonJSON 0.8.0 调用 `select`。以下是同一台 Linux 机器的两轮实测，**对照耗时除以本库耗时**，数值越大表示本库越快。这项优化在 Git 源码中，Mooncakes 0.3.3 尚未包含。
+本库对每份已解析的文档调用 `query_values`，MoonJSON 0.8.0 调用 `select`。两边都在计时内解析查询。每批支付日志接收三份文档，分别命中 1、0、2 个 span。配置查询找出两个明确写着 `"tls": false` 的节点。表中每格列出两轮数据，**耗时比为 MoonJSON 耗时除以本库耗时**，越大表示本库越快。以下改动尚未进入 Mooncakes 0.3.3。
 
-| 后端 | MoonJSON / 本库，第一轮与第二轮 | 本库胜组数，两轮各 10 组 |
-|---|---:|---:|
-| JS | 2.185 / 2.063 | 10 / 10 |
-| Wasm | 1.881 / 1.882 | 10 / 10 |
-| Wasm-GC | 2.447 / 2.415 | 10 / 10 |
-| Native | 2.252 / 2.474 | 10 / 10 |
+| 后端 | 支付耗时比 | 胜组数 | 配置耗时比 | 胜组数 |
+|---|---:|---:|---:|---:|
+| JS | 2.140 / 2.137 | 10 / 10 | 1.764 / 1.947 | 10 / 10 |
+| Wasm | 1.937 / 1.994 | 10 / 10 | 1.830 / 1.923 | 10 / 10 |
+| Wasm-GC | 2.513 / 2.584 | 10 / 10 | 1.830 / 1.894 | 10 / 10 |
+| Native | 2.219 / 2.222 | 9 / 10 | 3.053 / 4.470 | 10 / 10 |
 
-每轮要求配对中位比至少 1.05，同时胜出至少 8/10 组。四端在支付场景均达标。三个场景、两种调用方式、四端共 24 项，本库领先 22 项。直接查询环境配置时，MoonJSON 在 JS 上领先，线性 Wasm 未分出稳定领先。两项同版波动警告均来自 JS 商品查询，四项直接支付查询均无此警告。另测 Kubernetes OpenAPI，单独取第一个操作 ID 时本库在 JS、Wasm 和 Native 上落后。[数据、实现和未领先项](docs/field-filter.md)
+每轮配对中位比至少 1.05，且胜出至少 8/10 组，才记为稳定领先。三个场景、两种调用方式、四端共 24 项，本库均达到领先门槛，合计赢得 479/480 组。另测 Kubernetes OpenAPI，单独读取第一个操作 ID 时本库在 JS 和 Wasm 落后。三场景中有 5 项同版波动警告。与上一版相比，Native 直接支付第一轮有 7 组同时慢于两份旧版。[查看计时方法、局限和完整记录](docs/descendant-filter.md)
 
-克隆仓库后，第一条命令离线重算两套原始记录。后两条在 Linux 或 WSL2 上重建并重新计时。日志循环中若可复用同一条查询，仍建议调用一次 `prepare_values(path)`，再逐份 `eval_values(doc)`。
+第一条命令用 Python 离线复算两张表。第二条核对本次 Git 提交和旧版的库源码，需要完整 Git 历史。后两条在 Linux 或 WSL2 上重新构建、计时。应用中若可复用同一条查询，建议先调用一次 `prepare_values(path)`，再逐份 `eval_values(doc)`。
 
 ```sh
-python3 tools/report_scenarios.py --field-study
-python3 tools/bench_scenarios.py --git-control 930de15 --payments --target all --out ../payments
-python3 tools/report_scenarios.py --run ../payments
+python3 tools/report_scenarios.py --walk-study
+python3 tools/report_scenarios.py --walk-study --check-source HEAD
+python3 tools/bench_scenarios.py --git-control f1441bb --target all --out ../scenario-run
+python3 tools/report_scenarios.py --run ../scenario-run
 ```
 
 <details>
-<summary>此前两版的结果与复核命令</summary>
+<summary>此前三版的结果与复核命令</summary>
 
-[最初的三场景基线](docs/scenario-timings.md)中，`86ce61f` 四端的直接支付查询均落后。运行 `python3 tools/report_scenarios.py` 可离线复核。[短正则版本](docs/payment-match.md)把 Native 每批外部 `mi_malloc` 请求从 823 次降到 404 次，当时四端仍未稳定领先。使用 `--payment-study` 可重算这一轮。[紧凑过滤语法树](field_filter.mbt)进一步降至 176 次。
+[三场景基线](docs/scenario-timings.md)中，`86ce61f` 四端的直接支付查询均落后。运行 `python3 tools/report_scenarios.py` 可离线复核。[短正则版本](docs/payment-match.md)把每批支付的 Native 外部 `mi_malloc` 请求从 823 次降到 404 次。[紧凑过滤语法树](docs/field-filter.md)进一步降至 176 次，四端两轮均赢 10/10 组，耗时比 1.88–2.47×。当时配置查询在 JS 上仍落后，线性 Wasm 未决。
+
+```sh
+python3 tools/report_scenarios.py --payment-study --check-source 930de15
+python3 tools/report_scenarios.py --field-study --check-source f1441bb
+```
 
 </details>
 
