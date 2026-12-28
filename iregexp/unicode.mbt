@@ -52,10 +52,15 @@ pub fn is_valid_category(name : String) -> Bool {
 }
 
 ///|
-fn category_page_word(index : Int32) -> Int32 {
-  let row = category_page_chunks[index >> 6]
-  let offset = (index & 63) << 1
-  (row[offset].to_int() << 8) | row[offset + 1].to_int()
+fn category_page_offset(index : Int32) -> Int32 {
+  let offset = index << 1
+  (category_page_directory[offset].to_int() << 8) |
+  category_page_directory[offset + 1].to_int()
+}
+
+///|
+fn category_lookup_position(index : Int32) -> Int32 {
+  category_positions[index >> 7][index & 127].to_int()
 }
 
 ///|
@@ -65,24 +70,21 @@ fn unicode_category_code(c : Char) -> Int32 {
     return category_ascii[cp].to_int()
   }
   let page = cp >> 8
-  let target = (cp << 5) | 31
-  let mut lo = category_page_word(page)
-  let mut hi = if page == 0x10ff {
-    category_count
-  } else {
-    category_page_word(page + 1) + 1
-  }
-  // Upper bound in the page's actual category runs, not the entire table.
-  // lo already contains the page start and cannot exceed the target.
+  let block = category_page_top[page >> 4].to_int()
+  let page_id = category_page_level[(block << 4) + (page & 15)].to_int()
+  let low = cp & 255
+  let mut lo = category_page_offset(page_id)
+  let mut hi = category_page_offset(page_id + 1)
+  // Every page's initial run starts at zero; search only that page.
   while lo + 1 < hi {
     let mid = lo + (hi - lo) / 2
-    if category_word(mid) <= target {
+    if category_lookup_position(mid) <= low {
       lo = mid
     } else {
       hi = mid
     }
   }
-  category_word(lo) & 31
+  category_codes[lo >> 7][lo & 127].to_int()
 }
 
 ///|
@@ -90,14 +92,4 @@ fn unicode_category_code(c : Char) -> Int32 {
 pub fn matches_category(c : Char, cat : String) -> Bool {
   let mask = unicode_category_mask(cat)
   mask != 0 && (mask & (1 << unicode_category_code(c))) != 0
-}
-
-///|
-fn category_word(index : Int32) -> Int32 {
-  let row = category_chunks[index >> 5]
-  let offset = (index & 31) << 2
-  (row[offset].to_int() << 24) |
-  (row[offset + 1].to_int() << 16) |
-  (row[offset + 2].to_int() << 8) |
-  row[offset + 3].to_int()
 }

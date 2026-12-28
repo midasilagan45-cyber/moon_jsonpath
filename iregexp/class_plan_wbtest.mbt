@@ -83,14 +83,46 @@ test "expanded repeated character classes share prepared bits and retain the old
 }
 
 ///|
-test "Unicode page index has valid sentinel and monotone containing-run indices" {
-  let mut previous = -1
-  for i in 0..<4353 {
-    let current = category_page_word(i)
-    assert_true(current >= previous && current < category_count)
-    previous = current
+test "Unicode two-level page index and page-local runs are structurally valid" {
+  let page_count = category_page_directory.length() / 2 - 1
+  let run_count = category_page_offset(page_count)
+  assert_eq(category_page_top.length(), 272)
+  assert_eq(category_page_level.length() % 16, 0)
+  assert_eq(category_page_directory.length() % 2, 0)
+  assert_eq(category_page_offset(0), 0)
+  assert_true(page_count > 0 && page_count <= 256)
+  let mut counted = 0
+  for row in category_positions {
+    counted += row.length()
   }
-  assert_eq(previous, category_count - 1)
+  assert_eq(counted, run_count)
+  counted = 0
+  for row in category_codes {
+    counted += row.length()
+  }
+  assert_eq(counted, run_count)
+  for page in 0..<4352 {
+    let block = category_page_top[page >> 4].to_int()
+    assert_true(block * 16 + 15 < category_page_level.length())
+    let id = category_page_level[(block << 4) + (page & 15)].to_int()
+    assert_true(id < page_count)
+  }
+  for id in 0..<page_count {
+    let lo = category_page_offset(id)
+    let hi = category_page_offset(id + 1)
+    assert_true(lo < hi && hi <= run_count)
+    assert_eq(category_lookup_position(lo), 0)
+    let mut previous = -1
+    let mut previous_code = -1
+    for k in lo..<hi {
+      let at = category_lookup_position(k)
+      let code = category_codes[k >> 7][k & 127].to_int()
+      assert_true(at > previous && at <= 255)
+      assert_true(code >= 0 && code <= 29 && code != previous_code)
+      previous = at
+      previous_code = code
+    }
+  }
 }
 
 ///|
