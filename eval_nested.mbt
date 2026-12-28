@@ -117,7 +117,7 @@ fn FilterSession::segments(
   done : (Array[Node]) -> Unit,
 ) -> Unit {
   self.jobs.push(fn() {
-    if index == segments.length() || nodes.is_empty() {
+    if index >= segments.length() || nodes.is_empty() {
       self.deliver(nodes, done)
       return
     }
