@@ -40,3 +40,9 @@ bash tools/build_browser_demo.sh
 - [PR #15](https://github.com/midasilagan45-cyber/moon_jsonpath/pull/15) 合入 `9e67a23`。[常规 CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52255318065)包含 `python3 tools/check_examples.py --demo`、原有示例检查与独立正则程序。演示默认 JS，四端可分别指定。
 - 网页的三份输入由同一个检查模块提供。构建后应检查标注的 JSONL 第 2 行、两个同名路径、两个 TLS 节点及大数复制。站点只在静态部署和线上回查之后才与新源码对应。
 - 下一项为独立发布包的符合性及性能对照。开发版优化需先通过正确性、双基线计时和产物体积验证，不能将开发版数据写入已发布版本。
+
+## 2026-12-28 16:50 (UTC+8) · 在线演示与过滤实验
+
+- [PR #16](https://github.com/midasilagan45-cyber/moon_jsonpath/pull/16) 合入 `d6954b0`。[主线 CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52258732235)和 [Pages](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52258782152) 成功。公开网址 14 个资源均返回 200，并与本地静态产物逐字节一致。在线复验了 7 个示例、6 种模式、路径回查、错误定位、大数文本及移动布局。
+- [JS 两项合取](docs/js-conjunction.md)只改求值器内部。切换版本时注意 `9e67a23` 为计时基线，`d6954b0` 在此基础上增加浏览器功能，二者的库求值代码相同。已发布的 0.3.3 不包含此项优化。
+- 对照已发布的库时单列版本、值和路径。在提交新的接口说明前先用同一份 CTS 复核发行包，避免把主线优化归入注册表版本。

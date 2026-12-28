@@ -729,6 +729,58 @@ priv struct LogicalEvalFrame {
 }
 
 ///|
+// JavaScript's generic continuation frames are costly for this pure
+// first-leaf shape; the second leaf is still evaluated by the normal
+// callback-aware Test implementation. Non-JS backends retain the scheduler.
+#cfg(target="js")
+#inline
+fn try_flat_string_and(
+  branches : Array[LogicalExpr],
+  root : Json,
+  current : Json,
+  registry : FuncRegistry,
+  depth : Int32,
+) -> Bool? {
+  guard branches
+    is [
+      LogicalExpr::Cmp(
+        Comparable::SingularQuery(q),
+        CmpOp::Eq,
+        Comparable::Literal(Json::String(want)),
+      ),
+      LogicalExpr::Test(atom),
+    ] &&
+    q.relative &&
+    q.segments is [SingularSegment::Name(key)] else {
+    return None
+  }
+  Some(
+    match current {
+      Json::Object(obj) =>
+        match obj.get(key) {
+          Some(Json::String(got)) if got == want =>
+            eval_test_expr(atom, root, current, registry, depth~)
+          _ => false
+        }
+      _ => false
+    },
+  )
+}
+
+///|
+#cfg(not(target="js"))
+#inline
+fn try_flat_string_and(
+  _branches : Array[LogicalExpr],
+  _root : Json,
+  _current : Json,
+  _registry : FuncRegistry,
+  _depth : Int32,
+) -> Bool? {
+  None
+}
+
+///|
 fn eval_logical(
   expr : LogicalExpr,
   root : Json,
@@ -774,6 +826,10 @@ fn eval_logical(
             0 => break true
             1 => continue branches[0]
             _ => {
+              if try_flat_string_and(branches, root, current, registry, depth)
+                is Some(result) {
+                break result
+              }
               pending.push({
                 branches,
                 next_index: 1,
