@@ -40,7 +40,7 @@ fn eval_value_selector(
       match value {
         Json::Array(arr) =>
           for i = 0; i < arr.length(); i = i + 1 {
-            if eval_logical(expr, root, arr[i], registry) {
+            if eval_logical(expr, root, arr[i], registry) && i < arr.length() {
               // Like path-producing selection, read the actual slot after
               // invocation, even if a host callback replaced its contents.
               out.push(arr[i])
