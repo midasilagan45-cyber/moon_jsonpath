@@ -184,6 +184,17 @@ let letters = re.full_match("हिन्दी") // false: vowel signs are mark
 
 差异来自正则里的 `^`、`$` 和单值查询中的空白。运行 `python3 tools/compare_releases.py --replay` 可离线重算已保存的结果。运行 `python3 tools/compare_releases.py --target all --match-archive --out ../release-check` 可从公开包重新构建。[逐项结果、数据版本和执行说明](docs/release-comparison.md)
 
+### 三个示例在四个后端的耗时
+
+固定 Git 版本 `86ce61f`，与 MoonJSON 0.8.0 比较商品、三行支付记录和环境配置。两轮分别达到耗时比至少 1.05、同组胜出至少 8/10 次才记为领先。
+
+| 调用方式 | 本库领先 | MoonJSON 领先 | 无稳定领先 |
+|---|---:|---:|---:|
+| 只编译一次，重复查询完整值 | 12 | 0 | 0 |
+| 每份文档都传查询字符串 | 4 | 4 | 4 |
+
+支付场景在四端直接传字符串时均落后。循环处理日志时，建议在循环外调用 `prepare_values(path)`，每份文档只调用 `eval_values(doc)`。24 项中 6 项有同版对照波动超过 10%。[完整数据和限制](docs/scenario-timings.md)逐项标出。运行 `python3 tools/report_scenarios.py` 可离线重算，Linux 或 WSL2 用 `python3 tools/bench_scenarios.py --target all --out ../scenario-run` 重新计时。
+
 ### 主线 JS 已编译查询
 
 提取公开锁文件和 OpenAPI 中被查询的字段。三个实现都使用相同的字段投影和 SDK，核对输出后再计时。下表为四轮配对耗时比的范围，取对照耗时除以本次主线候选耗时，大于 1 表示本库更快。比较对象为改动前的 `9e67a23` 和 MoonJSON 0.8.0。此项优化尚未进入 Mooncakes 0.3.3。

@@ -1,0 +1,66 @@
+///|
+fn workload(name : String) -> (String, Bool, Int32, Array[Json], Array[Json]) {
+  guard load_inputs() is Json::Array(cases) else { abort("cases") }
+  for entry in cases {
+    guard entry
+      is Json::Array(
+        [
+          Json::String(k),
+          Json::String(q),
+          direct,
+          Json::Number(n, ..),
+          Json::Array(docs),
+          Json::Array(want),
+        ],
+      ) else {
+      abort("case")
+    }
+    if k == name {
+      return (q, direct == Json::boolean(true), n.to_int(), docs, want)
+    }
+  }
+  abort("case not found")
+}
+
+///|
+fn main {
+  let name = @env.get_env_var("CONTROL_CASE").unwrap_or("prepared-catalog")
+  let (path, direct, reps, docs, want) = workload(name)
+  let run = projection(path, direct)
+  guard !docs.is_empty() && docs.length() == want.length() else {
+    abort("size")
+  }
+  let mut hits = 0
+  for i, doc in docs {
+    let values = run(doc)
+    guard Json::array(values) == want[i] else { abort("before") }
+    hits += values.length()
+  }
+  if @env.get_env_var("SMOKE").unwrap_or("") == "1" {
+    println("OK,\{name},\{hits}")
+    return
+  }
+  let sink = @bench.Bench()
+  for _ in 0..<10 {
+    for doc in docs {
+      sink.keep(run(doc))
+    }
+  }
+  let last : Array[Array[Json]] = Array::make(docs.length(), [])
+  let mut count = 0
+  let start = @bench.monotonic_clock_start()
+  for _ in 0..<reps {
+    for i, doc in docs {
+      let result = run(doc)
+      count += result.length()
+      last[i] = result
+      sink.keep(result)
+    }
+  }
+  let elapsed = @bench.monotonic_clock_end(start)
+  for i, values in last {
+    guard Json::array(values) == want[i] else { abort("after") }
+  }
+  guard count == reps * hits && elapsed > 0.0 else { abort("total") }
+  println("\{name},\{reps},\{count},\{elapsed/reps.to_double()}")
+}
