@@ -150,7 +150,8 @@ class Suite:
         self.success("moon_run_actual_entrypoint", a('$.labels.区域',config,"values"), ["合肥"], via_moon=True)
 
         rc,out,err = self.invoke(["--help"])
-        check(rc == 0 and not err and "--stdin" in out and "first" in out and "check" in out, f"{self.target}/help failed")
+        check(rc == 0 and not err and all(term in out for term in ("--stdin", "first", "check", "matches", "--jsonl")),
+              f"{self.target}/help failed")
         self.pass_("help", rc)
 
         self.failure("syntax_error", a('$[1.0]',"[1]"),5,"query_parse",pos=2)

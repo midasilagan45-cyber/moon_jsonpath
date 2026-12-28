@@ -10,7 +10,7 @@
 | §2 五个标准函数和强类型扩展 | 已实现。[注册表](functions.mbt)和[运行期类型测试](runtime_registry_value_type_test.mbt) | 宿主回调可改变公开数组，纯标准测试不覆盖 | 回调截短时检查直接与深层求值、调用次序和剩余选择器 |
 | §2、§3 独立 RFC 9485 子包、Unicode 和 Thompson NFA | [子包](iregexp/)可独立导入。量词上限 1,000，展开状态上限 200,000 | 使用者需要知道整串匹配、子串搜索和资源限制的区别 | [子包示例](examples/iregexp/main.mbt)覆盖 Unicode。继续复测资源上限与错误路径 |
 | §2 商品筛选 | [商品目录](examples/catalog.json)含多级分类，根数组中两件同名商品命中 | 项目书查询只访问根 products | 并列演示值与位置，嵌套数组另用递归查询 |
-| §2 支付日志 | [JSONL](examples/payment-traces.jsonl)每行一请求，按行命中 1、0、2 个 span | 真实 CLI 保留行号和空结果 | 以原始输出展示行号、错误码和整串匹配 |
+| §2 支付日志 | [JSONL](examples/payment-traces.jsonl)每行一请求，按行命中 1、0、2 个 span。Git CLI 支持[每条错误单独一行](docs/worked-examples.md) | `matches` 不带行号，`values` 和 `nodes` 保留行号与空结果 | 跑同一表达式的两种模式，再将每条错误送入标准输入查服务名 |
 | §2 配置审计 | [配置](examples/environments.json)返回两个显式关闭 TLS 的节点。新增[递归成员过滤](field_filter.mbt)及 12,000 层深度验证 | 仅匹配布尔值 false，不能据此判断实际网络连接 | 保留缺失、字符串、null 与层间顺序对照，显示完整路径 |
 | §3 Lexer、Parser、AST、解析期类型校验 | [解析器](parser.mbt)及[诊断](error.mbt)已实现 | 复杂查询中定位错误的成本 | 用错误输入验证字符位置、错误分类和修正后查询 |
 | §3 流式求值、安全早停和有界正则缓存 | [求值屏障](docs/mixed-filter-barriers.md)、[缓存](regex_cache.mbt)和深层测试已具备。[预编译过滤](prepared_values_wbtest.mbt)跨文档复用模式，验证回调重入与运行时覆盖 | 性能优化可能跳过回调、改变短路或增加常驻开销 | 只合入保持回调顺序并通过对照的实现 |

@@ -27,7 +27,9 @@ fn collect_lines(
           guard next > pos else { abort("cursor did not advance") }
           pos = next
           if row is Some(value) {
-            rows.push(value)
+            for item in value {
+              rows.push(item)
+            }
           }
         }
       }
@@ -38,7 +40,9 @@ fn collect_lines(
     Err(e) => (rows, Some(e))
     Ok(row) => {
       if row is Some(value) {
-        rows.push(value)
+        for item in value {
+          rows.push(item)
+        }
       }
       (rows, None)
     }
@@ -126,7 +130,7 @@ test "limit counts LF and does not emit a syntactically valid truncated last val
     fail("exact boundary")
   }
   assert_eq(next, 5)
-  assert_eq(row, @json.parse("{\"line\":1,\"result\":[true]}"))
+  assert_eq(row, [@json.parse("{\"line\":1,\"result\":[true]}")])
   guard batch.consume(b"true\nfalse", next) is Err(e) else {
     fail("must not exceed cap")
   }
@@ -139,4 +143,49 @@ test "limit counts LF and does not emit a syntactically valid truncated last val
     fail("must not emit prefix")
   }
   assert_eq(error.code, 3)
+}
+
+///|
+test "matches mode emits individual JSON values in order across all chunk boundaries" {
+  let raw = "{\"x\":[null,[1,2],\"中🙂\\n\"]}\r\n{}\n{\"x\":[]}\n{\"x\":[false]}"
+  let data = @utf8.encode(raw)
+  let expected = @json.parse("[null,[1,2],\"中🙂\\n\",false]")
+  for size in 1..<=data.length() {
+    let (rows, err) = collect_lines(
+      batch_options("$.x[*]", "matches"),
+      data,
+      size,
+    )
+    assert_true(err is None)
+    assert_eq(Json::array(rows), expected)
+  }
+}
+
+///|
+test "matches mode retains duplicates and reports input line after empty and multiple results" {
+  let data = @utf8.encode("[]\n[1]\n[]\nno\n[999]")
+  let (values, err) = collect_lines(batch_options("$[0,0]", "matches"), data, 1)
+  assert_eq(values, [Json::number(1), Json::number(1)])
+  guard err is Some(e) &&
+    e.payload is Json::Object(outer) &&
+    outer.get("error") is Some(Json::Object(detail)) else {
+    fail("missing diagnostic")
+  }
+  assert_eq(e.code, 4)
+  assert_eq(detail.get("line"), Some(Json::number(4)))
+}
+
+///|
+test "matches mode needs JSON Lines framing and rejects pretty printing" {
+  assert_true(batch_options("$", "matches").jsonl)
+  test_cli_error(
+    parse_cli(["--query", "$", "--mode", "matches", "--json", "null"]),
+    2,
+  )
+  test_cli_error(
+    parse_cli([
+      "--query", "$", "--mode", "matches", "--jsonl", "--json", "null", "--pretty",
+    ]),
+    2,
+  )
 }

@@ -127,8 +127,8 @@ fn JsInputBatch::advance(self : JsInputBatch) -> Unit {
       }
       Ok((next, row)) => {
         self.offset = next
-        if row is Some(value) {
-          node_stdout_write(value.stringify() + "\n", fn(ok) {
+        if row is Some(values) && !values.is_empty() {
+          write_js_matches(values, fn(ok) {
             if ok {
               self.advance()
             } else {
@@ -153,10 +153,8 @@ fn JsInputBatch::advance(self : JsInputBatch) -> Unit {
       match self.batch.finish() {
         Err(e) => render_batch_error(e)
         Ok(None) => ()
-        Ok(Some(value)) =>
-          write_js_line(value.stringify(), Some(self.batch.line - 1), fn() {
-            ()
-          })
+        Ok(Some(values)) =>
+          write_js_batch(values, self.batch.line - 1, fn() { () })
       }
     } else {
       self.data = data

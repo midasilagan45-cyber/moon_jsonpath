@@ -1,5 +1,23 @@
 # Checked CLI output delivery
 
+With `--jsonl --mode matches` the Git CLI sends each match separately and
+waits for the write to complete on Node, Native and linear Wasm. It may
+already have sent earlier matches from the same record when a write fails.
+The reported line is the physical input line, even after records with no
+matches or multiple matches. Wasm-GC uses the host's inline I/O behavior.
+In Linux tests, writing to `/dev/full` or closing a pipe caused the
+Wasm-GC host to abort (signal 6). A nonzero exit in those probes does
+not establish a structured diagnostic. Always check the exit status.
+
+The [process suite](../tools/query_output_write_smoke.py) closes the pipe
+after reading the first complete match and part of the second from input
+line 2. Several writes may already have reached the buffer. On checked targets
+an invalid third record tests which failure wins. Wasm-GC uses a valid
+third record, so a parse error cannot explain the nonzero status. The
+suite checks that empty matches make no writes to `/dev/full`
+and that Node drains 12,000 matches from one line before reporting an
+error on the following input line.
+
 CLI results are intended for Unix shell pipelines and downstream JSON/JSON Lines consumers, not just display. A failed stdout write must not be reported as success. An independent real process audit of the previous 0.2.3 source reproduced false exit 0 on Node and native with Linux's ENOSPC virtual output device (`/dev/full`) and a closed output pipe; linear Wasm trapped instead of returning a structured write error. When the inline JSON Lines consumer received a complete first row and part of a large second row before closing, previous Node/native code continued to parse a later invalid third record and reported the wrong first failure. File/stdin JSON Lines already used a checked asynchronous writer and correctly reported line 2.
 
 The Node CLI now advances its private inline row cursor only from the public Writable write completion callback, with an error listener for the callback/error-event ordering and a microtask continuation to prevent synchronous recursion. No JavaScript async runtime dependency is needed. One line is in flight at a time: a slow reader is not an error and true write failures stop the operation. Native and linear Wasm reuse the existing async stdout text writer for all command results, including inline JSON Lines, ordinary values/nodes/paths/first/exists, check and help. This is independent of the destination filename; no special handling of `/dev/full` is used. The single-document and check output remains the same compact or pretty JSON plus newline. JSON Lines output failure uses exit 3, `output_write`, and the failed physical line; a single command output failure has no line. An invalid argument/document/query error before an attempted write is unchanged. Empty JSON Lines has no output and succeeds without a write.

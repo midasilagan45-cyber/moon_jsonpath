@@ -6,6 +6,7 @@ priv enum Mode {
   Nodes
   Paths
   Values
+  Matches
   First
   Exists
   Check
@@ -85,15 +86,17 @@ fn help_text() -> String {
     #|  --file PATH   Read a UTF-8 JSON file (Node.js / native / linear Wasm)
     #|  --stdin      Read UTF-8 JSON to EOF (Node.js / native / linear Wasm)
     #|
-    #|Modes: nodes (default), paths, values, first, exists, check
+    #|Modes: nodes (default), paths, values, matches, first, exists, check
     #|  nodes: array of {path, value} objects; preserves duplicates
     #|  paths: normalized JSONPath string array
     #|  values: selected JSON values
+    #|  matches: one JSON value per match, no line wrapper (requires --jsonl)
     #|  first: {found:true,value:...} or {found:false}
     #|  exists: JSON boolean
     #|  check: validate the query without any JSON input
     #|
-    #|--jsonl    Query each line as one JSON value, emit a compact {line,result} per record
+    #|--jsonl    Query each line as one JSON value
+    #|           Emit {line,result} per record, except in matches mode
     #|           Reject blank records and BOM; stop at first error, retain prior output
     #|--pretty   Indent the JSON output
     #|--help     Show this help
@@ -111,6 +114,7 @@ fn parse_mode(value : String) -> Mode? {
     "nodes" => Some(Mode::Nodes)
     "paths" => Some(Mode::Paths)
     "values" => Some(Mode::Values)
+    "matches" => Some(Mode::Matches)
     "first" => Some(Mode::First)
     "exists" => Some(Mode::Exists)
     "check" => Some(Mode::Check)
@@ -151,7 +155,7 @@ fn parse_cli(args : ArrayView[String]) -> Result[Command, CliError] {
         guard parse_mode(args[i + 1]) is Some(selected) else {
           return Err(
             usage_error(
-              "unknown mode; use nodes, paths, values, first, exists, or check",
+              "unknown mode, use nodes, paths, values, matches, first, exists, or check",
             ),
           )
         }
@@ -208,6 +212,9 @@ fn parse_cli(args : ArrayView[String]) -> Result[Command, CliError] {
     return Err(usage_error("--query is required"))
   }
   let mode = mode.unwrap_or(Mode::Nodes)
+  if mode is Mode::Matches && !jsonl {
+    return Err(usage_error("matches mode requires --jsonl"))
+  }
   if jsonl && (pretty || mode is Mode::Check) {
     return Err(
       usage_error("--jsonl cannot be combined with --pretty or check mode"),
@@ -333,7 +340,7 @@ fn evaluate_document(
       Json::array(
         compiled.eval_paths(doc, registry~).map(fn(path) { Json::string(path) }),
       )
-    Values => Json::array(compiled.eval_values(doc, registry~))
+    Values | Matches => Json::array(compiled.eval_values(doc, registry~))
     First =>
       match compiled.eval_first(doc, registry~) {
         Some(value) =>

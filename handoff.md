@@ -82,3 +82,9 @@ bash tools/build_browser_demo.sh
 - [PR #22](https://github.com/midasilagan45-cyber/moon_jsonpath/pull/22) 已合入 `3cbf8d6`，主分支 CI、完整合规与 Pages 部署通过。Windows 核验新旧各 90 份文件，线上 14 份资源与本地一致。
 - 本轮[三组对照](docs/prepared-field.md)随库保存。项目三场景支付直接 80/80、复用 80/80 组快于 MoonJSON。独立 OpenAPI 复用 16 项领先。重新准备后只查一次仍有 4 项未决。复算命令为 `python3 tools/report_scenarios.py --prepared-study`，在对应版本的完整克隆中追加 `--check-source HEAD` 核对源码。
 - 已发布版仍为 0.3.3。下一步按项目书 §2 保留 JSONL 逐行结果，同时让 CLI 可直接打印匹配的错误记录。对照独立 OpenAPI 的直接索引与逻辑或，用原始记录判断是否值得改动。
+
+## 2026-12-28 23:22 UTC+8 · 逐命中输出
+
+- [PR #23](https://github.com/midasilagan45-cyber/moon_jsonpath/pull/23) 通过八项检查，主分支为 [2972e2f](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/2972e2ff32e170f2e027de1c852054966f4f59cf)。三场景直接与预编译对照固定在该版，使用 `python3 tools/report_scenarios.py --prepared-study --check-source 2972e2f`。之后的输入清单包含更新的 CLI，不能用变更后的 HEAD 复核这个旧归档。
+- 当前 Git CLI 使用 [`--jsonl --mode matches`](docs/worked-examples.md) 直接输出每条命中。`values` 保留输入行号和空结果，`nodes` 可定位行内路径。运行 `python3 tools/check_examples.py --demo` 对照两种输出。已发布包仍为 0.3.3，未发布此选项。
+- 测试重点为一行的多个命中、无命中、故障顺序和退出码。Wasm-GC 仅支持内联输入，写失败时宿主可能中止。后续可用浏览器直接打开支付示例，保持输入本地处理。独立 OpenAPI 的单索引直接查询和逻辑或仍需要性能对照。
