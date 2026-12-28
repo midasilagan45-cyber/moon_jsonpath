@@ -11,28 +11,28 @@
 | 验收项 | 评委可查看或复现的证据 |
 | --- | --- |
 | 1. MoonBit 为主，SDK ≥ rc3 | [模块 manifest](moon.mod)、[四端验证记录](README.md#验证--verification)及以下实际命令 |
-| 2. 公开仓库和提交历史 | [仓库提交记录](https://github.com/midasilagan45-cyber/moon_jsonpath/commits/main/)、[发行源码 e4362b8](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/e4362b8ff74b06fce91a2767a03731d5215901c8) |
+| 2. 公开仓库和提交历史 | [仓库提交记录](https://github.com/midasilagan45-cyber/moon_jsonpath/commits/main/)、[发行源码 6e4f769](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/6e4f769f430f8dec44132e98d2622825195039ae) |
 | 3. 核心功能与源码结构 | [实现结构](README.md#实现结构--source-layout)、[完整 RFC 9535 CTS 对照](docs/full-rfc9535-comparison.md) |
 | 4. README、安装、使用与复现 | [快速开始](README.md#快速开始--quick-start)、[注册表安装](docs/registry-release.md)、[外部 consumer](docs/consumer-parser.md) |
-| 5. CI 核对/构建/测试 | [工作流](.github/workflows/ci.yml)、[2026-12-28 已验证发行 CI #109](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52198626448) 对应 [e4362b8](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/e4362b8ff74b06fce91a2767a03731d5215901c8)；[当前 CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/workflows/ci.yml) |
-| 6. 可运行示例 | README 的 `moonx` 0.3.2 命令和 Native 0.3.2 安装示例、[浏览器体验](https://midasilagan45-cyber.github.io/moon_jsonpath/)、`moon run --frozen cmd/main` |
-| 7. 核心测试 | [0.3.2 完整合规 CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52198673245)，每端 4,680/4,680，含 CTS 753/753；[一键验收](docs/acceptance-runner.md) |
-| 8. Mooncakes | [公开 0.3.2](https://mooncakes.io/docs/midasilagan45-cyber/jsonpath@0.3.2)、[匿名安装及 SHA-256](docs/registry-release.md) |
+| 5. CI 核对/构建/测试 | [工作流](.github/workflows/ci.yml)、[2026-12-28 已验证发行 CI #125](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52211286030) 对应 [6e4f769](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/6e4f769f430f8dec44132e98d2622825195039ae)；[当前 CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/workflows/ci.yml) |
+| 6. 可运行示例 | README 的 `moonx` 0.3.3 命令和 Native 0.3.3 安装示例、[浏览器体验](https://midasilagan45-cyber.github.io/moon_jsonpath/)、`moon run --frozen cmd/main` |
+| 7. 核心测试 | [0.3.3 完整合规 CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52211400254)，每端 4,688/4,688，含 CTS 753/753；[一键验收](docs/acceptance-runner.md) |
+| 8. Mooncakes | [公开 0.3.3](https://mooncakes.io/docs/midasilagan45-cyber/jsonpath@0.3.3)、[匿名安装及 SHA-256](docs/registry-release.md) |
 | 9. 开源许可与来源 | [Apache-2.0](LICENSE)、[NOTICE](NOTICE)、[第三方许可目录](third_party/) |
 
-截至 2026-12-28，发布版本 0.3.2 对应 [e4362b8](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/e4362b8ff74b06fce91a2767a03731d5215901c8)，0.3.1、0.3.0、0.2.8、0.2.7、0.2.6、0.2.5、0.2.4 仍可安装。以下为本地与公开服务的工程验证；赛事审核及奖励状态须另行确认：
+截至 2026-12-28，发布版本 0.3.3 对应 [6e4f769](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/6e4f769f430f8dec44132e98d2622825195039ae)，0.3.2、0.3.1、0.3.0、0.2.8、0.2.7、0.2.6、0.2.5、0.2.4 仍可安装。以下为本地与公开服务的工程验证；赛事审核及奖励状态须另行确认：
 
 - [x] 主要实现语言为 MoonBit；运行时无外部软件包依赖。
 - [x] 公开仓库保留连续提交历史，历次优化与取舍有独立记录。
 - [x] 双语 README、可运行的 `cmd/main` 固定演示、`cmd/query` 实用查询CLI和API使用示例。
-- [x] 常规离线测试各 253/253；严格静态检查和格式检查通过。
-- [x] 生成固定上游测试与独立离线测试后，JS、Wasm、Wasm-GC、Native 各 4,680/4,680 通过。0.3.2 已提交源码快照的完整本地验收 35/35 步通过；[0.3.2 完整合规 CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52198673245) 四端通过；[0.2.8 全量合规 CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52119045205) 是上一版独立公开证据。
+- [x] 常规离线测试各 261/261；严格静态检查和格式检查通过。
+- [x] 生成固定上游测试与独立离线测试后，JS、Wasm、Wasm-GC、Native 各 4,688/4,688 通过。0.3.3 已提交源码快照的完整本地验收 35/35 步通过；[0.3.3 完整合规 CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52211400254) 四端通过；[0.2.8 全量合规 CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52119045205) 是上一版独立公开证据。
 - [x] 独立外部 consumer 的真实模块导入、严格 check/build/run 与原 CLI 演示四目标通过；历次发行保持既有公开 API 函数签名兼容，提供编译 Query 首值及存在性方法；发布命名空间已与实际账号统一。
 - [x] 原 CLI 进程四目标 247/247，新增 JSON Lines 进程 148/148（含文件/stdin、JSON/查询诊断、Unicode、Null/缺值及输入限制）；长 Unicode CLI 55/55、十进制文档 CLI 630/630、真实输出故障/成功 CLI 50/50；独立日志/配置审计 consumer 四目标实际 check/build/run/report 通过。详见 [CLI 可复现验收](docs/query-cli.md)。
 - [x] 外部基准、固定输入、正确性检查、失败原型和性能权衡见 [验证记录](docs/validation.md)、[Unicode 正则验证](docs/iregexp-unicode-integrity.md) 、[混合查询有序屏障](docs/mixed-filter-barriers.md) 与 [运行时类型契约](docs/runtime-type-contract.md)。
 - [x] [一键独立验收](docs/acceptance-runner.md) 从已提交的 Git 快照执行真实四后端检查/测试及外部消费者，保留机器可读报告和逐步日志，不改变现有工作树。
-- [x] [GitHub Actions 实际 CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52198626448)：四个后端的 check、build、test 全部通过，持续运行由仓库工作流触发。
-- [x] 发布至 Mooncakes：[midasilagan45-cyber/jsonpath@0.3.2](https://mooncakes.io/docs/midasilagan45-cyber/jsonpath@0.3.2)，公共查询与下载校验和一致；匿名新消费者四后端实际 check/run 成功（PreparedValueQuery、既有路径接口与独立 I-Regexp 的 Unicode 类别查询）；Native 0.3.2 安装程序及预编译 moonx 0.3.2 均经匿名实际查询验证成功。按 `moon add midasilagan45-cyber/jsonpath@0.3.2` 安装；发布包中历史说明以[发行记录](docs/registry-release.md)补充。
+- [x] [GitHub Actions 实际 CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52211286030)：四个后端的 check、build、test 全部通过，持续运行由仓库工作流触发。
+- [x] 发布至 Mooncakes：[midasilagan45-cyber/jsonpath@0.3.3](https://mooncakes.io/docs/midasilagan45-cyber/jsonpath@0.3.3)，公共查询与下载校验和一致；匿名新消费者四后端实际 check/run 成功（PreparedValueQuery、既有路径接口、count 及独立 I-Regexp 的 Unicode 类别查询）；Native 0.3.3 安装程序及预编译 moonx 0.3.3 均经匿名实际查询验证成功。按 `moon add midasilagan45-cyber/jsonpath@0.3.3` 安装；发布包中历史说明以[发行记录](docs/registry-release.md)补充。
 - [x] 浏览器交互示例使用 MoonBit 编译引擎；独立构建、19 项引擎契约测试通过。见[复现说明](docs/browser-playground.md)。
 - [x] 标准 Apache-2.0 完整许可及原有署名 NOTICE；GitHub 识别 Apache License 2.0，独立匿名下载许可证字节一致。
 - [x] 开发过程中的生成器与基准可复现；不会把本地测试结果宣称为比赛评分或官方认证。
