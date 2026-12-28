@@ -1,0 +1,3 @@
+{"request":"r1","spans":[{"level":"INFO","service":"pay-api","code":"start"},{"level":"ERROR","service":"pay-db","code":"timeout"},{"level":"ERROR","service":"shipping","code":"busy"}]}
+{"request":"r2","spans":[{"level":"ERROR","service":"repay-api","code":"refused"},{"level":"WARN","service":"pay-db","code":"retry"}]}
+{"request":"r3","spans":[{"level":"ERROR","service":"pay-api","code":"rejected"},{"level":"ERROR","service":"pay-queue","code":"full"}]}
