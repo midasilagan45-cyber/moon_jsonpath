@@ -55,7 +55,7 @@
 
 ```sh
 moon view midasilagan45-cyber/jsonpath --json
-moon add midasilagan45-cyber/jsonpath@0.3.1
+moon add midasilagan45-cyber/jsonpath@0.3.2
 ```
 
 在 `moon.pkg` 导入：
@@ -148,3 +148,12 @@ moon run --target native --frozen .
 - 同一发行源码完整本地验收 35/35 步，四端各 4677/4677（含标准 CTS 753/753）；CLI247、JSON Lines148、lexer55、numeric630、output50、I/O168 均通过。
 - 新无凭据 HOME 执行 `moon add midasilagan45-cyber/jsonpath@0.3.1`，独立消费者四端运行实际输出 `UNICODE_031_CONSUMER_SMOKE_OK`，检查 Prepared 查询复用、规范化路径与多文字系统类别；匿名 `moonx` 与 Native 安装的 CLI 返回真实预期路径及值。
 - [Unicode 表去重的实测证据](unicode-page-dedup.md)：生成表与固定 UCD 全码点一致，公开 API 不变；四后端最小编译产物变小，不宣称所有负载或发行 ZIP 均领先竞品。
+
+
+## 0.3.2 · Tokenizer common tail
+
+- 公开发布：2026-12-28 09:01:37（北京时间），HTTP 200；无凭据环境查询 `latest_version=0.3.2`，未撤回。发行源码 [e4362b8](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/e4362b8ff74b06fce91a2767a03731d5215901c8)，[PR #8](https://github.com/midasilagan45-cyber/moon_jsonpath/pull/8) 八项通过，[主分支 CI #109](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52198626448) 四端成功。
+- 注册表校验和、匿名下载包、实际上传包相同：SHA-256 `86ae5b7dff524400661471677143079f96774f6cc6c91a2f9cbfcccc35b03e15`；311 个文件，1,141,029 字节。全部文件内容与公开发行源码逐字节一致、CRC 检查通过。
+- 完整本地验收 35/35 步；常规各 253/253，公开 [Full Conformance #6](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52198673245) 四后端均 4680/4680（含 CTS 753/753），CLI247、JSON Lines148、lexer55、numeric630、output50、I/O168 均通过。
+- 无凭据环境执行 `moon add midasilagan45-cyber/jsonpath@0.3.2` 后，独立消费者 JS、Wasm、Wasm-GC、Native 的实际 check/run 均输出 `TOKEN_032_CONSUMER_SMOKE_OK`；匿名 Native CLI 安装和查询返回精确的规范化路径和值。新版本发布后的预编译 moonx 文件暂未就绪（注册表 HTTP 404），因此 README 保留已核验的 0.3.1 moonx 快速试用示例，同时提供 0.3.2 库及 Native CLI 安装方法。
+- [Tokenizer common tail](tokenizer-common-tail.md)：四端最小消费者产物分别缩小 5,419、1,204、335、4,360 字节；两轮 2,400 个 parser 进程的对照验证通过既定退步门槛。这是实测的发布体积改进，不是所有查询的速度优势。

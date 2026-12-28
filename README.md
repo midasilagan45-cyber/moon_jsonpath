@@ -4,7 +4,7 @@
 [![RFC 9535](https://img.shields.io/badge/RFC-9535%20JSONPath-blue)](https://www.rfc-editor.org/rfc/rfc9535)
 [![RFC 9485](https://img.shields.io/badge/RFC-9485%20I--Regexp-teal)](https://www.rfc-editor.org/rfc/rfc9485)
 [![License](https://img.shields.io/badge/License-Apache--2.0-green)](LICENSE)
-[![Mooncakes 0.3.1](https://img.shields.io/badge/Mooncakes-0.3.1-blue)](https://mooncakes.io/docs/midasilagan45-cyber/jsonpath@0.3.1)
+[![Mooncakes 0.3.2](https://img.shields.io/badge/Mooncakes-0.3.2-blue)](https://mooncakes.io/docs/midasilagan45-cyber/jsonpath@0.3.2)
 [![MoonBit CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/workflows/ci.yml/badge.svg)](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/workflows/ci.yml)
 
 MoonBit 的 JSONPath 查询库，支持 [RFC 9535](https://www.rfc-editor.org/rfc/rfc9535) 语法。可以直接查询标准库 `Json`；返回值、对应路径、首个结果或是否存在均有独立接口。`iregexp/` 子包可以单独使用，实现 [RFC 9485](https://www.rfc-editor.org/rfc/rfc9485) 的 I-Regexp 匹配。
@@ -13,7 +13,7 @@ A MoonBit JSONPath library using the standard `Json` type, with a standalone I-R
 
 ## 快速开始 / Quick start
 
-**一条命令试用**：无需克隆仓库、无需 Mooncakes 账号；安装 [MoonBit SDK](https://www.moonbitlang.com/download/) 后运行下面的 0.3.1 发行版。实测 SDK 为 `moonc v1.0.0-rc3+59b6157b9`、`moon 0.1.20261218`（Linux）。
+**一条命令试用**：无需克隆仓库、无需 Mooncakes 账号；安装 [MoonBit SDK](https://www.moonbitlang.com/download/) 后运行下面的已核验 0.3.1 预编译命令行。最新 0.3.2 的库安装和 Native CLI 安装也已核验（见下方）。实测 SDK 为 `moonc v1.0.0-rc3+59b6157b9`、`moon 0.1.20261218`（Linux）。
 
 ```sh
 moonx midasilagan45-cyber/jsonpath/cmd/query@0.3.1 \
@@ -27,10 +27,10 @@ moonx midasilagan45-cyber/jsonpath/cmd/query@0.3.1 \
 **核验证据入口**：
 
 - [仓库验收清单](SUBMISSION_CHECKLIST.md)：九项工程要求、公开版本、实际 CI 和复现命令。
-- [Mooncakes 0.3.1](https://mooncakes.io/docs/midasilagan45-cyber/jsonpath@0.3.1) · [发行及匿名安装记录](docs/registry-release.md) · [标准合规 CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52193393779)，四后端各 4,677/4,677（含固定 RFC 9535 CTS 753/753）。
-- [竞品同口径对照](docs/full-rfc9535-comparison.md) · [真实任务、部署成本与复现包](docs/competitive-evidence-030.md)，明确保留当前未领先的工作负载。
+- [Mooncakes 0.3.2](https://mooncakes.io/docs/midasilagan45-cyber/jsonpath@0.3.2) · [发行及匿名安装记录](docs/registry-release.md) · [标准合规 CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52198673245)，四后端各 4,680/4,680（含固定 RFC 9535 CTS 753/753）。
+- [竞品同口径对照](docs/full-rfc9535-comparison.md) · [真实任务、部署成本与复现包](docs/competitive-evidence-030.md)，[最新 0.3.2 真实全值对照](docs/tokenizer-common-tail.md#real-world-full-selection-comparison)，明确保留当前未领先的工作负载。
 
-也可使用 `mkdir -p ./jsonpath-bin && moon install --bin "$PWD/jsonpath-bin" midasilagan45-cyber/jsonpath/cmd/query@0.3.1` 安装本地 Native 命令行工具（Linux 实测）。[无仓库安装、文件权限及独立验证](docs/registry-cli-install.md)。
+也可使用 `mkdir -p ./jsonpath-bin && moon install --bin "$PWD/jsonpath-bin" midasilagan45-cyber/jsonpath/cmd/query@0.3.2` 安装本地 Native 命令行工具（Linux 实测）。[无仓库安装、文件权限及独立验证](docs/registry-cli-install.md)。
 
 **真实数据案例**：以 Kubernetes v1.34.0 的 3.8 MB 公开 OpenAPI 文档进行离线目录查询，Native 与线性 Wasm 各 6 条查询、1,736 个匹配的位置和值全部与独立参考结果一致。[运行说明和验证脚本](docs/real-openapi-workflow.md)。 另以固定版本 TypeScript 的依赖锁定文件演示版本、可选依赖、引擎约束等元数据查询；JS、Native 与线性 Wasm 的文件/stdin 共 36/36 次真实进程通过。[复现步骤](docs/real-lockfile-workflow.md)。
 
@@ -71,16 +71,16 @@ moon run --target native --frozen cmd/query -- \
 
 ## 作为库使用 / Library API
 
-模块已在 [Mooncakes](https://mooncakes.io/) 公开发布。最新正式发行版为 `0.3.1`，安装与发行状态及匿名下载验证见[发行记录](docs/registry-release.md)；历史版本 `0.3.0`、`0.2.8`、`0.2.7`、`0.2.6`、`0.2.5`、`0.2.4`、`0.2.3`、`0.2.2`、`0.2.1`、`0.2.0`、`0.1.1`、`0.1.0` 仍可安装；注册表版本可用 `moon view midasilagan45-cyber/jsonpath --json` 查询。独立项目安装对应发行版无需注册表账号：
+模块已在 [Mooncakes](https://mooncakes.io/) 公开发布。最新正式发行版为 `0.3.2`，安装与发行状态及匿名下载验证见[发行记录](docs/registry-release.md)；历史版本 `0.3.1`、`0.3.0`、`0.2.8`、`0.2.7`、`0.2.6`、`0.2.5`、`0.2.4`、`0.2.3`、`0.2.2`、`0.2.1`、`0.2.0`、`0.1.1`、`0.1.0` 仍可安装；注册表版本可用 `moon view midasilagan45-cyber/jsonpath --json` 查询。独立项目安装对应发行版无需注册表账号：
 
 ```sh
-moon add midasilagan45-cyber/jsonpath@0.3.1
+moon add midasilagan45-cyber/jsonpath@0.3.2
 ```
 
 也可手动在 `moon.mod` 写入：
 
 ```moonbit
-import { "midasilagan45-cyber/jsonpath@0.3.1", }
+import { "midasilagan45-cyber/jsonpath@0.3.2", }
 ```
 
 在 `moon.pkg` 导入需要的包：
@@ -178,7 +178,7 @@ let letters = re.full_match("हिन्दी") // false: vowel signs are mark
 
 ## 竞品与性能证据 / Comparative evidence
 
-**核心验证证据（0.3.1 源码）**：固定上游 RFC 9535 JSONPath CTS 四端各 753/753；独立生成测试与常规测试完整矩阵各 4677/4677；[0.2.4 四端基准](docs/four-target-benchmark.md)；[匿名安装与发行记录](docs/registry-release.md)。这些是可复现的测试结果，不是认证或赛事评分。
+**核心验证证据（0.3.2 源码）**：固定上游 RFC 9535 JSONPath CTS 四端各 753/753；独立生成测试与常规测试完整矩阵各 4680/4680；[0.2.4 四端基准](docs/four-target-benchmark.md)；[匿名安装与发行记录](docs/registry-release.md)。这些是可复现的测试结果，不是认证或赛事评分。
 
 **公开 API 对照（0.2.6 / MoonJSON 0.5.2、0.7.0）**：相同 SDK、独立合成数据及 63 个查询用例，三发行版四端均通过；本库另外验证规范化位置。Native 5,000 条日志的已编译 ERROR 过滤查询，配对耗时比中位数 3.80×，独立复测 3.25×（共享主机有波动）；重复索引联合及部分普通全值查询则慢于对照库。参见[完整对照、边界及可复现代码](docs/public-api-comparison.md)。新增 [Unicode 两级类别表去重](docs/unicode-page-dedup.md)：保持 Unicode 17 与公开 API，独立分类验证、实际产物体积和双轮性能结果。另有 [0.2.8 与 MoonJSON 0.7.0 同口径复测](docs/public-api-comparison.md#028-vs-moonjson-070-exact-release-follow-up-2026-12-27)，全部原始记录和慢项都保留。
 
@@ -196,9 +196,9 @@ let letters = re.full_match("हिन्दी") // false: vowel signs are mark
 
 | 测试 | JS | Wasm | Wasm-GC | Native |
 | --- | ---: | ---: | ---: | ---: |
-| 仓库常规测试 | 250/250 | 250/250 | 250/250 | 250/250 |
+| 仓库常规测试 | 253/253 | 253/253 | 253/253 | 253/253 |
 | 固定上游 JSONPath CTS（包含于下一行） | 753/753 | 753/753 | 753/753 | 753/753 |
-| 常规、固定 CTS 与独立生成测试全集 | 4677/4677 | 4677/4677 | 4677/4677 | 4677/4677 |
+| 常规、固定 CTS 与独立生成测试全集 | 4680/4680 | 4680/4680 | 4680/4680 | 4680/4680 |
 | CLI 实际进程 | 63/63 | 65/65 | 56/56 | 63/63 |
 | JSON Lines 实际进程 | 39/39 | 41/41 | 29/29 | 39/39 |
 | 长查询 Unicode CLI | 14/14 | 14/14 | 13/13 | 14/14 |
@@ -206,7 +206,7 @@ let letters = re.full_match("हिन्दी") // false: vowel signs are mark
 | 真实输出故障与慢消费者 CLI | 14/14 | 13/13 | 10/10 | 13/13 |
 | 外部 API consumer、日志与配置审计应用 | 通过 | 通过 | 通过 | 通过 |
 
-其中上游固定 [JSONPath CTS 修订 9c3681e](https://github.com/jsonpath-standard/jsonpath-compliance-test-suite/tree/9c3681e0822c4ac3c806c5c9b07c3737bc7d82be) 为753例，已包含在4677例中；不重复计数。该版本用值和规范化路径同时验证，不代表所有输入的形式化证明，也不是赛事官方评分。
+其中上游固定 [JSONPath CTS 修订 9c3681e](https://github.com/jsonpath-standard/jsonpath-compliance-test-suite/tree/9c3681e0822c4ac3c806c5c9b07c3737bc7d82be) 为753例，已包含在4680例中；不重复计数。该版本用值和规范化路径同时验证，不代表所有输入的形式化证明，也不是赛事官方评分。
 
 用一条命令在隔离的已提交 Git 快照中复现常规验收（需 Git、Python 3.10+、Node.js、MoonBit SDK）：
 
