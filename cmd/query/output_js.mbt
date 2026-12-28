@@ -59,6 +59,42 @@ fn write_js_result(result : Result[Json, CliError], pretty : Bool) -> Unit {
 }
 
 ///|
+// The host resumes in a microtask for every write, so the number of
+// matches does not grow the synchronous call stack. Skip empty batches
+// in the caller's loop to avoid recursive calls for runs of empty records.
+fn write_js_matches(values : Array[Json], on_done : (Bool) -> Unit) -> Unit {
+  fn send(index : Int32) -> Unit {
+    if index == values.length() {
+      on_done(true)
+      return
+    }
+    node_stdout_write(values[index].stringify() + "\n", fn(ok) {
+      if ok {
+        send(index + 1)
+      } else {
+        on_done(false)
+      }
+    })
+  }
+  send(0)
+}
+
+///|
+fn write_js_batch(
+  values : Array[Json],
+  line : Int32,
+  on_success : () -> Unit,
+) -> Unit {
+  write_js_matches(values, fn(ok) {
+    if ok {
+      on_success()
+    } else {
+      render_batch_error(output_write_error(Some(line)))
+    }
+  })
+}
+
+///|
 priv struct JsBatchOutput {
   batch : LineBatch
   data : Bytes
@@ -77,10 +113,8 @@ fn JsBatchOutput::advance(self : JsBatchOutput) -> Unit {
       }
       Ok((next, row)) => {
         self.offset = next
-        if row is Some(value) {
-          write_js_line(value.stringify(), Some(self.batch.line - 1), fn() {
-            self.advance()
-          })
+        if row is Some(values) && !values.is_empty() {
+          write_js_batch(values, self.batch.line - 1, fn() { self.advance() })
           return
         }
       }
@@ -88,8 +122,7 @@ fn JsBatchOutput::advance(self : JsBatchOutput) -> Unit {
   }
   match self.batch.finish() {
     Err(e) => render_batch_error(e)
-    Ok(Some(value)) =>
-      write_js_line(value.stringify(), Some(self.batch.line - 1), fn() { () })
+    Ok(Some(values)) => write_js_batch(values, self.batch.line - 1, fn() { () })
     Ok(None) => ()
   }
 }

@@ -64,6 +64,7 @@ moon run --target wasm-gc --frozen cmd/query -- \
 | nodes | Array of `{"path": normalizedPath, "value": value}` | `[]` |
 | paths | Array of normalized path strings | `[]` |
 | values | Array of selected JSON values | `[]` |
+| matches (Git, `--jsonl` only) | One compact JSON value per match | No output |
 | first | `{"found":true,"value":...}` | `{"found":false}` |
 | exists | `true` or `false` | `false` |
 | check | `{"valid":true}`, no document input accepted | N/A |
@@ -129,8 +130,10 @@ For invalid documents as well as invalid queries, the order is argument/host inp
 
 ## 2.1 JSON Lines batch queries (optional)
 
-Use the additive `--jsonl` flag with any of `nodes`, `paths`, `values`,
-`first`, or `exists`. The default single-document behavior is unchanged.
+With `--jsonl`, choose `nodes`, `paths`, `values`, `first` or `exists` to
+keep one output record per input. Choose `matches` in a Git checkout to
+send one output line per selected value. The published 0.3.3 CLI accepts
+the first five JSON Lines modes.
 Each physical source line must contain exactly one UTF-8 JSON value, including
 scalar values. LF and CRLF are accepted, and the final line may omit its LF.
 A completely empty source succeeds with no output; blank or whitespace-only
@@ -155,11 +158,19 @@ moon run --release --target native --frozen --deny-warn -j1 cmd/query -- \
 {"line":3,"result":[]}
 ```
 
-The same mode can read `--stdin`; no need to wrap log records into one giant
-JSON array. The output has one compact JSON envelope per successful record,
-in input order. Each `result` is exactly the result that the ordinary command
+The same query can read `--stdin`. In `values` mode each successful record
+produces one compact JSON envelope in input order. Each `result` is exactly the result that the ordinary command
 would produce for that single document. Paths and the absolute root are
-relative to that record, not to a file-wide array.
+relative to the current record.
+
+For [payment logs](worked-examples.md#2-从-json-lines-链路日志里找出支付错误),
+`--jsonl --mode matches` prepares a value query once per input stream.
+The query collects one input record's selected values in memory and writes
+them one at a time in selection order, one JSON value per line.
+A record with no matches emits nothing. An array remains one JSON value.
+Duplicates, `null` and the textual form of JSON numbers are preserved.
+The mode omits input line numbers and paths. Use `nodes` to retain both.
+Omitting `--jsonl` or adding `--pretty` to this mode gives a usage error (exit 2).
 
 A syntax/type error is reported before parsing records, even on an empty
 source. In file/stdin mode the query is checked before opening the stream.
@@ -173,11 +184,11 @@ scalar position, not a document line. An output-writer failure returns exit 3
 if the destination itself fails. A failed file open reports line 1.
 As with ordinary input, diagnostics never include raw data tokens or file paths.
 
-Consumer programs must check the process exit status, not silently treat a
-successful prefix as a whole-file success. Native, linear Wasm and Node
-report errors on stderr. Wasm-GC uses the existing stdout fallback: one
-final `{"error":...}` line follows any earlier successes. Distinguish it
-from `{"line":...,"result":...}` and check the nonzero exit.
+Always check the process exit status. A valid prefix can precede a failure.
+Native, linear Wasm and Node report errors on stderr. Wasm-GC uses stdout
+for a final `{"error":...}` diagnostic after earlier successes. In `matches`
+mode an ordinary value may also have an `error` key. Use the exit status
+to distinguish failures. Discard incomplete output after a host write failure.
 
 Native/linear Wasm use the SDK binary reader; the Node.js CLI reads file/stdin in bounded 64 KiB chunks. Bytes split across chunks, including Unicode, are reconstructed and validated before each query. Each successful row is written before processing the next; tests keep stdin open while receiving the first output on all three I/O-enabled hosts. Wasm-GC supports only inline `--json`; inline argv is already materialized on every host. Node opens file inputs read-only and closes owned descriptors on completion or error, never closing stdin. Output is checked before the next row; errors return naturally with a nonzero exit code rather than force-exiting while diagnostics drain.
 
@@ -201,8 +212,7 @@ filter-callback-preserving algorithms instead of materializing all values;
 the older `query_first` and `exists` helpers still have their original
 signatures and semantics. No third-party dependency was added.
 
-Run the independent CLI-process suite, keeping the established 240 single-
-document process checks separate:
+Run the single-document and JSON Lines process suites separately.
 
 ```sh
 python3 tools/query_jsonl_smoke.py

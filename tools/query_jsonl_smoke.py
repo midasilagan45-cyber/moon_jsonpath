@@ -64,11 +64,12 @@ class BatchSuite(Suite):
             raw_check(out)
         self.pass_(name,rc)
 
-    def live_stdin(self):
+    def live_stdin(self, matches=False):
         runner = ([self.node, str(self.artifact)] if self.target == "js" else
                   [str(self.artifact)] if self.target == "native" else
                   [self.moonrun, str(self.artifact), "--"])
-        cmd = runner + self.args("$.message","first",source="--stdin")
+        query, mode = ("$.message[*]", "matches") if matches else ("$.message", "first")
+        cmd = runner + self.args(query, mode, source="--stdin")
         p=subprocess.Popen(cmd,cwd=self.repo,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
         pending=b""
         def receive(expected):
@@ -84,6 +85,19 @@ class BatchSuite(Suite):
             got,pending=pending.split(b"\n",1)
             check(json_value_equal(read_json(got),expected),f"bad live result {got[:200]!r}")
         try:
+            if matches:
+                # An empty row must neither emit output nor delay later matches until EOF.
+                p.stdin.write(b'{}\n{"message":[false,null,[3,4]]}\n')
+                p.stdin.flush()
+                for expected in (False, None, [3, 4]):
+                    receive(expected)
+                p.stdin.write(b'{"message":["last"]}')
+                p.stdin.close()
+                p.stdin = None
+                out, err = p.communicate(timeout=10)
+                check(p.returncode == 0 and not err and pending + out == b'"last"\n', "final matches row")
+                self.pass_("live_matches_before_eof", 0)
+                return
             # Do not close stdin or send the second row until the first arrives.
             p.stdin.write(q({"message":"first 🙂"}).encode()+b"\n");p.stdin.flush()
             receive({"line":1,"result":{"found":True,"value":"first 🙂"}})
@@ -102,8 +116,35 @@ class BatchSuite(Suite):
         finally:
             if p.poll() is None:p.kill();p.wait()
 
+    def match_lines(self):
+        a = self.args
+        values = [None, False, [1, 2], "汉字🙂\n", {"error": {"kind": "data"}}]
+        self.verify("matches_kinds", a("$[*]", "matches", "[]\r\n" + q(values) + "\n[]"), values)
+        self.verify("matches_duplicates", a("$[1,0,1]", "matches", "[1,2]\n[3,4]"), [2, 1, 2, 4, 3, 4])
+        self.verify("matches_nothing", a("$.missing", "matches", "{}\n[]\nfalse"), [],
+                    raw_check=lambda out: check(out == "", "a miss must emit no bytes"))
+        self.verify("matches_many_misses", a("$[*]", "matches", "[]\n" * 12000 + '["end"]'), ["end"])
+        self.verify("matches_numeric_text", a("$[*]", "matches", "[1.00e+0,-0,9007199254740993]\n[2e1]"),
+                    [1, 0, 9007199254740993, 20],
+                    raw_check=lambda out: check(out == "1.00e+0\n-0\n9007199254740993\n2e1\n", "numeric text"))
+        self.verify("matches_query_before_document", a("$[?unknown(@)]", "matches", "{"), [],
+                    code=5, kind="unknown_function")
+        self.verify("matches_requires_jsonl", ["--query", "$", "--mode", "matches", "--json", "null"], [],
+                    code=2, kind="usage")
+        self.verify("matches_pretty", a("$", "matches", "null") + ["--pretty"], [], code=2, kind="usage")
+        self.verify("matches_physical_line", a("$[*]", "matches", "[]\n[1,2,3]\n[]\n\n[4]"), [1, 2, 3],
+                    code=4, kind="invalid_json", line=4)
+        large = "工作🚦" * 5000
+        self.verify("matches_drain_before_error", a("$[0,0,0,0]", "matches", "[]\n" + q([large]) + "\n{"),
+                    [large] * 4, code=4, kind="invalid_json", line=3)
+        if self.target != "wasm-gc":
+            self.live_stdin(matches=True)
+            self.verify("matches_invalid_utf8_stdin", a("$[*]", "matches", source="--stdin"), [1, 2],
+                        data=b'[]\n[1,2]\n["\xff"]\n[3]', code=3, kind="invalid_utf8", line=3)
+
     def run(self):
         self.build()
+        self.match_lines()
         a=self.args
         rng=random.Random(202612255485)
         items=[{"id":i,"message":rng.choice(["ok","故障🚦","literal\nline","U+2028:\u2028","BOM inside:\ufeff"])} for i in range(73)]

@@ -1,10 +1,14 @@
 ///|
-// A line cursor shares one parsed query and one registry across records.
-// The registry's regex cache is bounded; each JSON document is independent.
+// One plan per input stream. A record can emit any number of matches,
+// including none. Other modes emit a single envelope with the line number.
+priv enum BatchQuery {
+  Wrapped(@jp.Query, @jp.FuncRegistry, Mode)
+  MatchesOnly(@jp.PreparedValueQuery)
+}
+
+///|
 priv struct LineBatch {
-  compiled : @jp.Query
-  registry : @jp.FuncRegistry
-  mode : Mode
+  query : BatchQuery
   pending : @buffer.Buffer
   mut line : Int32
   mut bytes_seen : Int32
@@ -12,18 +16,19 @@ priv struct LineBatch {
 
 ///|
 fn LineBatch::new(opts : Options) -> Result[LineBatch, CliError] {
-  let registry = @jp.FuncRegistry::default()
-  let compiled = @jp.parse(opts.query, registry~) catch {
-    e => return Err(query_error(e))
+  let query : BatchQuery = if opts.mode is Mode::Matches {
+    let plan = @jp.prepare_values(opts.query) catch {
+      e => return Err(query_error(e))
+    }
+    MatchesOnly(plan)
+  } else {
+    let registry = @jp.FuncRegistry::default()
+    let compiled = @jp.parse(opts.query, registry~) catch {
+      e => return Err(query_error(e))
+    }
+    Wrapped(compiled, registry, opts.mode)
   }
-  Ok({
-    compiled,
-    registry,
-    mode: opts.mode,
-    pending: @buffer.Buffer(capacity=4096),
-    line: 1,
-    bytes_seen: 0,
-  })
+  Ok({ query, pending: @buffer.Buffer(capacity=4096), line: 1, bytes_seen: 0, })
 }
 
 ///|
@@ -54,7 +59,7 @@ fn output_write_error(line : Int32?) -> CliError {
 fn LineBatch::evaluate(
   self : LineBatch,
   record : BytesView,
-) -> Result[Json, CliError] {
+) -> Result[Array[Json], CliError] {
   // Preserve a leading BOM during UTF-8 decoding so JSON Lines can reject
   // it on ANY line. Do not accidentally strip a BOM on every record.
   let raw = @utf8.decode(record, ignore_bom=false) catch {
@@ -80,20 +85,27 @@ fn LineBatch::evaluate(
     Err(e) => return Err(at_record_line(e, self.line))
     Ok(doc) => doc
   }
-  let result = evaluate_document(self.mode, self.compiled, self.registry, doc)
-  let row = Json::object({
-    "line": Json::number(self.line.to_double()),
-    "result": result,
-  })
+  let output = match self.query {
+    MatchesOnly(plan) => plan.eval_values(doc)
+    Wrapped(compiled, registry, mode) => {
+      let result = evaluate_document(mode, compiled, registry, doc)
+      [
+        Json::object({
+          "line": Json::number(self.line.to_double()),
+          "result": result,
+        }),
+      ]
+    }
+  }
   self.line += 1
-  Ok(row)
+  Ok(output)
 }
 
 ///|
 fn LineBatch::complete(
   self : LineBatch,
   part : BytesView,
-) -> Result[Json, CliError] {
+) -> Result[Array[Json], CliError] {
   if self.pending.is_empty() {
     return self.evaluate(part)
   }
@@ -108,7 +120,7 @@ fn LineBatch::consume(
   self : LineBatch,
   chunk : BytesView,
   start : Int32,
-) -> Result[(Int32, Json?), CliError] {
+) -> Result[(Int32, Array[Json]?), CliError] {
   let available = chunk.length() - start
   let allowance = MAX_INPUT_BYTES - self.bytes_seen
   let take = if available < allowance { available } else { allowance }
@@ -132,7 +144,7 @@ fn LineBatch::consume(
 }
 
 ///|
-fn LineBatch::finish(self : LineBatch) -> Result[Json?, CliError] {
+fn LineBatch::finish(self : LineBatch) -> Result[Array[Json]?, CliError] {
   if self.pending.is_empty() {
     // Empty source or final LF: no invented blank record.
     return Ok(None)
@@ -175,7 +187,9 @@ fn inline_batch(opts : Options, raw : String) -> Result[Unit, CliError] {
       Ok((next, row)) => {
         offset = next
         if row is Some(value) {
-          println(value.stringify())
+          for item in value {
+            println(item.stringify())
+          }
         }
       }
     }
@@ -183,7 +197,9 @@ fn inline_batch(opts : Options, raw : String) -> Result[Unit, CliError] {
   match batch.finish() {
     Err(e) => Err(e)
     Ok(Some(value)) => {
-      println(value.stringify())
+      for item in value {
+        println(item.stringify())
+      }
       Ok(())
     }
     Ok(None) => Ok(())

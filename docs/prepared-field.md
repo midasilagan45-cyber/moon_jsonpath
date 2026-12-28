@@ -8,10 +8,10 @@
 
 ```sh
 python3 tools/report_scenarios.py --prepared-study
-python3 tools/report_scenarios.py --prepared-study --check-source HEAD
+python3 tools/report_scenarios.py --prepared-study --check-source 2972e2f
 ```
 
-第一条只需 Python 3.10+，校验[证据归档](prepared-field-evidence.zip)并复算 52 项。第二条需要完整的 Git 历史，将 [3cbf8d6](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/3cbf8d64821df61b8bf4e288e66f5112ed756318) 和本次提交的构建输入逐一对照 `library.json` 中的文件名和 SHA-256。`HEAD` 代表已提交内容，后续代码变化时请指定对应版本。表内的 `346ce6a` 和 `63d841b` 是本地构建快照标识，使用相同的库源码。
+第一条只需 Python 3.10+，校验[证据归档](prepared-field-evidence.zip)并复算 52 项。第二条需要完整的 Git 历史，将 [3cbf8d6](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/3cbf8d64821df61b8bf4e288e66f5112ed756318) 和本次提交的构建输入逐一对照 `library.json` 中的文件名和 SHA-256。主分支提交 [2972e2f](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/2972e2ff32e170f2e027de1c852054966f4f59cf) 对应本次测量的库源码，之后 CLI 构建输入有变化。表内的 `346ce6a` 和 `63d841b` 是本地构建快照标识，使用相同的库源码。
 
 ## 同一条支付查询，三种调用方法
 
@@ -122,7 +122,7 @@ python3 tools/report_scenarios.py --prepared-study --check-source HEAD
 
 本次使用 Linux x86-64 上的 MoonBit `0.1.20261218`、`moonc v1.0.0-rc3+59b6157b9`、Node `26.12.1`，固定逻辑 CPU 2。每个进程先核对有序结果、预热 10 批，再计时循环内的调用。循环结束后检查命中总数与最终完整输出。[计时驱动](../tools/bench_scenarios.mbt.in)和[进程顺序](../tools/bench_filters.py)固定。每项 2 轮 × 10 组 × 4 进程，分别执行本库、MoonJSON 和两次同版对照。
 
-在 Linux 或 WSL2 的完整克隆中选择对应提交。准备以上工具、Python 3.10+、Native 编译器和 GNU 链接工具。输出目录必须是新目录。若机器限制 CPU 亲和性，默认使用首个可用逻辑 CPU。已有校验过的包缓存时可在前三个计时命令加 `--offline`，独立投影还需 `--data` 指向含 `swagger.json` 的目录。
+请在 Linux 或 WSL2 上使用完整克隆，以下步骤在 `2972e2f` 的独立工作区运行。准备以上工具、Python 3.10+、Native 编译器和 GNU 链接工具。输出目录必须是新目录。若机器限制 CPU 亲和性，默认使用首个可用逻辑 CPU。已有校验过的包缓存时可在前三个计时命令加 `--offline`，独立投影还需 `--data` 指向含 `swagger.json` 的目录。
 
 ```sh
 python3 -m zipfile -e docs/prepared-field-evidence.zip ../prepared-evidence

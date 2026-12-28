@@ -39,16 +39,25 @@ class OutputSuite(Suite):
     def full_device(self):
         # /dev/full is an existing virtual ENOSPC device, not an ordinary
         # file and not a special path recognized by the CLI under test.
+        # A Wasm-GC write failure has no portable error payload. Keep
+        # every input valid there so a parse failure cannot pass the test.
+        tail = "{" if self.target in CHECKED else "[]"
         cases = [
             ("full_single", ["--query", "$", "--json", '{"x":1}', "--mode", "values"], None, b""),
             ("full_check", ["--query", "$", "--mode", "check"], None, b""),
             ("full_help", ["--help"], None, b""),
+            ("full_matches_line2", ["--jsonl", "--mode", "matches", "--query", "$[*]", "--json",
+                                    "[]\n[1,2]\n" + tail], 2, b""),
             ("full_inline_batch", ["--jsonl", "--query", "$", "--json", "[1]\n[2]\n"], 1, b""),
         ]
         if self.target in ("js", "native", "wasm"):
             cases.extend([
                 ("full_stdin_single", ["--query", "$", "--stdin"], None, b"[1]"),
                 ("full_stdin_batch", ["--jsonl", "--query", "$", "--stdin"], 1, b"[1]\n[2]\n"),
+                ("full_stdin_matches_unterminated", ["--jsonl", "--query", "$[*]", "--mode", "matches", "--stdin"],
+                 2, b"[]\n[1,2]"),
+                ("full_stdin_matches", ["--jsonl", "--query", "$[*]", "--mode", "matches", "--stdin"],
+                 2, b"[]\n[1,2]\n{"),
             ])
         for name, args, line, data in cases:
             with open("/dev/full", "wb", buffering=0) as out:
@@ -62,6 +71,11 @@ class OutputSuite(Suite):
                                   stdout=out, stderr=subprocess.PIPE, timeout=30)
         check(proc.returncode == 0 and not proc.stderr, "empty batch should not attempt stdout write")
         self.pass_("full_empty_batch", 0)
+        with open("/dev/full", "wb", buffering=0) as out:
+            args = ["--jsonl", "--query", "$[*]", "--mode", "matches", "--json", "[]\nnull\n[]"]
+            proc = subprocess.run(self.command(args), cwd=self.repo, stdout=out, stderr=subprocess.PIPE, timeout=30)
+        check(proc.returncode == 0 and not proc.stderr, "misses should not attempt stdout write")
+        self.pass_("full_matches_no_output", 0)
         if self.target in CHECKED:
             with open("/dev/full", "wb", buffering=0) as out:
                 proc = subprocess.run(self.command(["--query", "$", "--json", "{"]), cwd=self.repo,
@@ -81,14 +95,24 @@ class OutputSuite(Suite):
             os.close(write_end)
         self.output_failure("closed_single", proc.returncode, proc.stderr)
 
-    def partial_batch(self):
+    def partial_batch(self, matches=False):
         # First complete result is demonstrably delivered, second is larger
-        # than the pipe capacity, next input is invalid. A checked writer
-        # must report first failure on line 2, not parse-error line 3.
-        raw = '["first"]\n'+q(["工作🚦"*6000])+'\n{"dup":1,"\\u0064up":2}\n'
-        cmd = self.command(["--query", "$[0,0,0,0]", "--mode", "values", "--jsonl", "--json", raw])
+        # than the pipe capacity. On checked targets a write failure on line
+        # 2 must precede a parse failure on line 3. Use valid data on Wasm-GC.
+        large = "工作🚦" * 6000
+        if matches:
+            # Read through the first match of record 2 and into its second.
+            query, mode = "$[0,1,1,1,1]", "matches"
+            expected = b'"first"\n"second"\n'
+            second_row = ["second", large]
+        else:
+            query, mode = "$[0,0,0,0]", "values"
+            expected = (q({"line": 1, "result": ["first"]*4})+"\n").encode()
+            second_row = [large]
+        tail = '{"dup":1,"\\u0064up":2}' if self.target in CHECKED else "[]"
+        raw = '["first"]\n' + q(second_row) + "\n" + tail + "\n"
+        cmd = self.command(["--query", query, "--mode", mode, "--jsonl", "--json", raw])
         proc = subprocess.Popen(cmd, cwd=self.repo, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        expected = (q({"line": 1, "result": ["first"]*4})+"\n").encode()
         received = bytearray()
         try:
             deadline = time.monotonic()+30
@@ -102,7 +126,7 @@ class OutputSuite(Suite):
             check(len(received) < len(expected)+200000, "entire second row already delivered")
             proc.stdout.close()
             code=proc.wait(timeout=30)
-            self.output_failure("partial_inline_batch_line2", code, proc.stderr.read(), 2)
+            self.output_failure("partial_" + mode + "_line2", code, proc.stderr.read(), 2)
         finally:
             if proc.poll() is None:
                 proc.kill();proc.wait()
@@ -147,6 +171,14 @@ class OutputSuite(Suite):
         check(error["exit_code"]==4 and error["kind"]=="invalid_json" and error["line"]==n+1,
               "long Node wrong final error or unexpected listener warnings")
         self.pass_("long_node_checked_continuation", code)
+        raw = q([i % 10 for i in range(n)]) + "\n{"
+        expected = "".join(str(i % 10) + "\n" for i in range(n))
+        code, out, err = self.invoke(["--jsonl", "--query", "$[*]", "--mode", "matches", "--json", raw])
+        check(code == 4 and out == expected, "lost output inside a long match list")
+        error = json.loads(err)["error"]
+        check(error["kind"] == "invalid_json" and error["line"] == 2,
+              "wrong input line after a long match list or unexpected listener warnings")
+        self.pass_("long_node_matches_continuation", code)
 
     def run(self, posix, full):
         self.build()
@@ -156,7 +188,10 @@ class OutputSuite(Suite):
         if self.target == "js":self.long_node_chain()
         if full:self.full_device()
         if posix:
-            self.closed_pipe();self.partial_batch();self.slow_success()
+            self.closed_pipe()
+            self.partial_batch()
+            self.partial_batch(matches=True)
+            self.slow_success()
 
 
 def main():

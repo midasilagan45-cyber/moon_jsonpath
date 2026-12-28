@@ -36,9 +36,14 @@ async fn write_checked_result(
 ///|
 async fn write_batch_row(
   batch : LineBatch,
-  row : Json,
+  values : Array[Json],
 ) -> Result[Unit, CliError] {
-  write_checked_line(row.stringify(), Some(batch.line - 1))
+  for value in values {
+    if write_checked_line(value.stringify(), Some(batch.line - 1)) is Err(error) {
+      return Err(error)
+    }
+  }
+  Ok(())
 }
 
 ///|

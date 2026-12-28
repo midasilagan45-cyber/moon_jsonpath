@@ -8,9 +8,9 @@
 
 1. [打开实验台](https://midasilagan45-cyber.github.io/moon_jsonpath/)。检查两个同名商品的不同位置，点其中一个路径回查。切换到支付排障和配置审计，观察第二行的空结果与两个关闭 TLS 的节点。
 2. 在完整克隆中运行 `python3 tools/compare_releases.py --replay`。只需 Python 3.10+，可重算已保存的四端发行包输出。核对从 0 开始的 [CTS 编号 543](docs/release-comparison.md#八个差异)，观察字面量 `^` 对匹配结果的影响。
-3. 在已准备好 MoonBit SDK、Node 和 Python 的环境中运行 `python3 tools/check_examples.py --demo`，现场验证三条查询及可独立使用的 I-Regexp。初次安装或编译时间取决于环境。
+3. 在已准备好 MoonBit SDK、Node 和 Python 的环境中运行 `python3 tools/check_examples.py --demo`，现场验证三条查询及可独立使用的 I-Regexp。支付日志先看三条请求的 1、0、2 个命中，再看 `matches` 的三条原始 span。初次安装或编译时间取决于环境。
 
-运行 `python3 tools/report_scenarios.py --prepared-study`，可离线复核[三场景、独立 OpenAPI 和单次准备的 24 + 16 + 12 项记录](docs/prepared-field.md)。查看 `direct-payments`、`prepared-payments` 和 `first-payments`，比较每份文档直接查、预先编译后复用、每份文档重新编译三种调用的代价。完整克隆可追加 `--check-source HEAD` 核对本次构建的源码。后续源码变化时请用相应提交。
+运行 `python3 tools/report_scenarios.py --prepared-study`，可离线复核[三场景、独立 OpenAPI 和单次准备的 24 + 16 + 12 项记录](docs/prepared-field.md)。查看 `direct-payments`、`prepared-payments` 和 `first-payments`，比较每份文档直接查、预先编译后复用、每份文档重新编译三种调用的代价。完整克隆可追加 `--check-source 2972e2f` 核对计时版源码。该版本早于 `matches` CLI，库接口的计时不包含命令行 I/O。
 
 [实际构建两个发行包](docs/release-comparison.md#从公开包重新执行)、[真实数据性能实验](docs/js-conjunction.md)与[三场景四端性能复核](docs/scenario-timings.md)可以单独运行。使用 `python3 tools/report_scenarios.py` 可从本地原始记录重算 24 项结果。加上 `--payment-study` 重算[短正则版本](docs/payment-match.md)的 24 项对照。
 
@@ -29,6 +29,10 @@
 | 7. 核心测试 | [0.3.3 完整合规 CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52211400254)，每端 4,688/4,688，含 CTS 753/753；[一键验收](docs/acceptance-runner.md) |
 | 8. Mooncakes | [公开 0.3.3](https://mooncakes.io/docs/midasilagan45-cyber/jsonpath@0.3.3)、[匿名安装及 SHA-256](docs/registry-release.md) |
 | 9. 开源许可与来源 | [Apache-2.0](LICENSE)、[NOTICE](NOTICE)、[第三方许可目录](third_party/) |
+
+当前 Git 版本的[各端验收下限](docs/acceptance-runner.md#每个目标独立门槛--per-target-floors)包括常规 301 项和完整 4,728 项。Linux 具备 `/dev/full` 时，四端 JSON Lines 和输出检查分别要求合计 194 项、69 项，且每端单独计数。`python3 tools/check_examples.py` 另行核对 58 个示例。
+
+### Mooncakes 0.3.3 的历史验收记录
 
 截至 2026-12-28，发布版本 0.3.3 对应 [6e4f769](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/6e4f769f430f8dec44132e98d2622825195039ae)，0.3.2、0.3.1、0.3.0、0.2.8、0.2.7、0.2.6、0.2.5、0.2.4 仍可安装。以下为本地与公开服务的工程验证；赛事审核及奖励状态须另行确认：
 

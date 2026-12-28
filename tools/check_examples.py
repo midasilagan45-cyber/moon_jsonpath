@@ -56,6 +56,10 @@ def cli_args(repo, path, expr, mode, source):
     return args, data
 
 
+def matches(records):
+    return [hit for row in records for hit in row["result"]]
+
+
 def exercise(suite):
     suite.build()
     for source in (["--json"] if suite.target == "wasm-gc" else ["--json", "--file", "--stdin"]):
@@ -63,6 +67,8 @@ def exercise(suite):
             args, data = cli_args(suite.repo, path, expr, mode, source)
             if label == "payments":
                 suite.verify(label + source, args, expected, data=data)
+                args, data = cli_args(suite.repo, path, expr, "matches", source)
+                suite.verify("matches" + source, args, matches(expected), data=data)
             else:
                 suite.success(label + source, args, expected, data=data)
 
@@ -95,6 +101,13 @@ def demo(suite):
         if label == "payments":
             for record in actual:
                 print(f"    L{record['line']}  {q(record['result'])}")
+            args, data = cli_args(suite.repo, path, expr, "matches", source)
+            rc, out, err = suite.invoke(args, data)
+            check(rc == 0 and not err, f"matches: exit {rc}, stderr {err[:400]!r}")
+            check(json_value_equal(parse_lines(out), matches(expected)), f"unexpected matches {out[:600]!r}")
+            print("    改用 --mode matches，每个命中的 span 单独输出一行")
+            for line in out.split("\n")[:-1]:
+                print("    " + line)
         else:
             for node in actual:
                 print(f"    {node['path']}  →  {q(node['value'])}")
@@ -134,7 +147,7 @@ def main():
                 demo(suite)
                 return
             exercise(suite)
-            required = 6 if target == "wasm-gc" else 14
+            required = 7 if target == "wasm-gc" else 17
             check(suite.passed == required, f"{target}: expected {required} example checks, got {suite.passed}")
             counts[target] = suite.passed
     print(q({"examples_passed": sum(counts.values()), "targets": counts, "status": "PASS"}))

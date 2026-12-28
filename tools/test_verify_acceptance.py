@@ -24,8 +24,8 @@ class AcceptanceFloorsTest(unittest.TestCase):
             self.assertTrue(v.test_counts_ok(floor + 7, floor + 7, 0, full))
             self.assertFalse(v.test_counts_ok(floor - 1, floor - 1, 0, full))
             self.assertFalse(v.test_counts_ok(floor, floor - 1, 1, full))
-        self.assertFalse(v.test_counts_ok(297, 297, 0, False))
-        self.assertFalse(v.test_counts_ok(4724, 4724, 0, True))
+        self.assertFalse(v.test_counts_ok(300, 300, 0, False))
+        self.assertFalse(v.test_counts_ok(4727, 4727, 0, True))
 
     def test_aggregate_cannot_hide_a_missing_target(self):
         for minima in (v.CLI_MIN, v.JSONL_MIN, v.LEXER_MIN, v.NUMERIC_MIN, v.OUTPUT_FULL_MIN):
@@ -57,9 +57,32 @@ class AcceptanceFloorsTest(unittest.TestCase):
         self.assertEqual(v.json_rows('noise\n{"status":"SUMMARY"}', 'status'), [{"status": "SUMMARY"}])
 
     def test_host_conditional_output_minima(self):
-        self.assertEqual(v.output_minima(False, False), dict.fromkeys(v.TARGETS, 2))
-        self.assertEqual(v.output_minima(True, False), dict.fromkeys(v.TARGETS, 5))
-        self.assertEqual(v.output_minima(True, True), v.OUTPUT_FULL_MIN)
+        for posix, full, expected in ((False, False, (4, 2, 2, 2)), (True, False, (8, 6, 6, 6)),
+                                      (True, True, (20, 18, 13, 18))):
+            minima = v.output_minima(posix, full)
+            self.assertEqual(minima, dict(zip(v.TARGETS, expected)))
+            missing = dict(minima)
+            missing["js"] -= 1
+            self.assertFalse(v.target_counts_ok(missing, minima, sum(missing.values())))
+
+    def test_published_floors_match_the_runner(self):
+        lines = (v.ROOT / "docs/acceptance-runner.md").read_text(encoding="utf-8").splitlines()
+        expected = {
+            "常规测试": dict.fromkeys(v.TARGETS, v.REGULAR_MIN),
+            "完整测试": dict.fromkeys(v.TARGETS, v.FULL_MIN),
+            "单文档": v.CLI_MIN,
+            "JSON Lines": v.JSONL_MIN,
+            "长查询 Unicode": v.LEXER_MIN,
+            "长十进制文档": v.NUMERIC_MIN,
+            "输出（Linux /dev/full）": v.OUTPUT_FULL_MIN,
+            "输出（POSIX 无 /dev/full）": v.output_minima(True, False),
+            "输出（非 POSIX）": v.output_minima(False, False),
+        }
+        for title, counts in expected.items():
+            rows = [line for line in lines if line.startswith(f"| {title} |")]
+            self.assertEqual(len(rows), 1, title)
+            actual = [int(item.strip()) for item in rows[0].strip("|").split("|")[1:]]
+            self.assertEqual(actual, [counts[t] for t in v.TARGETS], title)
 
     def test_io_boundary_requires_complete_raw_records_and_artifacts(self):
         probe = v.io_boundary

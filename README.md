@@ -46,17 +46,29 @@ python3 tools/check_examples.py --demo
 | 输入 | 要解决的问题 | 输出中值得核对的细节 |
 | --- | --- | --- |
 | [商品目录](examples/catalog.json) | 单价低于 100 且有库存的商品在哪里？ | 两个“素描本”分别来自 `products[0]` 和 `products[3]` |
-| [支付链路](examples/payment-traces.jsonl) | 哪些请求出现了支付服务错误？ | 三行分别命中 1、0、2 条，`repay-api` 被排除 |
+| [支付链路](examples/payment-traces.jsonl) | 哪些请求出现了支付服务错误？ | 三行命中 1、0、2 条。`matches` 直接输出三条错误，排除 `repay-api` |
 | [环境配置](examples/environments.json) | 哪些节点显式关闭了 TLS？ | 返回生产与测试环境各一个完整节点，字符串 `"false"` 不命中 |
 
 这条命令会编译并执行 `cmd/query`，校验真实结果，最后运行独立正则示例。默认使用 JS。可加 `--target wasm`、`--target wasm-gc` 或 `--target native`。各目标支持 `--json`，文件与标准输入适用于 JS、线性 Wasm 和 Native。详见[三条查询及原始输出](docs/worked-examples.md)。
+
+### 直接提取每条支付错误
+
+在 Git 源码目录用 Bash 执行。`matches` 是当前源码新增的 JSONL 输出方式，Mooncakes 0.3.3 使用 `--mode values` 查看逐行结果。
+
+```sh
+moon run --target native --frozen cmd/query -- \
+  --jsonl --file examples/payment-traces.jsonl --mode matches \
+  --query '$.spans[?@.level == "ERROR" && match(@.service, "pay-.*")]'
+```
+
+输出三行 JSON，分别是 `pay-db` 超时、`pay-api` 拒绝请求、`pay-queue` 队列已满。想回查每条记录的输入行号和路径，可把 `matches` 换成 `nodes`。[查看完整输出](docs/worked-examples.md#2-从-json-lines-链路日志里找出支付错误)
 
 <details>
 <summary>其他运行方式、真实数据和 CLI 边界</summary>
 
 - [无仓库安装与文件权限](docs/registry-cli-install.md)和[各发行版验证记录](docs/registry-release.md)。Linux 上可执行 `mkdir -p ./jsonpath-bin && moon install --bin "$PWD/jsonpath-bin" midasilagan45-cyber/jsonpath/cmd/query@0.3.3` 安装 Native CLI。
 - [Kubernetes OpenAPI](docs/real-openapi-workflow.md)使用 3.8 MB 的真实文档，核对 6 条查询的 1,736 个位置与值。[TypeScript 依赖锁文件](docs/real-lockfile-workflow.md)演示版本、可选依赖和引擎约束查询。
-- `nodes`、`paths`、`values`、`first`、`exists`、`check` 六种模式。`first` 区分缺值与 JSON `null`。`--jsonl` 保留物理行号，发生错误时停止。输入上限为 16 MiB。[数字处理](docs/cli-document-numbers.md)和[真实输出错误](docs/cli-output-delivery.md)分别有专项测试。
+- 单份文档支持 `nodes`、`paths`、`values`、`first`、`exists`。可单独用 `check` 校验查询。`first` 区分缺值与 JSON `null`。`--jsonl` 可选每条命中一行的 `matches`，其他结果模式保留输入行号。遇到错误时停止，接收程序应检查退出码。输入上限为 16 MiB。[数字处理](docs/cli-document-numbers.md)和[真实输出错误](docs/cli-output-delivery.md)分别有专项测试。
 - [浏览器示例](docs/browser-playground.md)由 MoonBit 编译，文档在本机处理。需要查看库调用、切片及注册函数时可运行 `moon run --frozen cmd/main`。
 
 </details>
@@ -200,11 +212,11 @@ let letters = re.full_match("हिन्दी") // false: vowel signs are mark
 
 每轮耗时比至少 1.05 且至少赢 8/10 组才算领先。配置审计的直接查询也在四端领先，赢得 80/80 组。商品、支付、配置的 24 项均达到领先门槛，本库赢得 479/480 组。有 4 项同版对照出现波动警告，包括 JS 直接支付的第二轮（同版中位比 1.173）。独立 Kubernetes OpenAPI 预编译对照 16 项领先。若每份文档重新编译一次，12 项里本库 8 项领先、4 项未决。此前的[独立直接查询](docs/descendant-filter.md)中，JS 和 Wasm 按固定索引取值仍然落后。[查看完整记录、体积开销与未决项](docs/prepared-field.md)
 
-第一条命令可离线复算三张表。第二条对照 Git 历史核验两版构建输入。后两条在 Linux 或 WSL2 上重新计时并打印结果。
+第一条命令可离线复算三张表。第二条对照 Git 历史核验两版构建输入。后两条在 Linux 或 WSL2 上测当前检出的代码。要复跑表中版本，请在 `2972e2f` 的独立工作区运行。
 
 ```sh
 python3 tools/report_scenarios.py --prepared-study
-python3 tools/report_scenarios.py --prepared-study --check-source HEAD
+python3 tools/report_scenarios.py --prepared-study --check-source 2972e2f
 python3 tools/bench_scenarios.py --git-control 3cbf8d6 --target all --out ../scenario-run
 python3 tools/report_scenarios.py --run ../scenario-run
 ```
@@ -255,6 +267,8 @@ JS 最小普通消费者增加 3,561 字节。反转判断后没有稳定提速�
 </details>
 
 ## 验证 / Verification
+
+当前源码支持按请求和按命中输出 JSONL。`python3 tools/check_examples.py` 会启动实际 CLI，四端共核对 58 项。另有 [194 项 JSONL 检查](tools/query_jsonl_smoke.py)和 [69 项输出与故障检查](docs/cli-output-delivery.md)，后者包括 Linux 管道与 `/dev/full`。Wasm-GC 只接受内联数据，写失败时宿主可能直接终止。
 
 [短正则版本完整矩阵](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52304685998)对应 `930de15`。主线的 [CTS 生成器](tools/make_cts_tests.py)还将直接查询的返回值和错误对象与完整解析路径逐项对照。[三场景 CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52255318065)在 `9e67a23` 上逐端运行真实 CLI 和独立正则示例。详见[实验记录](experiments.md)。
 

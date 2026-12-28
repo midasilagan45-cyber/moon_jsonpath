@@ -42,13 +42,13 @@ def test_summaries(output):
 
 # Per-target floors include live mutation and string-conjunction regressions.
 # Keep CLI minima separate from the MoonBit test counts.
-REGULAR_MIN = 298
-FULL_MIN = 4725
+REGULAR_MIN = 301
+FULL_MIN = 4728
 CLI_MIN = dict(zip(TARGETS, (63, 65, 56, 63)))
-JSONL_MIN = dict(zip(TARGETS, (39, 41, 29, 39)))
+JSONL_MIN = dict(zip(TARGETS, (51, 53, 39, 51)))
 LEXER_MIN = dict(zip(TARGETS, (14, 14, 13, 14)))
 NUMERIC_MIN = dict(zip(TARGETS, (162, 162, 144, 162)))
-OUTPUT_FULL_MIN = dict(zip(TARGETS, (14, 13, 10, 13)))
+OUTPUT_FULL_MIN = dict(zip(TARGETS, (20, 18, 13, 18)))
 IO_BOUNDARY_COUNTS = {target: 56 for target in io_boundary.TARGETS}
 
 
@@ -108,7 +108,11 @@ def output_host() -> tuple[bool, bool]:
 
 
 def output_minima(posix: bool, full: bool) -> dict:
-    return OUTPUT_FULL_MIN.copy() if full else dict.fromkeys(TARGETS, 5 if posix else 2)
+    if full:
+        return OUTPUT_FULL_MIN.copy()
+    counts = dict.fromkeys(TARGETS, 6 if posix else 2)
+    counts["js"] += 2  # Long output chains across records and within one record.
+    return counts
 
 
 def io_boundary_evidence_ok(out: Path, work: Path) -> bool:

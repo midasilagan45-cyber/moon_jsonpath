@@ -1,6 +1,6 @@
 # 用 JSONPath 处理目录、日志和配置
 
-下列输入都是合成数据。装好 [MoonBit SDK](https://www.moonbitlang.com/download/) 和 Native 编译工具后，在仓库根目录用 Bash 运行。也可以把每条命令开头的 `moon run --target native --frozen cmd/query --` 换成 `moonx midasilagan45-cyber/jsonpath/cmd/query@0.3.3`。
+下列输入都是合成数据。装好 [MoonBit SDK](https://www.moonbitlang.com/download/) 和 Native 编译工具后，在仓库根目录用 Bash 运行。除 Git 源码新增的 `--mode matches` 之外，也可以把查询命令开头的 `moon run --target native --frozen cmd/query --` 换成 `moonx midasilagan45-cyber/jsonpath/cmd/query@0.3.3`。
 
 ## 一条命令核对完整输出
 
@@ -13,7 +13,7 @@ python3 tools/check_examples.py --demo
 脚本编译 release 版 `cmd/query`，逐个执行下方查询，再运行独立使用正则子包的 [MoonBit 程序](../examples/iregexp/main.mbt)。每条结果都来自子进程。脚本核对退出码、输出通道、顺序、行号、路径和值。下面三节也可以单独运行。
 
 1. 先看两个相同的商品名，再看各自的数组下标。
-2. 找出支付链路中第二个请求为何没有命中。对照最后的整串匹配和子串搜索。
+2. 找出第二条支付日志没有命中的原因，比较按请求保留行号和按命中输出的区别。最后对照整串匹配和子串搜索。
 3. 在环境配置中找出两个关闭 TLS 的位置，确认字符串 `"false"` 没有出现在结果里。
 
 若要从标准输出直接取得原始 JSON 或 JSONL，请使用下方的 `cmd/query` 命令。演示脚本会额外打印说明文字。
@@ -37,6 +37,39 @@ moon run --target native --frozen cmd/query -- \
 ## 2. 从 JSON Lines 链路日志里找出支付错误
 
 [支付链路](../examples/payment-traces.jsonl)的每一行是一条请求。只保留 ERROR 级别且服务名完整匹配 `pay-.*` 的 span。`repay-api` 不符合前缀条件。
+
+**每个错误独占一行**。在当前 Git 源码中选择 `--mode matches`，得到可直接交给下游程序的 JSON Lines。空结果不占行，数组作为一个值保留，`null` 和重复命中照常输出。
+
+```sh
+moon run --target native --frozen cmd/query -- \
+  --jsonl --file examples/payment-traces.jsonl --mode matches \
+  --query '$.spans[?@.level == "ERROR" && match(@.service, "pay-.*")]'
+```
+
+```jsonl
+{"level":"ERROR","service":"pay-db","code":"timeout"}
+{"level":"ERROR","service":"pay-api","code":"rejected"}
+{"level":"ERROR","service":"pay-queue","code":"full"}
+```
+
+如果把这三行交给下一条查询，就能直接列出服务名。请在 Bash 中启用 `pipefail` 并检查整条管道的退出状态。第一个命令在后续输入损坏时仍可能已写出部分记录。
+
+```sh
+set -o pipefail
+moon run --target native --frozen cmd/query -- \
+  --jsonl --file examples/payment-traces.jsonl --mode matches \
+  --query '$.spans[?@.level == "ERROR" && match(@.service, "pay-.*")]' |
+moon run --target native --frozen cmd/query -- \
+  --jsonl --stdin --mode matches --query '$.service'
+```
+
+```jsonl
+"pay-db"
+"pay-api"
+"pay-queue"
+```
+
+**每个请求保留一行**。需要定位原始行号、统计无错误的请求，或使用 Mooncakes 0.3.3 时，选择 `values`。
 
 ```sh
 moon run --target native --frozen cmd/query -- \
@@ -93,4 +126,4 @@ pay-42  full_match=false  search=false
 python3 tools/check_examples.py
 ```
 
-在 Linux 上，Native、JS 和线性 Wasm 分别验证内联输入、文件及标准输入。Wasm-GC 在当前 moonrun 下仅支持内联输入。每端额外运行两条嵌套分类对照。详见[输入能力表](query-cli.md#2-interface-and-output-contract)。只测单个后端可加 `--target js` 等参数。
+在 Linux 上，脚本共核对 58 项。Native、JS 和线性 Wasm 各 17 项，分别验证内联输入、文件及标准输入。Wasm-GC 共 7 项，在当前 moonrun 下仅支持内联输入。每端额外运行两条嵌套分类对照。详见[输入能力表](query-cli.md#2-interface-and-output-contract)。只测单个后端可加 `--target js` 等参数。
