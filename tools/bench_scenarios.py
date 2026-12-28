@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Measure the three documented examples against two unmodified Mooncakes releases."""
+"""Measure the documented examples with two identical controls and a pinned MoonJSON release."""
 import argparse
 import datetime
 import hashlib
@@ -44,6 +44,14 @@ def fixture(samples):
     return source_text, counts
 
 
+def payment_counts(counts):
+    return {mode: {mode + "-payments": values[mode + "-payments"]} for mode, values in counts.items()}
+
+
+def locked_packages(git_control):
+    return {name: spec for name, spec in LOCK.items() if name != OWN or not git_control}
+
+
 def adapter(peer):
     prepare, evaluate, direct = (("compile(path[:])", "select", "select(doc, path[:])") if peer
                                  else ("prepare_values(path)", "eval_values", "query_values(path, doc)"))
@@ -71,6 +79,10 @@ def main():
     parser.add_argument("--out", type=Path, required=True, help="New directory outside the checkout")
     parser.add_argument("--target", choices=(*TARGETS, "all"), default="js")
     parser.add_argument("--head", action="store_true", help="Use committed HEAD instead of the pinned Git revision")
+    parser.add_argument("--git-control", action="store_true",
+                        help="Measure committed HEAD against two runs of 86ce61f and MoonJSON")
+    parser.add_argument("--payments", action="store_true",
+                        help="Run only the three-document payment batch, in both API modes")
     parser.add_argument("--offline", action="store_true", help="Use existing verified Mooncakes cache")
     parser.add_argument("--cpu", type=int, help="Allowed logical CPU, defaults to first available")
     args = parser.parse_args()
@@ -80,19 +92,25 @@ def main():
     cpu = min(allowed) if args.cpu is None else args.cpu
     if cpu not in allowed:
         parser.error("CPU not available in this environment")
-    head = committed() if args.head else REVISION
+    head = committed() if args.head or args.git_control else REVISION
     targets = list(TARGETS) if args.target == "all" else [args.target]
     data, counts = fixture(scenarios())
+    if args.payments:
+        counts = payment_counts(counts)
     out = fresh(args.out)
     source(head, out / "head")
+    base = out / "base" if args.git_control else None
+    if base:
+        source(REVISION, base)
     scripts = ["bench_scenarios.py", "bench_scenarios.mbt.in", "bench_filters.py", "bench_support.py",
                "compare_releases.py", "check_examples.py"]
     sdk = subprocess.check_output(["moon", "version", "--all"], text=True).splitlines()
-    info = dict(status="running", candidate=head, stable=dependency(OWN), peer=dependency(PEER),
+    info = dict(status="running", candidate=head, stable=REVISION if base else dependency(OWN),
+                peer=dependency(PEER), selection="payments" if args.payments else "all",
                 date=datetime.date.today().isoformat(), cpu=cpu, platform=f"{platform.system()} {platform.machine()}",
                 node=subprocess.check_output(["node", "-v"], text=True).strip() if "js" in targets else None,
                 moon=[line.split(" /", 1)[0] for line in sdk], targets=targets, reps=REPS, counts=counts,
-                rounds=2, groups=10, packages=LOCK, binaries={}, reports={},
+                rounds=2, groups=10, packages=locked_packages(base is not None), binaries={}, reports={},
                 scripts={name: sha(ROOT / "tools" / name) for name in scripts})
     (out / "fixture.mbt").write_bytes(data)
     info["fixture"] = sha(out / "fixture.mbt")
@@ -103,7 +121,7 @@ def main():
         temp.replace(out / "environment.json")
 
     save()
-    packages = archives(out, args.offline, include_own=True)
+    packages = archives(out, args.offline, include_own=base is None)
     peer_deps = {k: v for k, v in packages.items() if k != OWN}
     for target in targets:
         folder = out / target
@@ -111,7 +129,7 @@ def main():
         commands = {}
         info["binaries"][target] = {}
         info["reports"][target] = {}
-        for name, lib, deps in [("stable", None, {OWN: packages[OWN]}),
+        for name, lib, deps in [("stable", base, {} if base else {OWN: packages[OWN]}),
                                 ("candidate", out / "head", {}), ("peer", None, peer_deps)]:
             cmd = project(folder / name, lib, deps, name == "peer", data, target)
             commands[name] = cmd

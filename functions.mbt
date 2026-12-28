@@ -142,9 +142,13 @@ pub fn FuncRegistry::default() -> FuncRegistry {
           FuncValue::Value(Some(Json::String(pat))),
         ) =>
           FuncValue::Logical(
-            match regex_cache.compiled_for(pat) {
-              Some(regex) => regex.full_match(text)
-              None => false
+            match literal_full_match(pat, text) {
+              Some(result) => result
+              None =>
+                match regex_cache.compiled_for(pat) {
+                  Some(regex) => regex.full_match(text)
+                  None => false
+                }
             },
           )
         _ => FuncValue::Logical(false)

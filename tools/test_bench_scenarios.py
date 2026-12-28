@@ -84,3 +84,40 @@ class ScenarioTests(unittest.TestCase):
         self.assertEqual(sum(r["verdict"] == "Git" for r in rows), 16)
         self.assertEqual(sum(r["verdict"] == "MoonJSON" for r in rows), 4)
         self.assertEqual({r["case"] for r in rows if r["verdict"] == "MoonJSON"}, {"direct-payments"})
+
+    def test_payment_subset_and_git_control_use_the_same_fixture(self):
+        from bench_scenarios import OWN, PEER, locked_packages, payment_counts
+        _, counts = fixture(scenarios())
+        self.assertEqual(payment_counts(counts), {
+            "prepared": {"prepared-payments": 3}, "direct": {"direct-payments": 3},
+        })
+        self.assertIn(OWN, locked_packages(False))
+        self.assertNotIn(OWN, locked_packages(True))
+        self.assertIn(PEER, locked_packages(True))
+
+    def test_replay_rejects_inconsistent_selection_or_control(self):
+        import zipfile
+        from report_scenarios import ARCHIVE, REVISION, evaluate
+        with zipfile.ZipFile(ARCHIVE) as kit, tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            data = json.loads(kit.read("environment.json"))
+            (root / "fixture.mbt").write_bytes(kit.read("fixture.mbt"))
+            for bad in ({"selection": "payments"}, {"selection": "other"}, {"stable": REVISION}):
+                (root / "environment.json").write_text(json.dumps({**data, **bad}))
+                with self.assertRaisesRegex(ValueError, "Unexpected coverage"):
+                    evaluate(root)
+
+    def test_two_control_ranges_are_recomputed_from_payment_archive(self):
+        from report_scenarios import display, payment_study
+        revision, rows = payment_study()
+        direct = {r["target"]: r for r in rows if r["case"] == "direct-payments"}
+        expected = {"js": (1.695, 1.856), "wasm": (1.710, 1.733),
+                    "wasm-gc": (1.630, 1.743), "native": (1.956, 1.998)}
+        self.assertEqual(set(direct), set(expected))
+        for target, limits in expected.items():
+            self.assertEqual(tuple(round(x, 3) for x in direct[target]["control_range"]), limits)
+            self.assertEqual(direct[target]["both_wins"], [10, 10])
+            self.assertEqual(direct[target]["verdict"], "—")
+        with redirect_stdout(io.StringIO()) as text:
+            display(revision, rows)
+        self.assertIn("js | direct-payments | 1.695–1.856 | 10 / 10 | 1.005 / 1.068 | 5 / 8", text.getvalue())

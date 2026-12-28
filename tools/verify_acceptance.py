@@ -42,8 +42,8 @@ def test_summaries(output):
 
 # Per-target floors include live mutation and string-conjunction regressions.
 # Keep CLI minima separate from the MoonBit test counts.
-REGULAR_MIN = 277
-FULL_MIN = 4704
+REGULAR_MIN = 282
+FULL_MIN = 4709
 CLI_MIN = dict(zip(TARGETS, (63, 65, 56, 63)))
 JSONL_MIN = dict(zip(TARGETS, (39, 41, 29, 39)))
 LEXER_MIN = dict(zip(TARGETS, (14, 14, 13, 14)))

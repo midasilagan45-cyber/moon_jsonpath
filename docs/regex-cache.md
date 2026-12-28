@@ -2,6 +2,8 @@
 
 本页保留 a293a1b 的第七轮验收；后续路径评估的最新1900项矩阵见 [path-stream.md](path-stream.md)。本轮直接基于64a85ce。旧默认 JSONPath registry 的 match/search 每次调用独立的 I-Regexp 一次性入口，因而为每个节点重新编译相同模式；I-Regexp 的 Regex 已提供可重复使用的匹配方法。本改动仅优化默认的两个包装闭包，不替换正则语言、错误政策或公开接口。
 
+后续改动见[支付查询中的短正则](payment-match.md)。默认 `match` 会先尝试直接识别短字面量及可选的末尾 `.*`。其余模式和 `search` 继续使用下述缓存。
+
 ## 策略与边界
 
 FuncRegistry::default 创建一个私有 RegexCache，由注册的默认 match 和 search 两个闭包捕获并共享。默认非字符串/缺值参数不会进入缓存。缓存只保存编译后的不可变 Regex 或确定的编译失败标记，**不保存匹配结果，匹配仍逐次使用真实输入字符串及独立 MatchScratch**。没有全局缓存或额外依赖，也不改变 FuncRegistry 的公开结构、I-Regexp 的公开类型/函数或生成的公开接口声明。

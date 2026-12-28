@@ -58,3 +58,9 @@ bash tools/build_browser_demo.sh
 - [PR #18](https://github.com/midasilagan45-cyber/moon_jsonpath/pull/18) 合入 `4e11f4d`，[主线 CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52264735559) 成功。重建两个公开安装包的四端结果与归档内 3,032 条观测逐字节相同。
 - [原始业务场景](docs/scenario-timings.md)以 `86ce61f` 为源码候选，0.3.3 作同产物重复对照，MoonJSON 0.8.0 作同机对照。源码引擎与 `4e11f4d` 相同。使用 `python3 tools/report_scenarios.py` 可离线复核已保存的结果。
 - 优先检查两轮都落后的支付字符串调用。后续优化应在同一公开 API、同一输入与双基线下重新计时，另用独立数据确认，不能将本轮数字归于后来的版本。
+
+## 2026-12-28 21:10 (UTC+8) · 支付日志
+
+- [PR #19](https://github.com/midasilagan45-cyber/moon_jsonpath/pull/19) 合入 `8c53c3e`，[主线 CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52299771977) 成功。原始基线使用固定的 `86ce61f`，四端逐份支付查询均落后。
+- [短正则版本](docs/payment-match.md)将三份支付记录的 Native 外部分配请求从 823 降至 404。只改默认函数的内部调度，独立正则入口、公开签名与自定义函数覆盖规则保持原状。
+- 对照当前 Git 版本时使用 `python3 tools/bench_scenarios.py --git-control --payments --target all --out ../payments`。对 MoonJSON 的领先要求每轮至少 8 组且配对耗时比至少 1.05。后续优先检查默认函数注册和每份文档重复解析的成本。
