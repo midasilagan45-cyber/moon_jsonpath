@@ -121,3 +121,66 @@ class ScenarioTests(unittest.TestCase):
         with redirect_stdout(io.StringIO()) as text:
             display(revision, rows)
         self.assertIn("js | direct-payments | 1.695–1.856 | 10 / 10 | 1.005 / 1.068 | 5 / 8", text.getvalue())
+
+    def test_git_control_option_resolves_only_pinned_commits(self):
+        from bench_scenarios import REVISION, SHORT_MATCH, main
+        for args, expected in ((["--git-control"], REVISION),
+                               (["--git-control", "930de15"], SHORT_MATCH)):
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp) / "run"
+                with (patch("sys.argv", ["bench", *args, "--out", str(root)]),
+                      patch("bench_scenarios.sys.platform", "linux"),
+                      patch("bench_scenarios.os.sched_getaffinity", create=True, return_value={2}),
+                      patch("bench_scenarios.committed", return_value="a" * 40),
+                      patch("bench_scenarios.source") as sources,
+                      patch("bench_scenarios.archives", side_effect=InterruptedError),
+                      patch("bench_scenarios.subprocess.check_output", return_value="test")):
+                    with self.assertRaises(InterruptedError):
+                        main()
+                manifest = json.loads((root / "environment.json").read_text())
+                self.assertEqual(manifest["stable"], expected)
+                self.assertEqual(manifest["candidate"], "a" * 40)
+                self.assertEqual([c.args[0] for c in sources.call_args_list], ["a" * 40, expected])
+
+    def test_field_study_replays_both_builds_and_native_counters(self):
+        from bench_scenarios import SHORT_MATCH
+        from report_scenarios import display, field_study
+        primary, extra, allocations = field_study()
+        self.assertEqual(len(primary[1]), 24)
+        self.assertEqual(len(extra[1]), 12)
+        self.assertEqual(allocations, [(404, 12426), (176, 5658)])
+        payments = [r for r in primary[1] if r["case"] == "direct-payments"]
+        self.assertEqual(len(payments), 4)
+        for row in payments:
+            self.assertEqual(row["control"], SHORT_MATCH)
+            self.assertEqual(row["verdict"], "Git")
+            self.assertFalse(row["flag"])
+            self.assertEqual([wins for _, wins in row["ratios"]], [10, 10])
+        self.assertEqual({r["target"] for r in extra[1] if r["verdict"] == "MoonJSON"},
+                         {"js", "wasm", "native"})
+        self.assertEqual({r["case"] for r in extra[1] if r["verdict"] == "MoonJSON"}, {"index"})
+        with redirect_stdout(io.StringIO()) as text:
+            display(*primary)
+        self.assertIn("930de15 / Git | Wins vs both", text.getvalue())
+        self.assertNotIn("86ce61f / Git", text.getvalue())
+
+    def test_run_reads_a_single_openapi_target_and_rejects_fixture_drift(self):
+        import zipfile
+        from report_scenarios import FIELD_STUDY, main
+        with zipfile.ZipFile(FIELD_STUDY) as kit, tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            manifest = json.loads(kit.read("openapi/environment.json"))
+            manifest["targets"] = ["native"]
+            for case in ("read", "either", "index"):
+                dest = root / "native" / case
+                dest.mkdir(parents=True)
+                for leaf in ("raw.jsonl", "summary.jsonl"):
+                    (dest / leaf).write_bytes(kit.read(f"openapi/native/{case}/{leaf}"))
+            path = root / "environment.json"
+            path.write_text(json.dumps(manifest))
+            with patch("sys.argv", ["report", "--run", str(root)]), redirect_stdout(io.StringIO()) as text:
+                main()
+                self.assertIn("Git 2 MoonJSON 1 undecided 0", text.getvalue())
+                path.write_text(json.dumps({**manifest, "fixture": "0" * 64}))
+                with self.assertRaisesRegex(ValueError, "Unexpected OpenAPI"):
+                    main()

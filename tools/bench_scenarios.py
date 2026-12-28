@@ -15,6 +15,8 @@ from bench_support import LOCK, OWN, PEER, ROOT, archives, build, dependency, fr
 from compare_releases import TARGETS, scenarios
 
 REVISION = "86ce61f92bd7022bbe99781b586b6c78f1d06eae"
+SHORT_MATCH = "930de152a13bef801ae029055b4cd30048503228"
+GIT_CONTROLS = {rev[:7]: rev for rev in (REVISION, SHORT_MATCH)}
 FIXTURE_SHA256 = "99c57e2579dcfc4c75ff2363f67da0bb7a7182e49fb204fec6fa99b4a2afb917"
 REPS = {"prepared": 25_000, "direct": 2_500}
 BATCHES = {"catalog": ["locations"], "payments": ["payments-1", "payments-2", "payments-3"],
@@ -79,8 +81,8 @@ def main():
     parser.add_argument("--out", type=Path, required=True, help="New directory outside the checkout")
     parser.add_argument("--target", choices=(*TARGETS, "all"), default="js")
     parser.add_argument("--head", action="store_true", help="Use committed HEAD instead of the pinned Git revision")
-    parser.add_argument("--git-control", action="store_true",
-                        help="Measure committed HEAD against two runs of 86ce61f and MoonJSON")
+    parser.add_argument("--git-control", nargs="?", choices=GIT_CONTROLS, const=REVISION[:7],
+                        help="Compare HEAD with two copies of a pinned Git build (default 86ce61f) and MoonJSON")
     parser.add_argument("--payments", action="store_true",
                         help="Run only the three-document payment batch, in both API modes")
     parser.add_argument("--offline", action="store_true", help="Use existing verified Mooncakes cache")
@@ -92,20 +94,21 @@ def main():
     cpu = min(allowed) if args.cpu is None else args.cpu
     if cpu not in allowed:
         parser.error("CPU not available in this environment")
-    head = committed() if args.head or args.git_control else REVISION
+    control = GIT_CONTROLS.get(args.git_control)
+    head = committed() if args.head or control else REVISION
     targets = list(TARGETS) if args.target == "all" else [args.target]
     data, counts = fixture(scenarios())
     if args.payments:
         counts = payment_counts(counts)
     out = fresh(args.out)
     source(head, out / "head")
-    base = out / "base" if args.git_control else None
+    base = out / "base" if control else None
     if base:
-        source(REVISION, base)
+        source(control, base)
     scripts = ["bench_scenarios.py", "bench_scenarios.mbt.in", "bench_filters.py", "bench_support.py",
                "compare_releases.py", "check_examples.py"]
     sdk = subprocess.check_output(["moon", "version", "--all"], text=True).splitlines()
-    info = dict(status="running", candidate=head, stable=REVISION if base else dependency(OWN),
+    info = dict(status="running", candidate=head, stable=control or dependency(OWN),
                 peer=dependency(PEER), selection="payments" if args.payments else "all",
                 date=datetime.date.today().isoformat(), cpu=cpu, platform=f"{platform.system()} {platform.machine()}",
                 node=subprocess.check_output(["node", "-v"], text=True).strip() if "js" in targets else None,

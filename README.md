@@ -13,6 +13,8 @@ A zero-dependency MoonBit JSONPath engine with normalized paths, a JSON Lines CL
 
 [在线试用](https://midasilagan45-cyber.github.io/moon_jsonpath/) · [三组完整示例](docs/worked-examples.md) · [库接口](pkg.generated.mbti) · [CLI 选项](docs/query-cli.md) · [实测对照](#竞品与性能证据--comparative-evidence) · [验收清单](SUBMISSION_CHECKLIST.md)
 
+在[三行支付日志](docs/field-filter.md)的直接查询中，MoonJSON 0.8.0 与本库 Git 版的配对耗时比为 **1.88–2.47×**。结果限于该组输入和四端本地环境。
+
 ## 快速开始 / Quick start
 
 ### 先在浏览器试用
@@ -160,6 +162,7 @@ let letters = re.full_match("हिन्दी") // false: vowel signs are mark
 | --- | --- |
 | `ast.mbt`, `error.mbt` | 查询 AST、返回节点、规范化路径与错误 |
 | `lexer.mbt`, `parser.mbt` | Unicode 词法、语法和函数静态类型检查 |
+| `field_filter.mbt` | 短查询的成员过滤与结果投影 |
 | `eval.mbt`, `eval_nested.mbt` | 查询求值、显式深层过滤续帧 |
 | `eval_value_stream.mbt`, `eval_path_stream.mbt` | 保序值及路径游标 |
 | `eval_filter_reduction.mbt`, `eval_mixed_values.mbt` | 存在/首值归约与混合筛选屏障 |
@@ -184,28 +187,33 @@ let letters = re.full_match("हिन्दी") // false: vowel signs are mark
 
 差异来自正则里的 `^`、`$` 和单值查询中的空白。运行 `python3 tools/compare_releases.py --replay` 可离线重算已保存的结果。运行 `python3 tools/compare_releases.py --target all --match-archive --out ../release-check` 可从公开包重新构建。[逐项结果、数据版本和执行说明](docs/release-comparison.md)
 
-### 三个示例在四个后端的耗时
+### 同一条支付查询，四个后端
 
-固定 Git 版本 `86ce61f`，与 MoonJSON 0.8.0 比较商品、三行支付记录和环境配置。两轮分别达到耗时比至少 1.05、同组胜出至少 8/10 次才记为领先。
+每份文档都传入原始查询字符串，三份[支付日志](examples/payment-traces.jsonl)分别命中 1、0、2 个节点。本库调用 `query_values`，MoonJSON 0.8.0 调用 `select`。以下是同一台 Linux 机器的两轮实测，**对照耗时除以本库耗时**，数值越大表示本库越快。这项优化在 Git 源码中，Mooncakes 0.3.3 尚未包含。
 
-| 调用方式 | 本库领先 | MoonJSON 领先 | 无稳定领先 |
-|---|---:|---:|---:|
-| 只编译一次，重复查询完整值 | 12 | 0 | 0 |
-| 每份文档都传查询字符串 | 4 | 4 | 4 |
+| 后端 | MoonJSON / 本库，第一轮与第二轮 | 本库胜组数，两轮各 10 组 |
+|---|---:|---:|
+| JS | 2.185 / 2.063 | 10 / 10 |
+| Wasm | 1.881 / 1.882 | 10 / 10 |
+| Wasm-GC | 2.447 / 2.415 | 10 / 10 |
+| Native | 2.252 / 2.474 | 10 / 10 |
 
-支付场景在四端直接传字符串时均落后。循环处理日志时，建议在循环外调用 `prepare_values(path)`，每份文档只调用 `eval_values(doc)`。24 项中 6 项有同版对照波动超过 10%。[完整数据和限制](docs/scenario-timings.md)逐项标出。运行 `python3 tools/report_scenarios.py` 可离线重算，Linux 或 WSL2 用 `python3 tools/bench_scenarios.py --target all --out ../scenario-run` 重新计时。
+每轮要求配对中位比至少 1.05，同时胜出至少 8/10 组。四端在支付场景均达标。三个场景、两种调用方式、四端共 24 项，本库领先 22 项。直接查询环境配置时，MoonJSON 在 JS 上领先，线性 Wasm 未分出稳定领先。两项同版波动警告均来自 JS 商品查询，四项直接支付查询均无此警告。另测 Kubernetes OpenAPI，单独取第一个操作 ID 时本库在 JS、Wasm 和 Native 上落后。[数据、实现和未领先项](docs/field-filter.md)
 
-### 支付查询的第一轮优化
-
-标准 `match` 对短字面量和最后带一个 `.*` 的字面量直接核对整串，其他模式交给 I-Regexp 引擎。再次测试三份支付记录，逐份调用 `query_values` 相对 `86ce61f` 的配对耗时比为 1.63–2.00×。该轮对 MoonJSON 的四项直接查询都未达到稳定领先门槛。Native 的 `mi_malloc` 外部请求从每批 823 次减少到 404 次。[四端结果、未提升项和计数边界](docs/payment-match.md)
-
-第一条命令离线重算这一轮的原始结果，后两条用当前提交重新计时。
+克隆仓库后，第一条命令离线重算两套原始记录。后两条在 Linux 或 WSL2 上重建并重新计时。日志循环中若可复用同一条查询，仍建议调用一次 `prepare_values(path)`，再逐份 `eval_values(doc)`。
 
 ```sh
-python3 tools/report_scenarios.py --payment-study
-python3 tools/bench_scenarios.py --git-control --payments --target all --out ../payments
+python3 tools/report_scenarios.py --field-study
+python3 tools/bench_scenarios.py --git-control 930de15 --payments --target all --out ../payments
 python3 tools/report_scenarios.py --run ../payments
 ```
+
+<details>
+<summary>此前两版的结果与复核命令</summary>
+
+[最初的三场景基线](docs/scenario-timings.md)中，`86ce61f` 四端的直接支付查询均落后。运行 `python3 tools/report_scenarios.py` 可离线复核。[短正则版本](docs/payment-match.md)把 Native 每批外部 `mi_malloc` 请求从 823 次降到 404 次，当时四端仍未稳定领先。使用 `--payment-study` 可重算这一轮。[紧凑过滤语法树](field_filter.mbt)进一步降至 176 次。
+
+</details>
 
 ### 主线 JS 已编译查询
 
@@ -241,7 +249,7 @@ JS 最小普通消费者增加 3,561 字节。反转判断后没有稳定提速�
 
 ## 验证 / Verification
 
-[主线完整矩阵](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52253755787)在 `3d7c329` 上四端各 4,695/4,695，含新增的回调截短回归。[三场景 CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52255318065)在 `9e67a23` 上逐端运行真实 CLI 和独立正则示例。详见[实验记录](experiments.md)。
+[短正则版本完整矩阵](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52304685998)对应 `930de15`。主线的 [CTS 生成器](tools/make_cts_tests.py)还将直接查询的返回值和错误对象与完整解析路径逐项对照。[三场景 CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52255318065)在 `9e67a23` 上逐端运行真实 CLI 和独立正则示例。详见[实验记录](experiments.md)。
 
 以下是 Mooncakes 0.3.3 对应发行源码的历史记录。2026-12-28 在固定 SDK `moon 0.1.20261218`、`moonc v1.0.0-rc3+59b6157b9` 的 Linux 环境实测：
 

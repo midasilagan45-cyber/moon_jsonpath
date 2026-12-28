@@ -12,6 +12,8 @@
 
 固定使用 [jsonpath-standard/jsonpath-compliance-test-suite，修订 9c3681e](https://github.com/jsonpath-standard/jsonpath-compliance-test-suite/tree/9c3681e0822c4ac3c806c5c9b07c3737bc7d82be)。这不是官方认证或获奖评分。每个有效用例同时比较**值序列和规范化路径序列**；有多种允许顺序时，仅接受一对配套的完整序列；每个无效选择器必须解析失败。输入文件由 SHA-256 钉住，不随上游 main 漂移；数据归属见 [NOTICE](../third_party/jsonpath-cts/NOTICE) 和 [BSD-2 许可](../third_party/jsonpath-cts/LICENSE)。
 
+主线上的[生成器](../tools/make_cts_tests.py)保留每项的上游期望，同时校验默认 `query_values`。合法查询对照完整节点的值序列，非法查询对照解析器的错误类别、位置和消息。额外断言不增加 CTS 用例数。
+
 | 同一 753 例标准测试 | 通过 | 失败 |
 |---|---:|---:|
 | 原版本 e357704，JS | 722 | 31 |
@@ -23,12 +25,12 @@
 
 ```sh
 moon check --deny-warn
-moon test                              # 不下载任何额外数据，当时 28 项；当前未生成额外测试时 193 项
+moon test                              # 不下载任何额外数据，当时 28 项，当前最低数量见 tools/verify_acceptance.py
 curl -fLsS https://raw.githubusercontent.com/jsonpath-standard/jsonpath-compliance-test-suite/9c3681e0822c4ac3c806c5c9b07c3737bc7d82be/cts.json -o /tmp/moon-jsonpath-cts.json
 python3 tools/make_cts_tests.py /tmp/moon-jsonpath-cts.json
 for target in js wasm wasm-gc native; do moon test --target "$target" || break; done
-# 当时每个目标781/781；当前不生成十二套holdout时946/946；生成的 upstream_cts_test.mbt 已加入 .gitignore。
-# 如需恢复当前193项常规测试，可将CTS与十二套holdout生成器产生的文件移出仓库。
+# 当时每个目标为 781/781。仅生成 CTS 时，常规测试集增加 753 项。
+# upstream_cts_test.mbt 已加入 .gitignore。将生成的测试文件移出工作目录即可恢复常规测试集。
 ```
 
 Unicode 分类表已随代码分发，**运行时不联网**。要复现生成过程，下载 [Unicode 的原始分类表](https://www.unicode.org/Public/17.0.0/ucd/extracted/DerivedGeneralCategory.txt)，运行 `python3 tools/make_unicode_table.py /path/to/DerivedGeneralCategory.txt`。脚本验证输入 SHA-256、完整覆盖到 U+10FFFF、无重复或缺口。分类数据授权为 [Unicode License v3](../third_party/unicode/LICENSE.txt)；不匹配代理项类别名称 `Cs`，符合 RFC 9485 的文法。

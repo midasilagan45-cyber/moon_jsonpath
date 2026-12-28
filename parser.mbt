@@ -205,8 +205,11 @@ pub fn parse(
   input : String,
   registry? : FuncRegistry,
 ) -> Query raise JsonPathError {
-  let tokens = tokenize(input)
-  let p = Parser::new(tokens, registry)
+  Parser::new(tokenize(input), registry).parse_query()
+}
+
+///|
+fn Parser::parse_query(p : Parser) -> Query raise JsonPathError {
   p.require_adjacent()
   p.expect(TokenKind::Dollar, "'$'")
   p.prepare_nested_syntax()
@@ -646,14 +649,22 @@ fn Parser::parse_comparable(self : Parser) -> Comparable raise JsonPathError {
 ///|
 fn Parser::parse_literal(self : Parser) -> Json raise JsonPathError {
   let t = self.next()
-  match t.kind {
-    TokenKind::StringLit(s) => Json::string(s)
-    TokenKind::IntLit(n) => Json::number(n.to_double())
-    TokenKind::NumLit(d) => Json::number(d)
-    TokenKind::Ident("true") => Json::boolean(true)
-    TokenKind::Ident("false") => Json::boolean(false)
-    TokenKind::Ident("null") => Json::null()
-    _ => raise JsonPathError::ParseError(t.pos, "expected literal value")
+  match t.kind.as_literal() {
+    Some(v) => v
+    None => raise JsonPathError::ParseError(t.pos, "expected literal value")
+  }
+}
+
+///|
+fn TokenKind::as_literal(self : TokenKind) -> Json? {
+  match self {
+    TokenKind::StringLit(s) => Some(Json::string(s))
+    TokenKind::IntLit(n) => Some(Json::number(n.to_double()))
+    TokenKind::NumLit(d) => Some(Json::number(d))
+    TokenKind::Ident("true") => Some(Json::boolean(true))
+    TokenKind::Ident("false") => Some(Json::boolean(false))
+    TokenKind::Ident("null") => Some(Json::null())
+    _ => None
   }
 }
 

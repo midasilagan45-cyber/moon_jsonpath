@@ -944,9 +944,21 @@ pub fn query(
 pub fn query_values(
   path : String,
   root : Json,
-  registry~ : FuncRegistry = FuncRegistry::default(),
+  registry? : FuncRegistry,
 ) -> Array[Json] raise JsonPathError {
-  parse(path, registry~).eval_values(root, registry~)
+  let p = Parser::new(tokenize(path), registry)
+  if registry is None && p.field_filter() is Some(plan) {
+    return plan.values(root)
+  }
+  // The compact parser only reads tokens and advances the cursor. Restart
+  // from the very first token to keep general syntax and diagnostics intact.
+  p.pos = 0
+  let registry = match registry {
+    Some(caller) => caller
+    None => FuncRegistry::default()
+  }
+  p.registry = Some(registry)
+  p.parse_query().eval_values(root, registry~)
 }
 
 ///|

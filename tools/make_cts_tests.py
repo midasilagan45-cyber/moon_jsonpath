@@ -13,7 +13,21 @@ raw = pathlib.Path(sys.argv[1]).read_bytes()
 if hashlib.sha256(raw).hexdigest() != CTS_SHA256:
     sys.exit("Unrecognized CTS snapshot; use the revision in docs/validation.md")
 cases = json.loads(raw)["tests"]
-blocks = []
+# Keep one test per CTS case. Check the direct value API and the full parser
+# against each other in addition to the upstream value/location expectation.
+blocks = ["""///|
+fn cts_invalid_selector(selector : String) -> Unit raise Error {
+  let expected : @jsonpath.JsonPathError? = try {
+    ignore(@jsonpath.parse(selector))
+    None
+  } catch { e => Some(e) }
+  assert_true(expected is Some(_))
+  let direct : @jsonpath.JsonPathError? = try {
+    ignore(@jsonpath.query_values(selector, Json::null()))
+    None
+  } catch { e => Some(e) }
+  assert_eq(direct, expected, msg=selector)
+}"""]
 def encode(val):
     # ASCII JSON on a MoonBit raw line; do not reinterpret quotes or Unicode.
     return json.dumps(val,ensure_ascii=True,separators=(",",":"))
@@ -22,14 +36,15 @@ for i, case in enumerate(cases):
              '  let raw_selector =', '    #|' + encode(case["selector"]),
              '  guard @json.parse(raw_selector) is Json::String(selector) else { fail("invalid fixture") }']
     if case.get("invalid_selector"):
-        lines.extend(['  let accepted = try {', '    ignore(@jsonpath.parse(selector))',
-                      '    true', '  } catch { _ => false }', '  assert_false(accepted)'])
+        lines.append('  cts_invalid_selector(selector)')
     else:
         alternatives = (list(zip(case["results"], case["results_paths"], strict=True))
                         if "results" in case else [(case["result"], case["result_paths"])])
         lines.extend(['  let raw_doc =', '    #|' + encode(case["document"]),
                       '  let raw_options =', '    #|' + encode(alternatives),
-                      '  let nodes = @jsonpath.query(selector, @json.parse(raw_doc))',
+                      '  let doc = @json.parse(raw_doc)',
+                      '  let nodes = @jsonpath.query(selector, doc)',
+                      '  assert_eq(@jsonpath.query_values(selector, doc), nodes.map(n => n.value), msg=selector)',
                       '  let pair = Json::array([Json::array(nodes.map(n => n.value)), Json::array(nodes.map(n => Json::string(n.path.to_string())))])',
                       '  guard @json.parse(raw_options) is Json::Array(opts) else { fail("invalid options") }',
                       '  assert_true(opts.any(opt => pair.equal(opt)))'])
