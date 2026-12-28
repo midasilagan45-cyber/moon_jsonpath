@@ -18,7 +18,7 @@
 - 小类原样扫描。类别位掩码做并集，正/负类别项与 whole-class negation 分别处理。每一步标量分类按原 NFA epoch 延迟共享，epoch 回绕同时清除。
 - 窄密集类可用相对最低标量的位集，范围边缘用掩码设置，整字置位；跨度最多 65,536、每原始项最多两个分配字，构建工作的保守估计不超过每项八字加位集长度。其他范围排序并合并相交/相邻闭区间，二分查询。二者对应同一个集合，和类别 OR 后仍按原 whole-class negation。
 - Builder 中最多32项按原数组物理身份关联，重复 AST 共享已准备的计划。每编译最多200,000个原始项的准备额度，达到后回退原扫描语义，不拒绝合法模式、不改变 old 200,000 NFA states 和单量词1000 的既有策略。缓存只在编译使用，匹配 scratch 独立，不引入共享可变 matcher。额度仅限制新增准备结构，不替代应用的总体资源配额。
-- Unicode 17 原4,144 packed runs（16,576B）保持，增加128个ASCII直接分类字节与4,353个两字节的256-scalar page索引（8,706B）。原始固定摘要 Unicode 文件重新生成与仓库逐字节相同，运行时无网络。
+- 本页历史版本的 Unicode 17 原4,144 packed runs（16,576B）保持，增加128个ASCII直接分类字节与4,353个两字节的256-scalar page索引（8,706B）。原始固定摘要 Unicode 文件重新生成与仓库逐字节相同，运行时无网络。后续表布局的改进见 [Unicode 表去重](unicode-page-dedup.md)。
 - 数字量词直接累积已读取的十进制位，超过原单量词上限立即返回原 InvalidQuantifier 位置与诊断，保留任意合法前导零；不再创建数值子串。Parser仍先构造标量数组，不承诺无限输入长度安全。
 
 ## 3. Actual four-backend and external-consumer verification
