@@ -55,7 +55,7 @@
 
 ```sh
 moon view midasilagan45-cyber/jsonpath --json
-moon add midasilagan45-cyber/jsonpath@0.3.2
+moon add midasilagan45-cyber/jsonpath@0.3.3
 ```
 
 在 `moon.pkg` 导入：
@@ -157,3 +157,11 @@ moon run --target native --frozen .
 - 完整本地验收 35/35 步；常规各 253/253，公开 [Full Conformance #6](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52198673245) 四后端均 4680/4680（含 CTS 753/753），CLI247、JSON Lines148、lexer55、numeric630、output50、I/O168 均通过。
 - 无凭据环境执行 `moon add midasilagan45-cyber/jsonpath@0.3.2` 后，独立消费者 JS、Wasm、Wasm-GC、Native 的实际 check/run 均输出 `TOKEN_032_CONSUMER_SMOKE_OK`；匿名 Native CLI 安装和查询返回精确的规范化路径和值。新版本发布后预编译 moonx 文件曾返回 HTTP 404；09:14（北京时间）重新核查，匿名 `moonx …/cmd/query@0.3.2` 实际返回预期规范化路径和值，预编译文件就绪。README 的一条命令试用、库安装与 Native 安装均可使用 0.3.2。
 - [Tokenizer common tail](tokenizer-common-tail.md)：四端最小消费者产物分别缩小 5,419、1,204、335、4,360 字节；两轮 2,400 个 parser 进程的对照验证通过既定退步门槛。这是实测的发布体积改进，不是所有查询的速度优势。
+
+## 0.3.3 · Built-in count and Unicode category dispatch
+
+- 公开发布：2026-12-28 10:43:41（北京时间），HTTP 200；匿名注册表确认 latest_version=0.3.3，未撤回。源码 [6e4f769](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/6e4f769f430f8dec44132e98d2622825195039ae)，[PR #11](https://github.com/midasilagan45-cyber/moon_jsonpath/pull/11) 八项通过，[主分支 CI #125](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52211286030) 四端通过。
+- 注册表压缩包 1,518,318 字节，SHA-256 `172d267cb61fb6253ea8858be5592d8c70501b8eef2b1cd944d0f69bedf8ebb9`；匿名下载后全部 320 个文件与发布包逐字节一致。
+- 完整本地验收 35/35 步；常规各 261/261，公开 [Full Conformance #7](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52211400254) 四端各 4688/4688（包含固定 CTS 753/753），CLI247、JSONL148、lexer55、numeric630、output50、I/O168 均通过。
+- 无凭据环境独立安装并严格 check/run 四后端，全部输出 COUNT_033_CONSUMER_SMOKE_OK；匿名 Native 安装与预编译 moonx 0.3.3 实际查询均返回 `[{"path":"$[1]['message']","value":"failed"}]`。
+- 内置 count 在受限纯查询上复用实际基数求值，保持可观察回调和运行时类型契约；非 JS 后端的 Unicode 类别名字采用精确查表。真实独立对照中 23/32 中位数领先，保留未领先项：[完整结果与复现包](count-category-optimization.md)。
