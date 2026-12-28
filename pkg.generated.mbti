@@ -66,6 +66,7 @@ pub struct FuncSpec {
   param_types : Array[FuncType]
   return_type : FuncType
   invoke : (Array[FuncValue]) -> FuncValue
+  // private fields
 }
 
 #derive(Eq, @debug.Debug)

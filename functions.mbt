@@ -23,6 +23,8 @@ pub struct FuncSpec {
   param_types : Array[FuncType]
   return_type : FuncType
   invoke : (Array[FuncValue]) -> FuncValue
+  // Immutable identity of the actual default implementation, not its name.
+  priv standard_count : Bool
 }
 
 ///|
@@ -116,13 +118,18 @@ pub fn FuncRegistry::default() -> FuncRegistry {
     }
   })
   // RFC 9535 §2.4.5: count(NodesType) -> ValueType
-  reg.register("count", [FuncType::NodesType], FuncType::ValueType, fn(args) {
-    match args[0] {
-      FuncValue::Nodes(nodes) =>
-        FuncValue::Value(Some(Json::number(nodes.length().to_double())))
-      _ => FuncValue::Value(None)
-    }
-  })
+  reg.funcs["count"] = {
+    param_types: [FuncType::NodesType],
+    return_type: FuncType::ValueType,
+    invoke: fn(args) {
+      match args[0] {
+        FuncValue::Nodes(nodes) =>
+          FuncValue::Value(Some(Json::number(nodes.length().to_double())))
+        _ => FuncValue::Value(None)
+      }
+    },
+    standard_count: true,
+  }
   // RFC 9535 §2.4.6: match(ValueType, ValueType) -> LogicalType (full I-Regexp match)
   reg.register(
     "match",
@@ -189,7 +196,12 @@ pub fn FuncRegistry::register(
   return_type : FuncType,
   invoke : (Array[FuncValue]) -> FuncValue,
 ) -> Unit {
-  self.funcs[name] = { param_types, return_type, invoke, }
+  self.funcs[name] = {
+    param_types,
+    return_type,
+    invoke,
+    standard_count: false,
+  }
 }
 
 ///|

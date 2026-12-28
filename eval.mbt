@@ -590,6 +590,9 @@ fn eval_function_call(
   if spec.param_types.length() != args.length() {
     return FuncValue::Value(None)
   }
+  if try_stock_count(spec, args, root, current) is Some(result) {
+    return result
+  }
   let evaluated : Array[FuncValue] = []
   for i = 0; i < args.length(); i = i + 1 {
     // Registry metadata may be supplied by a different host than the

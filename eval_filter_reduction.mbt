@@ -1,5 +1,12 @@
 ///|
-fn reduced_query_result(expected : FuncType, value : Json?) -> FuncValue {
+fn reduced_query_result(
+  expected : FuncType,
+  value : Json?,
+  stock_count : Bool,
+) -> FuncValue {
+  if stock_count {
+    return count_result(if value is Some(_) { 1 } else { 0 })
+  }
   match expected {
     FuncType::LogicalType => FuncValue::Logical(value is Some(_))
     FuncType::ValueType => FuncValue::Value(value)
@@ -18,8 +25,9 @@ fn try_reduce_filter_query(
   root : Json,
   current : Json,
   expected : FuncType,
+  stock_count~ : Bool = false,
 ) -> FuncValue? {
-  if expected is FuncType::NodesType {
+  if expected is FuncType::NodesType && !stock_count {
     return None
   }
   let base = if fq.relative { current } else { root }
@@ -35,13 +43,26 @@ fn try_reduce_filter_query(
               Some(found) => value = found
               None =>
                 // No later selector (even a filter) has an input to visit.
-                return Some(reduced_query_result(expected, None))
+                return Some(reduced_query_result(expected, None, stock_count))
             }
             continue
           }
+          Selector::Wildcard if stock_count && i + 1 == fq.segments.length() =>
+            return Some(
+              count_result(
+                match value {
+                  Json::Array(a) => a.length()
+                  Json::Object(o) => o.length()
+                  _ => 0
+                },
+              ),
+            )
           _ => ()
         }
       _ => ()
+    }
+    if stock_count {
+      return None
     }
     // A filter can execute callbacks on later matches or mutate subsequent
     // inputs. Retain the full breadth-by-segment evaluator whenever there's
@@ -67,8 +88,42 @@ fn try_reduce_filter_query(
       stream.next() is Some(_) {
       return Some(FuncValue::Value(None))
     }
-    return Some(reduced_query_result(expected, first))
+    return Some(reduced_query_result(expected, first, stock_count))
   }
   // Includes the zero-segment relative/absolute root, even JSON null.
-  Some(reduced_query_result(expected, Some(value)))
+  Some(reduced_query_result(expected, Some(value), stock_count))
+}
+
+///|
+fn count_result(n : Int32) -> FuncValue {
+  FuncValue::Value(Some(Json::number(n.to_double())))
+}
+
+///|
+// The actual immutable built-in spec alone may observe cardinality instead
+// of a Nodes result. Reuse the same callback-free singular prefix scanner.
+fn try_stock_count(
+  spec : FuncSpec,
+  args : Array[FunctionArg],
+  root : Json,
+  current : Json,
+) -> FuncValue? {
+  if !spec.standard_count ||
+    spec.return_type != FuncType::ValueType ||
+    spec.param_types.length() != 1 ||
+    spec.param_types[0] != FuncType::NodesType ||
+    args.length() != 1 {
+    return None
+  }
+  match args[0] {
+    FunctionArg::FilterQuery(fq) =>
+      try_reduce_filter_query(
+        fq,
+        root,
+        current,
+        FuncType::NodesType,
+        stock_count=true,
+      )
+    _ => None
+  }
 }
