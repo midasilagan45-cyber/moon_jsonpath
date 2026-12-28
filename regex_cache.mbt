@@ -256,3 +256,59 @@ fn RegexCache::compiled_for(
   }
   compiled
 }
+
+///|
+// A short, unescaped sequence of RFC 9485 NormalChar, optionally followed
+// by a single dot-star. Check the whole prefix before rejecting any input:
+// e.g. the later branch of "foo|bar" can still match "bar". Non-scalar
+// pattern text is left to the ordinary parser, as are all other shapes.
+fn literal_full_match(pattern : String, text : String) -> Bool? {
+  if pattern.length() > 64 {
+    return None
+  }
+  let n = pattern.length()
+  let tail = n >= 2 &&
+    pattern[n - 2].to_int() == '.'.to_int() &&
+    pattern[n - 1].to_int() == '*'.to_int()
+  let end = if tail { n - 2 } else { n }
+  let mut matches = if tail {
+    text.length() >= end
+  } else {
+    text.length() == end
+  }
+  for i in 0..<end {
+    let unit = pattern[i]
+    let c = unit.to_int()
+    // A surrogate is literal only as part of a valid pair.
+    if unit.is_leading_surrogate() {
+      if i + 1 >= end || !pattern[i + 1].is_trailing_surrogate() {
+        return None
+      }
+    } else if unit.is_trailing_surrogate() {
+      if i == 0 || !pattern[i - 1].is_leading_surrogate() {
+        return None
+      }
+    } else {
+      match c {
+        // ( ) * + . ? [ \ ] { | }
+        40 | 41 | 42 | 43 | 46 | 63 | 91 | 92 | 93 | 123 | 124 | 125 =>
+          return None
+        _ => ()
+      }
+    }
+    if matches && text[i] != unit {
+      matches = false
+    }
+  }
+  if !matches || !tail {
+    return Some(matches)
+  }
+  // Only the suffix is consumed by dots. CR/LF in the literal are legal.
+  for i in end..<text.length() {
+    let unit = text[i].to_int()
+    if unit == 10 || unit == 13 {
+      return Some(false)
+    }
+  }
+  Some(true)
+}

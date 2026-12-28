@@ -195,6 +195,18 @@ let letters = re.full_match("हिन्दी") // false: vowel signs are mark
 
 支付场景在四端直接传字符串时均落后。循环处理日志时，建议在循环外调用 `prepare_values(path)`，每份文档只调用 `eval_values(doc)`。24 项中 6 项有同版对照波动超过 10%。[完整数据和限制](docs/scenario-timings.md)逐项标出。运行 `python3 tools/report_scenarios.py` 可离线重算，Linux 或 WSL2 用 `python3 tools/bench_scenarios.py --target all --out ../scenario-run` 重新计时。
 
+### 支付查询的第一轮优化
+
+标准 `match` 对短字面量和最后带一个 `.*` 的字面量直接核对整串，其他模式交给 I-Regexp 引擎。再次测试三份支付记录，逐份调用 `query_values` 相对 `86ce61f` 的配对耗时比为 1.63–2.00×。该轮对 MoonJSON 的四项直接查询都未达到稳定领先门槛。Native 的 `mi_malloc` 外部请求从每批 823 次减少到 404 次。[四端结果、未提升项和计数边界](docs/payment-match.md)
+
+第一条命令离线重算这一轮的原始结果，后两条用当前提交重新计时。
+
+```sh
+python3 tools/report_scenarios.py --payment-study
+python3 tools/bench_scenarios.py --git-control --payments --target all --out ../payments
+python3 tools/report_scenarios.py --run ../payments
+```
+
 ### 主线 JS 已编译查询
 
 提取公开锁文件和 OpenAPI 中被查询的字段。三个实现都使用相同的字段投影和 SDK，核对输出后再计时。下表为四轮配对耗时比的范围，取对照耗时除以本次主线候选耗时，大于 1 表示本库更快。比较对象为改动前的 `9e67a23` 和 MoonJSON 0.8.0。此项优化尚未进入 Mooncakes 0.3.3。
