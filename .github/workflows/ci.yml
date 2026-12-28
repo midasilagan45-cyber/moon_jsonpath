@@ -40,6 +40,8 @@ jobs:
           test_log="$RUNNER_TEMP/moon-test-${{ matrix.target }}.log"
           moon test --target ${{ matrix.target }} --deny-warn --frozen -j 1 2>&1 | tee "$test_log"
           python3 tools/check_ci_test_log.py --target "${{ matrix.target }}" "$test_log"
+      - name: Run documented CLI examples
+        run: python3 tools/check_examples.py --target "${{ matrix.target }}"
       - name: Acceptance report validation controls
         if: matrix.target == 'js'
         run: |

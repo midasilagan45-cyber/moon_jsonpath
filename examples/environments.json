@@ -1,0 +1,18 @@
+{
+  "prod": {
+    "services": [
+      {"endpoints": [{"url": "https://api.example", "tls": true}]},
+      {"endpoints": [{"url": "http://old.example", "tls": false}]}
+    ]
+  },
+  "test": {
+    "edge": {
+      "endpoints": [
+        {"url": "http://unknown.example"},
+        {"url": "http://null.example", "tls": null},
+        {"url": "http://text.example", "tls": "false"},
+        {"url": "http://test.example", "tls": false}
+      ]
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "categories": [
+    {"id": "office", "children": [{"id": "paper"}, {"id": "pens"}]},
+    {"id": "studio", "children": [{"id": "tools"}]}
+  ],
+  "products": [
+    {"name": "素描本", "category": "paper", "price": 39.5, "stock": 4},
+    {"name": "钢笔", "category": "pens", "price": 100, "stock": 1},
+    {"name": "橡皮", "category": "tools", "price": 5, "stock": 0},
+    {"name": "素描本", "category": "paper", "price": 59, "stock": 2},
+    {"name": "墨水", "category": "pens", "price": 25}
+  ]
+}

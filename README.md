@@ -13,6 +13,8 @@ A MoonBit JSONPath library using the standard `Json` type, with a standalone I-R
 
 ## 快速开始 / Quick start
 
+**从一个实际问题开始**　[筛选有库存的商品、从 JSONL 追踪支付错误、定位多层配置里关闭 TLS 的接口](docs/worked-examples.md)。三组示例包含输入文件、可复制的命令、精确输出和四端检查脚本。
+
 **一条命令试用**：无需克隆仓库、无需 Mooncakes 账号；安装 [MoonBit SDK](https://www.moonbitlang.com/download/) 后运行下面的已核验 0.3.3 预编译命令行。库安装和 Native CLI 安装亦已核验（见下方）。实测 SDK 为 `moonc v1.0.0-rc3+59b6157b9`、`moon 0.1.20261218`（Linux）。
 
 ```sh
