@@ -8,7 +8,7 @@
 | §2 RFC 9535 名称、通配、索引、切片、递归和过滤 | 已覆盖。[固定 CTS](tools/make_cts_tests.py) 753 项，另有独立生成测试 | 通过有限语料不能证明所有边界安全 | 逐条比较新版本的值、位置和非法查询拒绝，保留最小反例 |
 | §2 值、节点、规范化路径、首值、存在性 | 已实现。[公开接口](pkg.generated.mbti)区分空结果与 JSON null | [MoonJSON 0.8.0](https://mooncakes.io/docs/moonbitstack/moonjson@0.8.0/path) 也提供 `Path::select_located` | 用同名商品展示两个独立路径，核对重复顺序、转义和可回查性 |
 | §2 五个标准函数和强类型扩展 | 已实现。[注册表](functions.mbt)和[运行期类型测试](runtime_registry_value_type_test.mbt) | 宿主回调可改变公开数组，纯标准测试不覆盖 | 回调截短时检查直接与深层求值、调用次序和剩余选择器 |
-| §2、§3 独立 RFC 9485 子包、Unicode 和 Thompson NFA | [子包](iregexp/)可独立导入。量词上限 1,000，展开状态上限 200,000 | 使用者需要知道整串匹配、子串搜索和资源限制的区别 | 用可直接运行的独立示例覆盖 Unicode，保留上限测试与宿主限额说明 |
+| §2、§3 独立 RFC 9485 子包、Unicode 和 Thompson NFA | [子包](iregexp/)可独立导入。量词上限 1,000，展开状态上限 200,000 | 使用者需要知道整串匹配、子串搜索和资源限制的区别 | [子包示例](examples/iregexp/main.mbt)覆盖 Unicode。继续复测资源上限与错误路径 |
 | §2 商品筛选 | [商品目录](examples/catalog.json)含多级分类，根数组中两件同名商品命中 | 项目书查询只访问根 products | 并列演示值与位置，嵌套数组另用递归查询 |
 | §2 支付日志 | [JSONL](examples/payment-traces.jsonl)每行一请求，按行命中 1、0、2 个 span | 真实 CLI 保留行号和空结果 | 以原始输出展示行号、错误码和整串匹配 |
 | §2 配置审计 | [配置](examples/environments.json)返回两个显式关闭 TLS 的节点 | 只查布尔值 false，不能据此判断网络连接 | 保留缺失、字符串和 null 对照，显示完整路径 |
@@ -18,7 +18,7 @@
 | §4 JS、Wasm、Wasm-GC、Native 全量及 CI | [常规矩阵](.github/workflows/ci.yml)每次推送与 PR 执行。[扩展矩阵](.github/workflows/full-conformance.yml)单独运行 | 数量门槛需要跟随新增测试调整 | 保存每端测试数、完整日志和提交链接 |
 | §4 CLI、JSONL、Unicode、长数字、输出故障 | [验收脚本](tools/verify_acceptance.py)和[场景测试](tools/check_examples.py)可复跑 | Wasm-GC 只接收内联输入，另三端实测文件和标准输入 | 单独列出各端覆盖和进程退出结果 |
 | §4 Mooncakes 匿名消费、许可证和复现 | [已发布 0.3.3](docs/registry-release.md)，[Apache-2.0](LICENSE)与[第三方声明](NOTICE) | 注册表包与 Git 主线可能不同 | 分别核对匿名安装、源码和 CI，禁止混用版本证据 |
-| §4、§5 文档、示例和公开仓库 | [三场景命令](docs/worked-examples.md)、[源码](https://github.com/midasilagan45-cyber/moon_jsonpath)和[浏览器入口](https://midasilagan45-cyber.github.io/moon_jsonpath/)已提供 | 首次使用需在多份文档间切换 | 让读者从一条命令或一个页面体验三个场景 |
+| §4、§5 文档、示例和公开仓库 | [三场景命令](docs/worked-examples.md)、[源码](https://github.com/midasilagan45-cyber/moon_jsonpath)和[浏览器入口](https://midasilagan45-cyber.github.io/moon_jsonpath/)已提供 | 首次使用需在多份文档间切换 | [一条命令](docs/worked-examples.md)已可体验三个场景。浏览器入口需同步 |
 
 ## 规则与边界
 

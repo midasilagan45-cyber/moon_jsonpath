@@ -13,7 +13,7 @@ import shutil
 import subprocess
 import tempfile
 from dataclasses import dataclass
-from json_value_equal import json_value_equal
+from json_value_equal import json_value_equal, read_json
 
 CHUNK = 65536
 TARGETS = ("js", "native", "wasm")
@@ -124,19 +124,6 @@ def validate_cases(cases):
     encoded = json.dumps(manifest, ensure_ascii=True, sort_keys=True, separators=(",", ":")).encode()
     if hashlib.sha256(encoded).hexdigest() != FIXTURE_MANIFEST_SHA256:
         raise ValueError("fixed fixture or independent oracle manifest changed")
-
-
-def unique_object(pairs):
-    result = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError(f"duplicate JSON member: {key}")
-        result[key] = value
-    return result
-
-
-def read_json(raw):
-    return json.loads(raw, object_pairs_hook=unique_object)
 
 
 def same_diagnostic(detail, case):

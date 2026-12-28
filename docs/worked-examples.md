@@ -2,6 +2,22 @@
 
 下列输入都是合成数据。装好 [MoonBit SDK](https://www.moonbitlang.com/download/) 和 Native 编译工具后，在仓库根目录用 Bash 运行。也可以把每条命令开头的 `moon run --target native --frozen cmd/query --` 换成 `moonx midasilagan45-cyber/jsonpath/cmd/query@0.3.3`。
 
+## 一条命令核对完整输出
+
+在仓库根目录运行。默认 JS 需要 [MoonBit SDK](https://www.moonbitlang.com/download/)、Node.js 和 Python 3.10+。
+
+```sh
+python3 tools/check_examples.py --demo
+```
+
+脚本编译 release 版 `cmd/query`，逐个执行下方查询，再运行独立使用正则子包的 [MoonBit 程序](../examples/iregexp/main.mbt)。每条结果都来自子进程。脚本核对退出码、输出通道、顺序、行号、路径和值。下面三节也可以单独运行。
+
+1. 先看两个相同的商品名，再看各自的数组下标。
+2. 找出支付链路中第二个请求为何没有命中。对照最后的整串匹配和子串搜索。
+3. 在环境配置中找出两个关闭 TLS 的位置，确认字符串 `"false"` 没有出现在结果里。
+
+若要从标准输出直接取得原始 JSON 或 JSONL，请使用下方的 `cmd/query` 命令。演示脚本会额外打印说明文字。
+
 ## 1. 两件商品同名，怎么确定各自的位置？
 
 [商品目录](../examples/catalog.json)有多级分类，商品放在根对象的 `products` 数组中。选出单价低于 100 且有库存的商品，排除恰好 100、零库存和缺少库存字段的记录。
@@ -51,6 +67,23 @@ moon run --target native --frozen cmd/query -- \
 ```
 
 字段缺失、`null` 和字符串 `"false"` 均不会命中。只需地址时可在表达式末尾添加 `.url`。查询只读取配置，无法验证实际连接的加密状态。
+
+## 只用 I-Regexp
+
+```sh
+moon run --frozen examples/iregexp
+```
+
+[包声明](../examples/iregexp/moon.pkg)除标准库的退出码支持外，只导入 `iregexp`。这个例子将服务名后缀限制为一个或多个 Unicode 字母，编译一次 `pay-\p{L}+`，再对每个名字分别执行整串匹配和子串搜索。
+
+```text
+pay-api  full_match=true  search=true
+pay-支付  full_match=true  search=true
+repay-api  full_match=false  search=true
+pay-42  full_match=false  search=false
+```
+
+`repay-api` 包含 `pay-api`，但并非从 `pay-` 开始。上面的 JSONL 查询也使用整串匹配，模式 `pay-.*` 则允许数字后缀。库层的量词和 NFA 状态上限见[正则资源限制](iregexp-robustness.md)。
 
 ## 从代码复核
 

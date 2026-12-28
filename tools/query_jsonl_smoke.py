@@ -5,9 +5,9 @@ Reuses the old CLI suite's artifact builder/runner, not its JSON assertions.
 Checks physical lines, exact values/path duplication, error/prefix behavior,
 strict UTF-8, size boundary, and actual delivery before file/stdin EOF.
 """
-from json_value_equal import json_value_equal
+from json_value_equal import json_value_equal, read_json
 from pathlib import Path
-import argparse, json, os, random, select, subprocess, tempfile, time
+import argparse, os, random, select, subprocess, tempfile, time
 from query_cli_smoke import Suite, TARGETS, LIMIT, ROOT, q, check
 
 
@@ -19,7 +19,7 @@ def parse_lines(text):
     if not text:
         return []
     check(text.endswith("\n"), "truncated final output line")
-    return [json.loads(line) for line in text[:-1].split("\n")]
+    return [read_json(line) for line in text[:-1].split("\n")]
 
 
 class BatchSuite(Suite):
@@ -82,7 +82,7 @@ class BatchSuite(Suite):
                 check(bool(chunk),"process closed before a complete record")
                 pending+=chunk
             got,pending=pending.split(b"\n",1)
-            check(json_value_equal(json.loads(got),expected),f"bad live result {got[:200]!r}")
+            check(json_value_equal(read_json(got),expected),f"bad live result {got[:200]!r}")
         try:
             # Do not close stdin or send the second row until the first arrives.
             p.stdin.write(q({"message":"first 🙂"}).encode()+b"\n");p.stdin.flush()
