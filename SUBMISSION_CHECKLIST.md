@@ -10,7 +10,7 @@
 2. 在完整克隆中运行 `python3 tools/compare_releases.py --replay`。只需 Python 3.10+，可重算已保存的四端发行包输出。核对从 0 开始的 [CTS 编号 543](docs/release-comparison.md#八个差异)，观察字面量 `^` 对匹配结果的影响。
 3. 在已准备好 MoonBit SDK、Node 和 Python 的环境中运行 `python3 tools/check_examples.py --demo`，现场验证三条查询及可独立使用的 I-Regexp。初次安装或编译时间取决于环境。
 
-运行 `python3 tools/report_scenarios.py --walk-study` 可离线复核[三场景与独立 OpenAPI 的 24 + 16 项记录](docs/descendant-filter.md)。查看 `direct-payments` 和 `direct-endpoints` 的两轮配对耗时比与胜组数。完整克隆可追加 `--check-source HEAD` 核对本次构建的源码。若已更新版本，请使用本次源码对应的 Git 提交。
+运行 `python3 tools/report_scenarios.py --prepared-study`，可离线复核[三场景、独立 OpenAPI 和单次准备的 24 + 16 + 12 项记录](docs/prepared-field.md)。查看 `direct-payments`、`prepared-payments` 和 `first-payments`，比较每份文档直接查、预先编译后复用、每份文档重新编译三种调用的代价。完整克隆可追加 `--check-source HEAD` 核对本次构建的源码。后续源码变化时请用相应提交。
 
 [实际构建两个发行包](docs/release-comparison.md#从公开包重新执行)、[真实数据性能实验](docs/js-conjunction.md)与[三场景四端性能复核](docs/scenario-timings.md)可以单独运行。使用 `python3 tools/report_scenarios.py` 可从本地原始记录重算 24 项结果。加上 `--payment-study` 重算[短正则版本](docs/payment-match.md)的 24 项对照。
 
@@ -66,7 +66,7 @@ python3 tools/consumer_workflows.py --library . --workdir /tmp/jsonpath-audit-co
 - [ ] 提交参赛信息、公开仓库地址及项目说明；确认资格审核结果。
 - [ ] 用报名时相同的 GitHub 账号注册并登录 [MoonBit365](https://seekmoon.moonbitlang.com/)。
 - [ ] 加入赛事官方交流群，将群昵称改为本人 GitHub ID。
-- [ ] 核对赛事验收通知：已通过初审者此次无需另交表格，保持公开仓库开发；验收以 2026-12-31 23:59 的仓库快照为依据，2027 年 1 月第一周开展。确认最终审核结果。
+- [ ] 核对赛事验收通知。按收到的十二月赛通知转述，已通过初审者无需另交表格，保持公开仓库开发。计划以北京时间 2026-12-31 23:59 的仓库快照验收，2027 年 1 月第一周开展。[官网](https://moonbitlang.github.io/Hackathon2026/)未列具体验收时刻，以主办方最新通知为准。
 
 本期项目支持为初审通过后的 300 元等值 MoonBit365 Token，以及完成开发并通过验收后的 500 元现金。季度、半年度、年度评选另行进行；奖励是否发放以及具体日程以赛事通知为准。
 

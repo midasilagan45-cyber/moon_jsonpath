@@ -76,3 +76,9 @@ bash tools/build_browser_demo.sh
 - [PR #21](https://github.com/midasilagan45-cyber/moon_jsonpath/pull/21) 合入 `f1441bb`。[主线 CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52311731102)、[完整合规](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52311840519) 和 [Pages](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52311911642) 通过，部署时核对 14 份静态文件与四种宽度的页面操作。
 - 运行 `python3 tools/report_scenarios.py --walk-study` 重算[三场景与另四条 OpenAPI 查询](docs/descendant-filter.md)。直接支付与直接配置四端均领先。三场景中本库 24 项均达领先门槛，合计赢得 479/480 组。本次源码实验没有更新 Mooncakes 0.3.3。
 - 继续检查预编译查询的支付开销与显式注册表覆盖，保留索引和逻辑或作独立对照。
+
+## 2026-12-28 23:07 UTC+8 · 复用支付与递归查询
+
+- [PR #22](https://github.com/midasilagan45-cyber/moon_jsonpath/pull/22) 已合入 `3cbf8d6`，主分支 CI、完整合规与 Pages 部署通过。Windows 核验新旧各 90 份文件，线上 14 份资源与本地一致。
+- 本轮[三组对照](docs/prepared-field.md)随库保存。项目三场景支付直接 80/80、复用 80/80 组快于 MoonJSON。独立 OpenAPI 复用 16 项领先。重新准备后只查一次仍有 4 项未决。复算命令为 `python3 tools/report_scenarios.py --prepared-study`，在对应版本的完整克隆中追加 `--check-source HEAD` 核对源码。
+- 已发布版仍为 0.3.3。下一步按项目书 §2 保留 JSONL 逐行结果，同时让 CLI 可直接打印匹配的错误记录。对照独立 OpenAPI 的直接索引与逻辑或，用原始记录判断是否值得改动。

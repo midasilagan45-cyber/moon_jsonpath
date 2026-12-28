@@ -10,6 +10,12 @@ fn compare_field_query(path : String, doc : Json) -> Unit raise Error {
     error => Err(error)
   }
   assert_eq(actual, expected, msg=path)
+  let prepared : Result[Array[Json], JsonPathError] = Ok(
+    prepare_values(path).eval_values(doc),
+  ) catch {
+    error => Err(error)
+  }
+  assert_eq(prepared, expected, msg=path)
 }
 
 ///|

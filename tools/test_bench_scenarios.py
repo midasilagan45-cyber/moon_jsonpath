@@ -123,10 +123,11 @@ class ScenarioTests(unittest.TestCase):
         self.assertIn("js | direct-payments | 1.695–1.856 | 10 / 10 | 1.005 / 1.068 | 5 / 8", text.getvalue())
 
     def test_git_control_option_resolves_only_pinned_commits(self):
-        from bench_scenarios import FIELD_FILTER, REVISION, SHORT_MATCH, main
+        from bench_scenarios import DESCENDANT, FIELD_FILTER, REVISION, SHORT_MATCH, main
         for args, expected in ((["--git-control"], REVISION),
                                (["--git-control", "930de15"], SHORT_MATCH),
-                               (["--git-control", "f1441bb"], FIELD_FILTER)):
+                               (["--git-control", "f1441bb"], FIELD_FILTER),
+                               (["--git-control", "3cbf8d6"], DESCENDANT)):
             with tempfile.TemporaryDirectory() as tmp:
                 root = Path(tmp) / "run"
                 with (patch("sys.argv", ["bench", *args, "--out", str(root)]),
@@ -248,5 +249,68 @@ class ScenarioTests(unittest.TestCase):
                 for left, right in ((a, b), (b, a)):
                     for key in ("stable", "counts", "reps", "fixture"):
                         (root / "environment.json").write_text(json.dumps({**left, key: right[key]}))
+                        with self.assertRaisesRegex(ValueError, "Unexpected OpenAPI"):
+                            openapi_results(root)
+
+    def test_prepared_study_distinguishes_reuse_and_single_use(self):
+        from bench_scenarios import DESCENDANT
+        from report_scenarios import prepared_study
+        primary, extra, first, allocations = prepared_study()
+        self.assertEqual([len(table) for _, table in (primary, extra, first)], [24, 16, 12])
+        self.assertEqual(allocations, [(71, 2388), (14, 384)])
+        self.assertEqual(first[0], extra[0])
+        self.assertTrue(all(row["control"] == DESCENDANT for row in primary[1] + extra[1] + first[1]))
+        self.assertTrue(all(row["case"].startswith("prepared-") for row in extra[1]))
+        self.assertEqual({r["case"] for r in first[1]}, {"first-payments", "first-catalog", "first-endpoints"})
+        self.assertEqual(sum(row["verdict"] == "Git" for row in first[1]), 8)
+        for case in ("direct-payments", "prepared-payments", "direct-endpoints"):
+            rows = [row for row in primary[1] if row["case"] == case]
+            self.assertEqual(len(rows), 4)
+            self.assertTrue(all(row["verdict"] == "Git" for row in rows))
+
+    def test_single_use_replay_rejects_mixed_inputs_and_log_changes(self):
+        import zipfile
+        from report_scenarios import PREPARED_STUDY, first_results, main
+        with zipfile.ZipFile(PREPARED_STUDY) as kit, tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            manifest = json.loads(kit.read("first/environment.json"))
+            manifest["targets"] = ["wasm"]
+            path = root / "environment.json"
+            (root / "wasm").mkdir()
+            for name in ("fixture.mbt", "wasm/raw.jsonl", "wasm/summary.jsonl"):
+                (root / name).write_bytes(kit.read("first/" + name))
+            path.write_text(json.dumps(manifest))
+            with patch("sys.argv", ["report", "--run", str(root)]), redirect_stdout(io.StringIO()) as text:
+                main()
+                self.assertIn("first-payments", text.getvalue())
+                self.assertNotIn("direct-payments", text.getvalue())
+            for key, changed in (("workload", "direct"), ("script", "0" * 64), ("reps", REPS["prepared"]),
+                                 ("counts", {"direct-payments": 0}), ("stable", "a" * 40), ("targets", [])):
+                path.write_text(json.dumps({**manifest, key: changed}))
+                with self.assertRaisesRegex(ValueError, "Unexpected single-use"):
+                    first_results(root)
+            path.write_text(json.dumps(manifest))
+            log = root / "wasm/summary.jsonl"
+            log.write_bytes(log.read_bytes().replace(b"{", b"{ ", 1))
+            with self.assertRaisesRegex(ValueError, "log hashes"):
+                first_results(root)
+
+    def test_prepared_openapi_rejects_direct_fixture(self):
+        import zipfile
+        from report_scenarios import PREPARED_STUDY, WALK_STUDY, openapi_results
+        with zipfile.ZipFile(PREPARED_STUDY) as a, zipfile.ZipFile(WALK_STUDY) as b:
+            prepared, direct = [json.loads(z.read("openapi/environment.json")) for z in (a, b)]
+            self.assertEqual(prepared["counts"], direct["counts"])
+            self.assertEqual(prepared["reps"], direct["reps"])
+            with tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                for digest in (None, direct["script"], "0" * 64):
+                    changed = {**prepared, "script": digest}
+                    (root / "environment.json").write_text(json.dumps(changed))
+                    with self.assertRaisesRegex(ValueError, "Unexpected OpenAPI"):
+                        openapi_results(root)
+                for src, other in ((direct, prepared), (prepared, direct)):
+                    for key in ("stable", "fixture"):
+                        (root / "environment.json").write_text(json.dumps({**src, key: other[key]}))
                         with self.assertRaisesRegex(ValueError, "Unexpected OpenAPI"):
                             openapi_results(root)

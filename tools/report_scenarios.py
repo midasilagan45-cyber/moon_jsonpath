@@ -13,7 +13,7 @@ import zipfile
 
 from bench_filters import sha, summary, verify_saved
 from bench_inputs import INPUTS
-from bench_scenarios import (FIELD_FILTER, GIT_CONTROLS, REPS, REVISION, SHORT_MATCH, TARGETS, fixture,
+from bench_scenarios import (DESCENDANT, FIELD_FILTER, GIT_CONTROLS, REPS, REVISION, SHORT_MATCH, TARGETS, fixture,
                              locked_packages, payment_counts, scenarios)
 from bench_support import OWN, PEER, ROOT, dependency
 
@@ -27,6 +27,12 @@ FIELD_SHA256 = "2c4258c40a77f3b0a8bcd25ac06ae13e5442a94f4f2c5bfa3645fc49bf848dff
 
 WALK_STUDY = ROOT / "docs" / "descendant-filter-evidence.zip"
 WALK_SHA256 = "cf32b2060827f24fd419654f9ece36c4d7df5b4b712fb0cc6558c234b16cff80"
+
+PREPARED_STUDY = ROOT / "docs" / "prepared-field-evidence.zip"
+PREPARED_SHA256 = "88d9a26778a5a6977e60ac283c1b06b8d166231cc8e1f65d3fa20e52a5a1a80d"
+PREPARED_OPENAPI_SCRIPT = "bb5ae8b8ea218fcd218f5467c47addea9f20b24ad3f95f7f9294daba20111d7f"
+FIRST_WORKLOAD = "prepare-then-evaluate-once"
+FIRST_SCRIPT = "304186c937387fea60a35fe4507fabc13186c3eb75384d613b483f26a1a56b4f"
 
 
 def compare(rows, a, b):
@@ -135,16 +141,20 @@ def openapi_results(folder):
     reps = {"read": 100, "either": 100, "index": 7500}
     if control == SHORT_MATCH:
         fixture_hash = "aef48f1da3069c465c704fdaa016eef3898294c7261e9d27e4b68bed050603c2"
-    elif control == FIELD_FILTER:
+    elif control in (FIELD_FILTER, DESCENDANT):
         counts = {"walk": 128, **counts}
         reps = {"walk": 100, **reps}
         fixture_hash = "71c50c5ec95db869ef09e94fb3fc6e6ae3a339e803d28a91bceea38685c7a907"
+        if control == DESCENDANT:
+            # Identical projection, prepared adapter. It has a distinct fixture flag.
+            fixture_hash = "4d5f24014e0a041ca260145cf8d70477f1e1decd21e3ed0553d9dcb06938d2a5"
     else:
         raise ValueError("Unexpected OpenAPI study")
     targets = info["targets"]
     packages = {k: list(v) for k, v in locked_packages(True).items()}
     if (info["status"] != "complete" or info["counts"] != counts or info["reps"] != reps
             or not targets or targets != [t for t in TARGETS if t in targets]
+            or (control == DESCENDANT and info.get("script") != PREPARED_OPENAPI_SCRIPT)
             or info["input_sha256"] != INPUTS["openapi"][1] or info["packages"] != packages
             or info["fixture"] != fixture_hash or info["peer"] != dependency(PEER)):
         raise ValueError("Unexpected OpenAPI study")
@@ -156,7 +166,10 @@ def openapi_results(folder):
                 raise ValueError("Unexpected OpenAPI log hashes")
             raw = (dest / "raw.jsonl").read_text(encoding="utf-8")
             records = [json.loads(line) for line in raw.splitlines()]
-            results.append(case_result(records, target, case, control))
+            row = case_result(records, target, case, control)
+            if control == DESCENDANT:
+                row["case"] = "prepared-" + case
+            results.append(row)
     return info["candidate"], results
 
 
@@ -181,7 +194,7 @@ def filter_study(archive, digest, control, secondary_count, counters, case):
             if len(trials) != 3 or not trials[0] == trials[1] == trials[2]:
                 raise ValueError("Inconsistent allocation trials")
             n, requests, size = trials[0]
-            if (any(type(x) is not int or x <= 0 for x in trials[0]) or n != REPS["direct"]
+            if (any(type(x) is not int or x <= 0 for x in trials[0]) or n != REPS[case.split("-")[0]]
                     or requests > size or requests % n or size % n):
                 raise ValueError("Unexpected allocation counters")
             allocations.append((requests // n, size // n))
@@ -194,6 +207,45 @@ def field_study():
 
 def walk_study():
     return filter_study(WALK_STUDY, WALK_SHA256, FIELD_FILTER, 16, "allocations.json", "direct-endpoints")
+
+
+def first_results(folder):
+    """The smaller batch size is reused here, with a different adapter per library."""
+    info = json.loads((folder / "environment.json").read_text(encoding="utf-8"))
+    data, counts = fixture(scenarios())
+    targets = info["targets"]
+    packages = {k: list(v) for k, v in locked_packages(True).items()}
+    if (info["status"] != "complete" or info["workload"] != FIRST_WORKLOAD or info["stable"] != DESCENDANT
+            or info["script"] != FIRST_SCRIPT or info["peer"] != dependency(PEER) or info["packages"] != packages
+            or info["counts"] != counts["direct"] or info["reps"] != REPS["direct"]
+            or info["fixture"] != hashlib.sha256(data).hexdigest() or (folder / "fixture.mbt").read_bytes() != data
+            or not targets or targets != [t for t in TARGETS if t in targets]):
+        raise ValueError("Unexpected single-use study")
+    results = []
+    for target in targets:
+        dest = folder / target
+        cases = list(counts["direct"])
+        if verify_saved(dest, target, cases, counts["direct"], REPS["direct"]) != info["reports"][target]:
+            raise ValueError("Unexpected single-use log hashes")
+        raw = (dest / "raw.jsonl").read_text(encoding="utf-8")
+        records = [json.loads(line) for line in raw.splitlines()]
+        for case in cases:
+            row = case_result(records, target, case, DESCENDANT)
+            row["case"] = "first-" + case.removeprefix("direct-")
+            results.append(row)
+    return info["candidate"], results
+
+
+def prepared_study():
+    primary, secondary, allocations = filter_study(
+        PREPARED_STUDY, PREPARED_SHA256, DESCENDANT, 16, "allocations.json", "prepared-payments")
+    with zipfile.ZipFile(PREPARED_STUDY) as kit:
+        first = first_results(zipfile.Path(kit, "first/"))
+        if (first[0] != secondary[0] or len(first[1]) != 12
+                or hashlib.sha256(kit.read("probe/probe-prepared.py")).hexdigest() != PREPARED_OPENAPI_SCRIPT
+                or hashlib.sha256(kit.read("probe/first-prepared.py")).hexdigest() != FIRST_SCRIPT):
+            raise ValueError("Incomplete single-use study")
+    return primary, secondary, first, allocations
 
 
 def source_hashes(ref):
@@ -255,6 +307,8 @@ def check_source(archive, digest, control, candidate):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--prepared-study", action="store_true",
+                      help="Recompute repeated, independent and single-use queries with 3cbf8d6 as control")
     mode.add_argument("--walk-study", action="store_true",
                       help="Recompute the recursive member-filter study with f1441bb as control")
     mode.add_argument("--field-study", action="store_true",
@@ -266,24 +320,36 @@ def main():
                         help="Verify both Git snapshots against a study (use HEAD or a hexadecimal commit ID)")
     args = parser.parse_args()
     if args.check_source is not None:
-        if args.walk_study:
+        if args.prepared_study:
+            study = PREPARED_STUDY, PREPARED_SHA256, DESCENDANT
+        elif args.walk_study:
             study = WALK_STUDY, WALK_SHA256, FIELD_FILTER
         elif args.field_study:
             study = FIELD_STUDY, FIELD_SHA256, SHORT_MATCH
         elif args.payment_study:
             study = PAYMENT_STUDY, PAYMENT_SHA256, REVISION
         else:
-            parser.error("--check-source requires --payment-study, --field-study or --walk-study")
+            parser.error("--check-source requires a study archive")
         for ref, count in check_source(*study, args.check_source):
             print("Verified MoonBit build inputs", ref, count)
-    if args.field_study or args.walk_study:
-        primary, secondary, allocations = walk_study() if args.walk_study else field_study()
+    if args.field_study or args.walk_study or args.prepared_study:
+        if args.prepared_study:
+            primary, secondary, first, allocations = prepared_study()
+            unit = "batch of three documents, prepared payments"
+        elif args.walk_study:
+            primary, secondary, allocations = walk_study()
+            unit = "environment document, direct endpoints"
+        else:
+            primary, secondary, allocations = field_study()
+            unit = "batch of three documents, direct payments"
         control = primary[1][0]["control"]
         print("Local build snapshots of identical library sources. A/A control", control)
         display(*primary)
         print("\nKubernetes OpenAPI, independent workload")
         display(*secondary)
-        unit = "environment document, direct endpoints" if args.walk_study else "batch of three documents, direct payments"
+        if args.prepared_study:
+            print("\nPrepare and evaluate once per document, warm process")
+            display(*first)
         print("\nNative external mi_malloc per", unit)
         for name, (count, size) in zip((control[:7], "candidate"), allocations):
             print(name, count, "requests", size, "bytes")
@@ -292,7 +358,10 @@ def main():
         display(*payment_study())
     elif args.run:
         info = json.loads((args.run / "environment.json").read_text(encoding="utf-8"))
-        reader = openapi_results if "input_sha256" in info else evaluate
+        if info.get("workload") == FIRST_WORKLOAD:
+            reader = first_results
+        else:
+            reader = openapi_results if "input_sha256" in info else evaluate
         revision, results = reader(args.run)
         print("A/A control", info["stable"])
         display(revision, results)

@@ -948,7 +948,7 @@ pub fn query_values(
 ) -> Array[Json] raise JsonPathError {
   let p = Parser::new(tokenize(path), registry)
   if registry is None && p.field_filter() is Some(plan) {
-    return plan.values(root)
+    return plan.values(root, RegexCache::new())
   }
   // The compact parser only reads tokens and advances the cursor. Restart
   // from the very first token to keep general syntax and diagnostics intact.

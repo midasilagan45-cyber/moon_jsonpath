@@ -13,7 +13,7 @@ raw = pathlib.Path(sys.argv[1]).read_bytes()
 if hashlib.sha256(raw).hexdigest() != CTS_SHA256:
     sys.exit("Unrecognized CTS snapshot; use the revision in docs/validation.md")
 cases = json.loads(raw)["tests"]
-# Keep one test per CTS case. Check the direct value API and the full parser
+# Keep one test per CTS case. Check direct, prepared and general value APIs
 # against each other in addition to the upstream value/location expectation.
 blocks = ["""///|
 fn cts_invalid_selector(selector : String) -> Unit raise Error {
@@ -27,6 +27,11 @@ fn cts_invalid_selector(selector : String) -> Unit raise Error {
     None
   } catch { e => Some(e) }
   assert_eq(direct, expected, msg=selector)
+  let prepared : @jsonpath.JsonPathError? = try {
+    ignore(@jsonpath.prepare_values(selector))
+    None
+  } catch { e => Some(e) }
+  assert_eq(prepared, expected, msg=selector)
 }"""]
 def encode(val):
     # ASCII JSON on a MoonBit raw line; do not reinterpret quotes or Unicode.
@@ -45,6 +50,7 @@ for i, case in enumerate(cases):
                       '  let doc = @json.parse(raw_doc)',
                       '  let nodes = @jsonpath.query(selector, doc)',
                       '  assert_eq(@jsonpath.query_values(selector, doc), nodes.map(n => n.value), msg=selector)',
+                      '  assert_eq(@jsonpath.prepare_values(selector).eval_values(doc), nodes.map(n => n.value), msg=selector)',
                       '  let pair = Json::array([Json::array(nodes.map(n => n.value)), Json::array(nodes.map(n => Json::string(n.path.to_string())))])',
                       '  guard @json.parse(raw_options) is Json::Array(opts) else { fail("invalid options") }',
                       '  assert_true(opts.any(opt => pair.equal(opt)))'])

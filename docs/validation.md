@@ -12,9 +12,9 @@
 
 固定使用 [jsonpath-standard/jsonpath-compliance-test-suite，修订 9c3681e](https://github.com/jsonpath-standard/jsonpath-compliance-test-suite/tree/9c3681e0822c4ac3c806c5c9b07c3737bc7d82be)。这不是官方认证或获奖评分。每个有效用例同时比较**值序列和规范化路径序列**；有多种允许顺序时，仅接受一对配套的完整序列；每个无效选择器必须解析失败。输入文件由 SHA-256 钉住，不随上游 main 漂移；数据归属见 [NOTICE](../third_party/jsonpath-cts/NOTICE) 和 [BSD-2 许可](../third_party/jsonpath-cts/LICENSE)。
 
-主线上的[生成器](../tools/make_cts_tests.py)保留每项的上游期望，同时校验默认 `query_values`。合法查询对照完整节点的值序列，非法查询对照解析器的错误类别、位置和消息。额外断言不增加 CTS 用例数。
+主线上的[生成器](../tools/make_cts_tests.py)保留每项的上游期望，同时校验默认 `query_values` 和 `prepare_values`。合法查询对照完整节点的值序列，非法查询对照解析器的错误类别、位置和消息。额外断言不增加 CTS 用例数。
 
-另有[独立的差分测试](../field_filter_stress_wbtest.mbt)，固定种子生成 12,000 条普通字段过滤、12,000 条每次替换原文中一个 UTF-16 码元的变体和 12,000 条递归字段过滤查询。检查去重后的数量、紧凑解析识别与通用查询的结果或完整错误对象，四端使用同一份输入。
+另有[独立的差分测试](../field_filter_stress_wbtest.mbt)，固定种子生成 12,000 条普通字段过滤、12,000 条每次替换原文中一个 UTF-16 码元的变体和 12,000 条递归字段过滤查询。检查去重后的数量、紧凑解析识别，并将直接调用、预编译调用的结果或完整错误对象逐一与通用查询比较，四端使用同一份输入。
 
 | 同一 753 例标准测试 | 通过 | 失败 |
 |---|---:|---:|

@@ -1,6 +1,6 @@
 # Prepared value queries / 预编译值查询
 
-This additive API is intended for repeated value-only evaluation. Existing Query, path, node, first/exists, CLI and I-Regexp APIs are unchanged; callers need not migrate.
+Use `prepare_values` to apply one query to multiple documents when you only need values. For one document, call `query_values`. Use `query` to retain normalized paths.
 
 ## Usage
 
@@ -10,7 +10,7 @@ After preparing an expression once, evaluate it on multiple documents without re
     let first = program.eval_values(first_doc)
     let second = program.eval_values(second_doc)
 
-The returned Array is independent on each call. Its Json elements retain the normal alias semantics of the existing value API; this is not a deep-copy API. The document is read on every call; there is no result cache.
+Each call returns a new array and reads the current document. The elements can still refer to the same JSON objects as the input. No documents or results are cached.
 
 For explicit registry ownership (or custom extensions), provide a registry when preparing, and optionally an explicit runtime override:
 
@@ -27,11 +27,12 @@ The opaque PreparedValueQuery stores a private parsed AST or preclassified value
 - Deterministic name/index paths: iterative fixed-atom evaluation. Index conversion happens only during preparation, with checked exact Int32 bounds; out-of-range indices match no nodes.
 - Short Child name/index unions: at most 16 query segments; fixed choices and preclassified deterministic prefix/suffix, bounded recursive streaming into one result array, retaining order and repeated matches.
 - Short pure Child wildcard/slice: preclassified choices, original slice semantics using the current array length, current object iteration order. Zero step, negative bounds, missing values and actual JSON null are preserved.
-- Descendant, filtered, other long branching paths: use the existing Query.eval_values implementation with the retained or supplied registry. This includes existing callback barriers and error/typing behavior. No new external data or dependencies.
+- In the Git version, a default field filter under 64 tokens can reuse a compact plan and a bounded pattern cache. The input can include one descendant member immediately before the filter. The tests use a single field of the current item, comparisons with literals, and the standard `match` or `search` with a constant pattern. A conjunction keeps its original test order. The [study](prepared-field.md) records the cost of reuse and of preparing every document separately.
+- Other filtered queries, other descendant paths and long branching queries run through `Query.eval_values`. Preparing a field filter with any explicit registry uses this route too. Overriding the registry for one evaluation uses the validated general query, preserving callbacks and leaving the default plan and its private cache untouched.
 
-These plans optimize repeated query work rather than changing RFC semantics. There is no zero-allocation claim or arbitrary-input resource sandbox. The optimized recursion depth is bounded by query shape, not document depth. Preparation itself has a cost; for one-off queries use the existing query_values API unless the prepared interface is required.
+The field plan uses direct traversal for the first 16 container levels and an iterative cursor for the remaining subtree. The original parser still validates the entire query and checks function types before building the plan. These plans can allocate memory. Hosts that accept untrusted input should set their own resource limits.
 
-## Verification and performance evidence
+## Original pure Child study
 
 The candidate was checked on the complete fixed 753-case upstream RFC 9535 CTS with an independent adapter that also compares the new prepared values to existing compiled/direct/nodes values and confirms invalid selectors are rejected. Four target results matched the existing stable report byte-for-byte. Additional directed tests cover mutable registries and callback reentry, duplicate/null/alias behavior, Int32/Int64 index boundaries, 15/16/17 nested branches and same-input mutation (array length and object insertion order).
 

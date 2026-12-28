@@ -13,7 +13,7 @@ A zero-dependency MoonBit JSONPath engine with normalized paths, a JSON Lines CL
 
 [在线试用](https://midasilagan45-cyber.github.io/moon_jsonpath/) · [三组完整示例](docs/worked-examples.md) · [库接口](pkg.generated.mbti) · [CLI 选项](docs/query-cli.md) · [实测对照](#竞品与性能证据--comparative-evidence) · [验收清单](SUBMISSION_CHECKLIST.md)
 
-在[三组项目示例的四端实测](docs/descendant-filter.md)中，支付日志和配置审计的直接查询分别有 **79/80** 和 **80/80** 组快于 MoonJSON 0.8.0。结果限于本次 Git 源码、输入和本地环境。
+在[四端本地对照](docs/prepared-field.md)中，支付排障的直接查询有 **80/80** 组快于 MoonJSON 0.8.0，预编译后复用为 **80/80** 组。数据限于 Git 源码和仓库示例，Mooncakes 0.3.3 的结果单独列出。
 
 ## 快速开始 / Quick start
 
@@ -121,7 +121,7 @@ fn main {
 }
 ```
 
-适用于高频重复的值查询；一次性查询仍可直接使用既有 API。[准备开销与适用边界](docs/prepared-values.md)。
+同一条查询要处理多份文档时，可复用编译结果。只查一次时可直接调用 `query_values`。[执行计划](docs/prepared-values.md) · [准备成本与复用收益](docs/prepared-field.md)
 
 [重复查询复用的实测对照与复现材料](docs/registry-reuse-comparison.md)：联合索引场景受益明显；其他查询的收益与竞品差距如实保留。
 
@@ -189,34 +189,35 @@ let letters = re.full_match("हिन्दी") // false: vowel signs are mark
 
 ### 项目书里的支付排障与配置审计
 
-本库对每份已解析的文档调用 `query_values`，MoonJSON 0.8.0 调用 `select`。两边都在计时内解析查询。每批支付日志接收三份文档，分别命中 1、0、2 个 span。配置查询找出两个明确写着 `"tls": false` 的节点。表中每格列出两轮数据，**耗时比为 MoonJSON 耗时除以本库耗时**，越大表示本库越快。以下改动尚未进入 Mooncakes 0.3.3。
+每批支付日志包含三份已解析的文档，依次命中 1、0、2 个 span。直接查询在计时内逐份调用 `query_values` 或 MoonJSON 0.8.0 的 `select`。复用时提前调用一次 `prepare_values` 或 `compile`，计时内只执行 `eval_values` 或 `select`。**耗时比为同组 MoonJSON 耗时除以本库耗时**，越大表示本库越快。表中给出两轮各十组的配对中位比和胜组数。本次 Git 改动尚未进入 Mooncakes 0.3.3。
 
-| 后端 | 支付耗时比 | 胜组数 | 配置耗时比 | 胜组数 |
+| 后端 | 直接支付耗时比 | 胜组数 | 复用支付耗时比 | 胜组数 |
 |---|---:|---:|---:|---:|
-| JS | 2.140 / 2.137 | 10 / 10 | 1.764 / 1.947 | 10 / 10 |
-| Wasm | 1.937 / 1.994 | 10 / 10 | 1.830 / 1.923 | 10 / 10 |
-| Wasm-GC | 2.513 / 2.584 | 10 / 10 | 1.830 / 1.894 | 10 / 10 |
-| Native | 2.219 / 2.222 | 9 / 10 | 3.053 / 4.470 | 10 / 10 |
+| JS | 2.091 / 2.134 | 10 / 10 | 4.646 / 4.806 | 10 / 10 |
+| Wasm | 2.053 / 1.937 | 10 / 10 | 7.074 / 7.541 | 10 / 10 |
+| Wasm-GC | 2.527 / 2.492 | 10 / 10 | 3.991 / 4.126 | 10 / 10 |
+| Native | 2.348 / 2.124 | 10 / 10 | 10.250 / 10.699 | 10 / 10 |
 
-每轮配对中位比至少 1.05，且胜出至少 8/10 组，才记为稳定领先。三个场景、两种调用方式、四端共 24 项，本库均达到领先门槛，合计赢得 479/480 组。另测 Kubernetes OpenAPI，单独读取第一个操作 ID 时本库在 JS 和 Wasm 落后。三场景中有 5 项同版波动警告。与上一版相比，Native 直接支付第一轮有 7 组同时慢于两份旧版。[查看计时方法、局限和完整记录](docs/descendant-filter.md)
+每轮耗时比至少 1.05 且至少赢 8/10 组才算领先。配置审计的直接查询也在四端领先，赢得 80/80 组。商品、支付、配置的 24 项均达到领先门槛，本库赢得 479/480 组。有 4 项同版对照出现波动警告，包括 JS 直接支付的第二轮（同版中位比 1.173）。独立 Kubernetes OpenAPI 预编译对照 16 项领先。若每份文档重新编译一次，12 项里本库 8 项领先、4 项未决。此前的[独立直接查询](docs/descendant-filter.md)中，JS 和 Wasm 按固定索引取值仍然落后。[查看完整记录、体积开销与未决项](docs/prepared-field.md)
 
-第一条命令用 Python 离线复算两张表。第二条核对本次 Git 提交和旧版的库源码，需要完整 Git 历史。后两条在 Linux 或 WSL2 上重新构建、计时。应用中若可复用同一条查询，建议先调用一次 `prepare_values(path)`，再逐份 `eval_values(doc)`。
+第一条命令可离线复算三张表。第二条对照 Git 历史核验两版构建输入。后两条在 Linux 或 WSL2 上重新计时并打印结果。
 
 ```sh
-python3 tools/report_scenarios.py --walk-study
-python3 tools/report_scenarios.py --walk-study --check-source HEAD
-python3 tools/bench_scenarios.py --git-control f1441bb --target all --out ../scenario-run
+python3 tools/report_scenarios.py --prepared-study
+python3 tools/report_scenarios.py --prepared-study --check-source HEAD
+python3 tools/bench_scenarios.py --git-control 3cbf8d6 --target all --out ../scenario-run
 python3 tools/report_scenarios.py --run ../scenario-run
 ```
 
 <details>
-<summary>此前三版的结果与复核命令</summary>
+<summary>此前四版的结果与复核命令</summary>
 
-[三场景基线](docs/scenario-timings.md)中，`86ce61f` 四端的直接支付查询均落后。运行 `python3 tools/report_scenarios.py` 可离线复核。[短正则版本](docs/payment-match.md)把每批支付的 Native 外部 `mi_malloc` 请求从 823 次降到 404 次。[紧凑过滤语法树](docs/field-filter.md)进一步降至 176 次，四端两轮均赢 10/10 组，耗时比 1.88–2.47×。当时配置查询在 JS 上仍落后，线性 Wasm 未决。
+[三场景基线](docs/scenario-timings.md)中，`86ce61f` 四端的直接支付查询均落后。运行 `python3 tools/report_scenarios.py` 可离线复核。[短正则版本](docs/payment-match.md)把每批支付的 Native 外部 `mi_malloc` 请求从 823 次降到 404 次。[紧凑过滤语法树](docs/field-filter.md)进一步降至 176 次，四端两轮均赢 10/10 组，耗时比 1.88–2.47×。当时配置查询在 JS 上仍落后，线性 Wasm 未决。此后的[递归成员过滤](docs/descendant-filter.md)让配置审计四端都达到领先门槛。
 
 ```sh
 python3 tools/report_scenarios.py --payment-study --check-source 930de15
 python3 tools/report_scenarios.py --field-study --check-source f1441bb
+python3 tools/report_scenarios.py --walk-study --check-source 3cbf8d6
 ```
 
 </details>
