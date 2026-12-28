@@ -18,6 +18,7 @@ priv enum PreparedValuePlan {
   Singular(FixedArray[PreparedAtom])
   ShallowChild(PreparedChildProgram)
   ExpandingChild(PreparedExpandingProgram)
+  Fields(FieldFilter, RegexCache, Query)
   Fallback(Query, FuncRegistry)
 }
 
@@ -293,8 +294,9 @@ fn collect_expanding_children(
 /// Prepare a query for repeated value-only evaluation. Supported pure
 /// Child plans (name, index, wildcard and slice) never invoke functions
 /// and need no retained registry.
-/// Other plans use the existing compiled-query API with a per-instance
-/// default registry, or a caller-supplied registry retained by reference.
+/// Short default field filters own a bounded pattern cache and keep the
+/// validated query for runtime overrides. Other fallback plans retain a
+/// per-instance default registry or the caller's registry by reference.
 /// A runtime registry may override it. Retained mutable registries and their
 /// bounded regex caches are reused across calls; callers must manage their
 /// ownership rather than concurrently mutate a shared registry.
@@ -302,10 +304,8 @@ pub fn prepare_values(
   path : String,
   registry? : FuncRegistry,
 ) -> PreparedValueQuery raise JsonPathError {
-  let q = match registry {
-    Some(r) => parse(path, registry=r)
-    None => parse(path)
-  }
+  let parser = Parser::new(tokenize(path), registry)
+  let q = parser.parse_query()
   let optimized = if filter_free_segments(q.segments) {
     match prepare_pure_value_plan(q.segments) {
       Some(plan) => Some(plan)
@@ -317,6 +317,14 @@ pub fn prepare_values(
   let plan = match optimized {
     Some(plan) => plan
     None => {
+      // The complete public AST has already passed syntax and type checks.
+      // Reuse the tokens for the private plan, never for explicit registries.
+      if registry is None {
+        parser.pos = 0
+        if parser.field_filter() is Some(fields) {
+          return { plan: Fields(fields, RegexCache::new(), q), }
+        }
+      }
       let retained = match registry {
         Some(r) => r
         None => FuncRegistry::default()
@@ -438,13 +446,17 @@ pub fn PreparedValueQuery::eval_values(
       collect_expanding_children(program, 0, value, out)
       out
     }
+    Fields(fields, cache, query) =>
+      match registry {
+        Some(r) => query.eval_values(root, registry=r)
+        None => fields.values(root, cache)
+      }
     Fallback(query, retained) => {
       let r = match registry {
         Some(runtime_registry) => runtime_registry
         None => retained
       }
-      // Preserve the existing API implementation for every unsupported
-      // shape and for callbacks; only the prepared pure Child paths are new.
+      // Unsupported shapes and caller callbacks use the retained registry.
       query.eval_values(root, registry=r)
     }
   }

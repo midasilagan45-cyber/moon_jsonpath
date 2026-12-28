@@ -6,10 +6,10 @@
 
 ```sh
 python3 tools/report_scenarios.py --walk-study
-python3 tools/report_scenarios.py --walk-study --check-source HEAD
+python3 tools/report_scenarios.py --walk-study --check-source 3cbf8d6
 ```
 
-第一条用 Python 3.10+ 从[随附的原始记录](descendant-filter-evidence.zip)离线复算。Windows 可使用 `python -X utf8`。第二条需要完整 Git 历史，将 [f1441bb](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/f1441bbddf1c251d9a3b8523388f9f9a1f61f2e9) 和指定提交的 MoonBit 构建输入逐文件核对名称和 SHA-256。读取 Git 保存的原始字节，避免 Windows 自动转换换行符产生误报。HEAD 指已提交内容。后续库代码变化后，请将 HEAD 换成本次改动对应的提交。归档中的 `8b31dac` 和 `142aaa2` 是本地构建标识，二者使用了同一份库源码，清单见 `library.json`。
+第一条用 Python 3.10+ 从[随附的原始记录](descendant-filter-evidence.zip)离线复算。Windows 可使用 `python -X utf8`。第二条需要完整 Git 历史，将 [f1441bb](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/f1441bbddf1c251d9a3b8523388f9f9a1f61f2e9) 和指定提交的 MoonBit 构建输入逐文件核对名称和 SHA-256。读取 Git 保存的原始字节，避免 Windows 自动转换换行符产生误报。`3cbf8d6` 是这次测量对应的主分支提交。归档中的 `8b31dac` 和 `142aaa2` 是本地构建标识，二者使用了同一份库源码，清单见 `library.json`。
 
 ## 复现这两条查询
 
@@ -68,7 +68,7 @@ Native 另行重链接，三个独立进程的计数一致。每份配置的外�
 
 2026-12-28，Intel Core Ultra 7 155H，Linux x86-64（WSL2），逻辑 CPU 2，MoonBit 0.1.20261218、moonc v1.0.0-rc3+59b6157b9、Node 26.12.1。三场景有 1,920 个进程，进程墙钟合计 267.37 秒，CPU 合计 263.49 秒。单进程峰值 RSS 范围 34,664–76,176 KiB。独立对照有 1,280 个进程，进程墙钟合计 195.15 秒，CPU 合计 192.38 秒。单进程峰值 RSS 范围 48,024–89,540 KiB。这些进程统计包括运行时与启动，和查询循环耗时分开记录。
 
-在 Linux 或 WSL2 中使用完整克隆、MoonBit、Python、Node、Native 编译器及 GNU 链接工具。选用新输出目录。计时所需的公开包可在线获取，已有校验过的缓存可加 `--offline`，OpenAPI 离线模式需另加 `--data` 指向含 `swagger.json` 的目录。复跑前请检出要测试的 Git 版本。
+在 Linux 或 WSL2 中使用完整克隆、MoonBit、Python、Node、Native 编译器及 GNU 链接工具。选用新输出目录。计时所需的公开包可在线获取，已有校验过的缓存可加 `--offline`，OpenAPI 离线模式需另加 `--data` 指向含 `swagger.json` 的目录。要复跑本版，请在检出 `3cbf8d6` 的独立工作区执行。
 
 ```sh
 python3 tools/bench_scenarios.py --git-control f1441bb --target all --out ../walk-run

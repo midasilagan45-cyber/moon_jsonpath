@@ -1,5 +1,5 @@
 ///|
-// Compact typed AST for one-shot value queries on object fields. Only the
+// Compact typed AST for default value queries on object fields. Only the
 // default registry is eligible. Explicit registries, including modified
 // versions of the standard functions, always use the public Query AST.
 priv struct FieldFilter {
@@ -167,10 +167,13 @@ fn FieldFilter::append_children(
 }
 
 ///|
-fn FieldFilter::values(self : FieldFilter, root : Json) -> Array[Json] {
+fn FieldFilter::values(
+  self : FieldFilter,
+  root : Json,
+  cache : RegexCache,
+) -> Array[Json] {
   guard eval_singular(self.input, root, root) is Some(start) else { return [] }
   let out : Array[Json] = []
-  let cache = RegexCache::new()
   guard self.descendant is Some(key) else {
     self.append_children(start, cache, out)
     return out
