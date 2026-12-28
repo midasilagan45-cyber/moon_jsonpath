@@ -19,13 +19,13 @@ import verify_acceptance as v
 
 class AcceptanceFloorsTest(unittest.TestCase):
     def test_current_and_future_counts(self):
-        self.assertTrue(v.test_counts_ok(234, 234, 0, False))
-        self.assertTrue(v.test_counts_ok(4661, 4661, 0, True))
-        self.assertTrue(v.test_counts_ok(240, 240, 0, False))
-        self.assertTrue(v.test_counts_ok(4669, 4669, 0, True))
-        self.assertFalse(v.test_counts_ok(233, 233, 0, False))
-        self.assertFalse(v.test_counts_ok(4660, 4660, 0, True))
-        self.assertFalse(v.test_counts_ok(4661, 4660, 1, True))
+        for full, floor in ((False, v.REGULAR_MIN), (True, v.FULL_MIN)):
+            self.assertTrue(v.test_counts_ok(floor, floor, 0, full))
+            self.assertTrue(v.test_counts_ok(floor + 7, floor + 7, 0, full))
+            self.assertFalse(v.test_counts_ok(floor - 1, floor - 1, 0, full))
+            self.assertFalse(v.test_counts_ok(floor, floor - 1, 1, full))
+        self.assertFalse(v.test_counts_ok(267, 267, 0, False))
+        self.assertFalse(v.test_counts_ok(4694, 4694, 0, True))
 
     def test_aggregate_cannot_hide_a_missing_target(self):
         for minima in (v.CLI_MIN, v.JSONL_MIN, v.LEXER_MIN, v.NUMERIC_MIN, v.OUTPUT_FULL_MIN):

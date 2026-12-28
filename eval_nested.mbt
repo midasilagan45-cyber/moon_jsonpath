@@ -117,7 +117,7 @@ fn FilterSession::segments(
   done : (Array[Node]) -> Unit,
 ) -> Unit {
   self.jobs.push(fn() {
-    if index == segments.length() || nodes.is_empty() {
+    if index >= segments.length() || nodes.is_empty() {
       self.deliver(nodes, done)
       return
     }
@@ -218,7 +218,14 @@ fn FilterSession::filter_children(
             // the scheduled continuation must read that slot again. Object
             // iteration still retains the value supplied by its iterator.
             let selected = match (children, step) {
-              (Items(cursor), PathSegment::Index(i)) => cursor.values[i]
+              (Items(cursor), PathSegment::Index(i)) => {
+                // If the callback removed this slot there is no node left.
+                guard i < cursor.values.length() else {
+                  self.jobs.push(done)
+                  return
+                }
+                cursor.values[i]
+              }
               _ => value
             }
             out.push({ value: selected, path: saved, })
@@ -352,7 +359,7 @@ fn FilterSession::branches(
   current : Json,
   done : (Bool) -> Unit,
 ) -> Unit {
-  if index == branches.length() {
+  if index >= branches.length() {
     self.deliver(!stop_on, done)
   } else {
     self.logical(branches[index], current, fn(result) {

@@ -386,7 +386,8 @@ fn eval_selector(
       match value {
         Json::Array(arr) =>
           for i = 0; i < arr.length(); i = i + 1 {
-            if eval_logical(expr, root, arr[i], registry, depth~) {
+            if eval_logical(expr, root, arr[i], registry, depth~) &&
+              i < arr.length() {
               out.push({ value: arr[i], path: path.push_index(i), })
             }
           }
@@ -800,9 +801,11 @@ fn eval_logical(
     let mut result = raw != negate
     let mut next : (LogicalExpr, Bool)? = None
     while pending.last() is Some(frame) {
-      if result == frame.stop_on {
+      // A registered function can truncate this live public branch array.
+      // If the next sibling was removed, the current child is now last.
+      if result == frame.stop_on || frame.next_index >= frame.branches.length() {
         ignore(pending.pop())
-        // Short-circuit without visiting any later AST or extension call.
+        // Apply the pending inversion exactly once when finishing this group.
         result = result != frame.invert_result
       } else {
         let child = frame.branches[frame.next_index]

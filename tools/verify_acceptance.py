@@ -40,10 +40,10 @@ def test_summaries(output):
             rows.append(match.groups())
     return rows
 
-# Verified 0.2.6 floors. Additional legitimate tests are allowed; a missing
-# target, a reduced established suite, or mismatched totals cannot pass.
-REGULAR_MIN = 234
-FULL_MIN = 4661
+# Per-target floors include the live filter truncation regressions.
+# Keep CLI minima separate from the MoonBit test counts.
+REGULAR_MIN = 268
+FULL_MIN = 4695
 CLI_MIN = dict(zip(TARGETS, (63, 65, 56, 63)))
 JSONL_MIN = dict(zip(TARGETS, (39, 41, 29, 39)))
 LEXER_MIN = dict(zip(TARGETS, (14, 14, 13, 14)))

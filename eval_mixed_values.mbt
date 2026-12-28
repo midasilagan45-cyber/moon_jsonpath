@@ -40,7 +40,7 @@ fn eval_value_selector(
       match value {
         Json::Array(arr) =>
           for i = 0; i < arr.length(); i = i + 1 {
-            if eval_logical(expr, root, arr[i], registry) {
+            if eval_logical(expr, root, arr[i], registry) && i < arr.length() {
               // Like path-producing selection, read the actual slot after
               // invocation, even if a host callback replaced its contents.
               out.push(arr[i])
@@ -95,7 +95,9 @@ fn eval_mixed_values(
   stop : Int32,
 ) -> Array[Json] {
   let mut current = [root]
-  for i in 0..<stop {
+  // A filter callback can truncate the public segment array. Finish the
+  // active stage, but never resume past either the barrier or the live end.
+  for i = 0; i < stop && i < segments.length(); i = i + 1 {
     let next : Array[Json] = []
     match segments[i] {
       Segment::Child(selectors) =>
@@ -134,7 +136,7 @@ fn first_after_filters(
     return result
   }
   let values = eval_mixed_values(segments, root, registry, end)
-  if end == segments.length() {
+  if end >= segments.length() {
     return values.get(0)
   }
   let suffix = segments[end:].to_owned()
