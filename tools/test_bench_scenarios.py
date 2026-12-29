@@ -31,6 +31,38 @@ class ScenarioTests(unittest.TestCase):
             self.assertEqual(list(map(len, case[5])), [1, 0, 2])
             self.assertEqual(case[5][0][0]["service"], "pay-db")
 
+    def test_per_document_compilation_has_distinct_names_and_identical_queries(self):
+        from bench_scenarios import ONCE_REPS, adapter, payment_counts
+
+        def parse(data):
+            return json.loads(data.split(b"#|", 1)[1].split(b"\n", 1)[0])
+
+        first, counts = fixture(scenarios(), single_use=True)
+        original = [row for row in parse(fixture(scenarios())[0]) if row[0].startswith("direct-")]
+        for row in original:
+            row[0] = row[0].replace("direct-", "first-")
+        self.assertEqual(parse(first), original)
+        self.assertEqual(ONCE_REPS, {"first": 2500})
+        self.assertEqual(payment_counts(counts), {"first": {"first-payments": 3}})
+        for peer, prepare, evaluate in ((False, "prepare_values(path)", "eval_values"),
+                                        (True, "compile(path[:])", "select")):
+            code = adapter(peer, single_use=True)
+            self.assertLess(code.index("fn(doc)"), code.index(prepare))
+            self.assertLess(code.index(prepare), code.index("q." + evaluate + "(doc)"))
+            self.assertNotIn("query_values(", code)
+            self.assertNotIn("select(doc, path", code)
+
+    def test_single_use_rejects_mixed_mode_manifest_before_reading_timings(self):
+        from bench_scenarios import single_use_adapters
+        from report_scenarios import evaluate
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for mode, adapters in ((None, single_use_adapters()), ("prepared", {}), ("first", {}),
+                                   ("first", {**single_use_adapters(), "peer": "0" * 64})):
+                (root / "environment.json").write_text(json.dumps({"selection_mode": mode, "adapters": adapters}))
+                with self.assertRaisesRegex(ValueError, "Unexpected"):
+                    evaluate(root)
+
     def test_no_partial_or_mixed_inputs(self):
         docs = scenarios()
         mixed = copy.deepcopy(docs)
@@ -123,11 +155,12 @@ class ScenarioTests(unittest.TestCase):
         self.assertIn("js | direct-payments | 1.695–1.856 | 10 / 10 | 1.005 / 1.068 | 5 / 8", text.getvalue())
 
     def test_git_control_option_resolves_only_pinned_commits(self):
-        from bench_scenarios import DESCENDANT, FIELD_FILTER, REVISION, SHORT_MATCH, main
+        from bench_scenarios import DESCENDANT, FIELD_FILTER, PREPARED_FIELD, REVISION, SHORT_MATCH, main
         for args, expected in ((["--git-control"], REVISION),
                                (["--git-control", "930de15"], SHORT_MATCH),
                                (["--git-control", "f1441bb"], FIELD_FILTER),
-                               (["--git-control", "3cbf8d6"], DESCENDANT)):
+                               (["--git-control", "3cbf8d6"], DESCENDANT),
+                               (["--git-control", "6329212"], PREPARED_FIELD)):
             with tempfile.TemporaryDirectory() as tmp:
                 root = Path(tmp) / "run"
                 with (patch("sys.argv", ["bench", *args, "--out", str(root)]),
@@ -314,3 +347,68 @@ class ScenarioTests(unittest.TestCase):
                         (root / "environment.json").write_text(json.dumps({**src, key: other[key]}))
                         with self.assertRaisesRegex(ValueError, "Unexpected OpenAPI"):
                             openapi_results(root)
+
+    def test_once_study_replays_all_three_routes_and_reports_the_index_loss(self):
+        from report_scenarios import once_study, payment_spread
+        primary, independent, first, allocations = once_study()
+        self.assertEqual(allocations, [(398, 11958), (284, 8130)])
+        for block, count, leads, groups, flags in ((primary, 24, 24, 480, 10),
+                                                   (first, 12, 12, 238, 5),
+                                                   (independent, 16, 12, 266, 5)):
+            self.assertEqual(block[0], primary[0])
+            self.assertEqual(len(block[1]), count)
+            self.assertEqual(sum(r["verdict"] == "Git" for r in block[1]), leads)
+            self.assertEqual(sum(n for row in block[1] for _, n in row["ratios"]), groups)
+            self.assertEqual(sum(row["flag"] for row in block[1]), flags)
+        self.assertEqual([(r["target"], r["case"]) for r in independent[1] if r["verdict"] == "MoonJSON"],
+                         [("wasm", "first-index")])
+        self.assertEqual([(mode, round(lo, 3), above, wider, noisy)
+                          for mode, lo, above, wider, noisy in payment_spread()],
+                         [("direct", 1.284, 80, 80, 38), ("prepared", 2.643, 80, 80, 48),
+                          ("first", 1.089, 80, 77, 43)])
+
+    def test_single_use_logs_cannot_be_relabelled_or_substituted(self):
+        import zipfile
+        from report_scenarios import ONCE_STUDY, evaluate, openapi_results
+        with zipfile.ZipFile(ONCE_STUDY) as z, tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / "environment.json"
+            (root / "fixture.mbt").write_bytes(z.read("first/fixture.mbt"))
+            for folder, reader in (("first", evaluate), ("openapi", openapi_results)):
+                data = json.loads(z.read(folder + "/environment.json"))
+                for key, new in (("adapters", {}), ("selection_mode", "direct"),
+                                 ("counts", {}), ("fixture", "f" * 64), ("reps", REPS)):
+                    path.write_text(json.dumps({**data, key: new}))
+                    with self.assertRaises(ValueError, msg=key):
+                        reader(root)
+            data = json.loads(z.read("first/environment.json"))
+            data["targets"] = ["js"]
+            path.write_text(json.dumps(data))
+            d = root / "js" / "first"
+            d.mkdir(parents=True)
+            for name in ("raw.jsonl", "summary.jsonl"):
+                (d / name).write_bytes(z.read("first/js/first/" + name))
+            self.assertEqual(len(evaluate(root)[1]), 3)
+            (d / "raw.jsonl").write_bytes(z.read("scenarios/js/direct/raw.jsonl"))
+            with self.assertRaises(ValueError):
+                evaluate(root)
+
+    def test_chart_and_readme_use_the_replayed_groups(self):
+        from xml.etree import ElementTree
+        from render_payment_chart import DEST, TARGETS, MODES, chart
+        from report_scenarios import once_study, ROOT
+        svg = chart()
+        self.assertEqual(DEST.read_text(encoding="utf-8"), svg)
+        ElementTree.fromstring(svg)
+        primary, _, first, _ = once_study()
+        rows = {(row["target"], row["case"]): row for row in primary[1] + first[1]}
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn("](docs/payment-comparison.svg)", readme)
+        for backend, label in TARGETS:
+            fields = [label]
+            for mode, _ in MODES:
+                cell = rows[backend, mode + "-payments"]
+                self.assertEqual([w for _, w in cell["ratios"]], [10, 10])
+                text = " / ".join(f"{r:.3f}" for r, _ in cell["ratios"])
+                fields.append(text + (" †" if cell["flag"] else ""))
+            self.assertIn("| " + " | ".join(fields) + " |", readme.splitlines())

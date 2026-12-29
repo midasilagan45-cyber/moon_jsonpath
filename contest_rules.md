@@ -14,7 +14,7 @@
 | §2 配置审计 | [配置](examples/environments.json)返回两个显式关闭 TLS 的节点。新增[递归成员过滤](field_filter.mbt)及 12,000 层深度验证 | 仅匹配布尔值 false，不能据此判断实际网络连接 | 保留缺失、字符串、null 与层间顺序对照，显示完整路径 |
 | §3 Lexer、Parser、AST、解析期类型校验 | [解析器](parser.mbt)及[诊断](error.mbt)已实现 | 复杂查询中定位错误的成本 | 用错误输入验证字符位置、错误分类和修正后查询 |
 | §3 流式求值、安全早停和有界正则缓存 | [求值屏障](docs/mixed-filter-barriers.md)、[缓存](regex_cache.mbt)和深层测试已具备。[预编译过滤](prepared_values_wbtest.mbt)跨文档复用模式，验证回调重入与运行时覆盖 | 性能优化可能跳过回调、改变短路或增加常驻开销 | 只合入保持回调顺序并通过对照的实现 |
-| §1、§4 与 MoonJSON 实测对照和针对性优化 | [三场景四端](docs/prepared-field.md)的支付直接查询和预编译复用均达领先门槛，胜组分别为 80/80 和 80/80 | 逐份编译时支付仅 Wasm-GC 稳定领先。此前独立 OpenAPI 单索引直接查在 JS 与 Wasm 落后 | 复测单值路径和逻辑或的直接查询，保留双旧版对照 |
+| §1、§4 与 MoonJSON 实测对照和针对性优化 | [三场景四端三种调用](docs/prepare-once.md)均达预设门槛，支付分组 240/240 用时更短 | 独立 OpenAPI 单索引逐份编译在 Wasm 落后，另三端未分胜负。此前直接查在 JS 与 Wasm 落后 | 复测单值路径，保留双旧版对照 |
 | §4 JS、Wasm、Wasm-GC、Native 全量及 CI | [常规矩阵](.github/workflows/ci.yml)每次推送与 PR 执行。[扩展矩阵](.github/workflows/full-conformance.yml)单独运行 | 数量门槛需要跟随新增测试调整 | 保存每端测试数、完整日志和提交链接 |
 | §4 CLI、JSONL、Unicode、长数字、输出故障 | [验收脚本](tools/verify_acceptance.py)和[场景测试](tools/check_examples.py)可复跑 | Wasm-GC 只接收内联输入，另三端实测文件和标准输入 | 单独列出各端覆盖和进程退出结果 |
 | §4 Mooncakes 匿名消费、许可证和复现 | [已发布 0.3.3](docs/registry-release.md)，[Apache-2.0](LICENSE)与[第三方声明](NOTICE) | 注册表包与 Git 主线可能不同 | 分别核对匿名安装、源码和 CI，禁止混用版本证据 |

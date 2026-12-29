@@ -291,6 +291,61 @@ fn collect_expanding_children(
 }
 
 ///|
+// Reconstruct the public tree for runtime function overrides without keeping
+// the input text or parsing a second time. Only the already typed subset
+// accepted by field_filter is eligible for this translation.
+fn FieldFilter::as_query(self : FieldFilter) -> Query? {
+  fn add_chain(out : Array[Segment], chain : SingularQuery) -> Unit {
+    for step in chain.segments {
+      match step {
+        Name(key) => out.push(Child([Name(key)]))
+        Index(index) => out.push(Child([Index(index)]))
+      }
+    }
+  }
+
+  fn current(sel : Selector) -> FilterQuery {
+    { relative: true, segments: [Child([sel])], }
+  }
+
+  let tests : Array[LogicalExpr] = []
+  for predicate in self.tests {
+    match predicate {
+      Present(sel) => tests.push(Test(FilterQuery(current(sel))))
+      Compare(Name(key), op, rhs) => {
+        let lhs : SingularQuery = { relative: true, segments: [Name(key)], }
+        tests.push(Cmp(SingularQuery(lhs), op, Literal(rhs)))
+      }
+      Compare(_, _, _) => return None
+      Pattern(sel, pattern, full) => {
+        let name = if full { "match" } else { "search" }
+        tests.push(
+          Test(
+            FunctionCall(name, [
+              FilterQuery(current(sel)),
+              Literal(Json::string(pattern)),
+            ]),
+          ),
+        )
+      }
+    }
+  }
+  let expr = match tests {
+    [] => return None
+    [test_] => test_
+    _ => LogicalExpr::And(tests)
+  }
+  let segments : Array[Segment] = []
+  add_chain(segments, self.input)
+  if self.descendant is Some(key) {
+    segments.push(Descendant([Name(key)]))
+  }
+  segments.push(Child([Filter(expr)]))
+  add_chain(segments, self.output)
+  Some({ segments, })
+}
+
+///|
 /// Prepare a query for repeated value-only evaluation. Supported pure
 /// Child plans (name, index, wildcard and slice) never invoke functions
 /// and need no retained registry.
@@ -305,6 +360,14 @@ pub fn prepare_values(
   registry? : FuncRegistry,
 ) -> PreparedValueQuery raise JsonPathError {
   let parser = Parser::new(tokenize(path), registry)
+  if registry is None &&
+    parser.field_filter() is Some(fields) &&
+    fields.as_query() is Some(query) {
+    return { plan: Fields(fields, RegexCache::new(), query), }
+  }
+  // A miss touched only the token cursor. Reparse from the original root
+  // to retain the same type checks, whitespace diagnostics and offsets.
+  parser.pos = 0
   let q = parser.parse_query()
   let optimized = if filter_free_segments(q.segments) {
     match prepare_pure_value_plan(q.segments) {
@@ -317,14 +380,6 @@ pub fn prepare_values(
   let plan = match optimized {
     Some(plan) => plan
     None => {
-      // The complete public AST has already passed syntax and type checks.
-      // Reuse the tokens for the private plan, never for explicit registries.
-      if registry is None {
-        parser.pos = 0
-        if parser.field_filter() is Some(fields) {
-          return { plan: Fields(fields, RegexCache::new(), q), }
-        }
-      }
       let retained = match registry {
         Some(r) => r
         None => FuncRegistry::default()

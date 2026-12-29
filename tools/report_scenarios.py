@@ -13,8 +13,9 @@ import zipfile
 
 from bench_filters import sha, summary, verify_saved
 from bench_inputs import INPUTS
-from bench_scenarios import (DESCENDANT, FIELD_FILTER, GIT_CONTROLS, REPS, REVISION, SHORT_MATCH, TARGETS, fixture,
-                             locked_packages, payment_counts, scenarios)
+from bench_scenarios import (DESCENDANT, FIELD_FILTER, GIT_CONTROLS, ONCE_REPS, PREPARED_FIELD, REPS, REVISION,
+                             SHORT_MATCH, TARGETS, fixture, locked_packages, payment_counts, scenarios,
+                             single_use_adapters)
 from bench_support import OWN, PEER, ROOT, dependency
 
 ARCHIVE = ROOT / "docs" / "scenario-timings.zip"
@@ -31,6 +32,10 @@ WALK_SHA256 = "cf32b2060827f24fd419654f9ece36c4d7df5b4b712fb0cc6558c234b16cff80"
 PREPARED_STUDY = ROOT / "docs" / "prepared-field-evidence.zip"
 PREPARED_SHA256 = "88d9a26778a5a6977e60ac283c1b06b8d166231cc8e1f65d3fa20e52a5a1a80d"
 PREPARED_OPENAPI_SCRIPT = "bb5ae8b8ea218fcd218f5467c47addea9f20b24ad3f95f7f9294daba20111d7f"
+ONCE_STUDY = ROOT / "docs" / "prepare-once-evidence.zip"
+ONCE_SHA256 = "dd85d8c8ffb456c0754762b388bbcea724e1b4b94e56f8ccdbf5dbbe1b8ed8d3"
+ONCE_OPENAPI_SCRIPT = "e8c03cc8214baad9fb93b0d1bdb7ee12304790ab2169a5355d9c28c3028734fe"
+
 FIRST_WORKLOAD = "prepare-then-evaluate-once"
 FIRST_SCRIPT = "304186c937387fea60a35fe4507fabc13186c3eb75384d613b483f26a1a56b4f"
 
@@ -72,7 +77,14 @@ def case_result(records, target, case, control):
 
 def evaluate(folder, archived=False):
     info = json.loads((folder / "environment.json").read_text(encoding="utf-8"))
-    data, counts = fixture(scenarios())
+    single_use = info.get("selection_mode") == "first"
+    expected = ONCE_REPS if single_use else REPS
+    if single_use:
+        if info.get("adapters") != single_use_adapters() or archived:
+            raise ValueError("Unexpected per-document preparation adapters")
+    elif "selection_mode" in info or "adapters" in info:
+        raise ValueError("Unexpected benchmark mode")
+    data, counts = fixture(scenarios(), single_use=single_use)
     targets = info["targets"]
     selection = info.get("selection", "all")
     git_control = info["stable"] in GIT_CONTROLS.values()
@@ -80,7 +92,7 @@ def evaluate(folder, archived=False):
         counts = payment_counts(counts)
     packages = {k: list(v) for k, v in locked_packages(git_control).items()}
     if (info["status"] != "complete" or info["groups"] != 10 or info["rounds"] != 2
-            or info["counts"] != counts or info["reps"] != REPS
+            or info["counts"] != counts or info["reps"] != expected
             or (not git_control and info["stable"] != dependency(OWN))
             or info["peer"] != dependency(PEER) or info["packages"] != packages
             or selection not in ("payments", "all")
@@ -91,7 +103,7 @@ def evaluate(folder, archived=False):
         raise ValueError("Unexpected coverage, package versions or inputs")
     results = []
     for target in targets:
-        for mode, reps in REPS.items():
+        for mode, reps in expected.items():
             dest = folder / target / mode
             digests = verify_saved(dest, target, list(counts[mode]), counts[mode], reps)
             if digests != info["reports"][target][mode]:
@@ -148,11 +160,19 @@ def openapi_results(folder):
         if control == DESCENDANT:
             # Identical projection, prepared adapter. It has a distinct fixture flag.
             fixture_hash = "4d5f24014e0a041ca260145cf8d70477f1e1decd21e3ed0553d9dcb06938d2a5"
+    elif control == PREPARED_FIELD:
+        counts = {"first-walk": 128, "first-read": 124, "first-either": 257, "first-index": 1}
+        reps = {"first-walk": 100, "first-read": 100, "first-either": 100, "first-index": 7500}
+        fixture_hash = "47148b93233a2228f4d458ccaf2169037d1892fbd23d58bfdb83cd82ccfb1015"
+        if (info.get("selection_mode") != "first" or info.get("adapters") != single_use_adapters()
+                or info.get("script") != ONCE_OPENAPI_SCRIPT):
+            raise ValueError("Unexpected OpenAPI single-use adapters")
     else:
         raise ValueError("Unexpected OpenAPI study")
     targets = info["targets"]
     packages = {k: list(v) for k, v in locked_packages(True).items()}
     if (info["status"] != "complete" or info["counts"] != counts or info["reps"] != reps
+            or (control != PREPARED_FIELD and ("selection_mode" in info or "adapters" in info))
             or not targets or targets != [t for t in TARGETS if t in targets]
             or (control == DESCENDANT and info.get("script") != PREPARED_OPENAPI_SCRIPT)
             or info["input_sha256"] != INPUTS["openapi"][1] or info["packages"] != packages
@@ -194,7 +214,7 @@ def filter_study(archive, digest, control, secondary_count, counters, case):
             if len(trials) != 3 or not trials[0] == trials[1] == trials[2]:
                 raise ValueError("Inconsistent allocation trials")
             n, requests, size = trials[0]
-            if (any(type(x) is not int or x <= 0 for x in trials[0]) or n != REPS[case.split("-")[0]]
+            if (any(type(x) is not int or x <= 0 for x in trials[0]) or n != {**REPS, **ONCE_REPS}[case.split("-")[0]]
                     or requests > size or requests % n or size % n):
                 raise ValueError("Unexpected allocation counters")
             allocations.append((requests // n, size // n))
@@ -246,6 +266,41 @@ def prepared_study():
                 or hashlib.sha256(kit.read("probe/first-prepared.py")).hexdigest() != FIRST_SCRIPT):
             raise ValueError("Incomplete single-use study")
     return primary, secondary, first, allocations
+
+
+def once_study():
+    primary, secondary, allocations = filter_study(
+        ONCE_STUDY, ONCE_SHA256, PREPARED_FIELD, 16, "allocations.json", "first-payments")
+    with zipfile.ZipFile(ONCE_STUDY) as kit:
+        first = evaluate(zipfile.Path(kit, "first/"))
+        if (first[0] != primary[0] or first[0] != secondary[0] or len(first[1]) != 12
+                or any(not row["case"].startswith("first-") or row["control"] != PREPARED_FIELD for row in first[1])
+                or hashlib.sha256(kit.read("probe/probe-single.py")).hexdigest() != ONCE_OPENAPI_SCRIPT):
+            raise ValueError("Incomplete per-document preparation study")
+    return primary, secondary, first, allocations
+
+
+def payment_spread():
+    """Summarize every payment group, including the noisiest controls."""
+    if sha(ONCE_STUDY) != ONCE_SHA256:
+        raise ValueError("Unexpected single-use archive digest")
+    with zipfile.ZipFile(ONCE_STUDY) as kit:
+        for mode in ("direct", "prepared", "first"):
+            folder = "first" if mode == "first" else "scenarios"
+            measured = []
+            for target in TARGETS:
+                log = kit.read(f"{folder}/{target}/{mode}/raw.jsonl")
+                for record in map(json.loads, log.splitlines()):
+                    if record["case"] != mode + "-payments":
+                        continue
+                    row = record["rows"]
+                    ratio = row["peer"][2] / row["candidate"][2]
+                    a, b = row["stable"][2], row["stableTwin"][2]
+                    measured.append((ratio, max(a, b) / min(a, b)))
+            if len(measured) != 80:
+                raise ValueError("Incomplete payment groups")
+            yield (mode, min(r for r, _ in measured), sum(r > 1.05 for r, _ in measured),
+                   sum(r > spread for r, spread in measured), sum(spread > 1.10 for _, spread in measured))
 
 
 def source_hashes(ref):
@@ -307,6 +362,8 @@ def check_source(archive, digest, control, candidate):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--once-study", action="store_true",
+                      help="Recompute direct, repeated and single-use queries against 6329212 and MoonJSON")
     mode.add_argument("--prepared-study", action="store_true",
                       help="Recompute repeated, independent and single-use queries with 3cbf8d6 as control")
     mode.add_argument("--walk-study", action="store_true",
@@ -320,7 +377,9 @@ def main():
                         help="Verify both Git snapshots against a study (use HEAD or a hexadecimal commit ID)")
     args = parser.parse_args()
     if args.check_source is not None:
-        if args.prepared_study:
+        if args.once_study:
+            study = ONCE_STUDY, ONCE_SHA256, PREPARED_FIELD
+        elif args.prepared_study:
             study = PREPARED_STUDY, PREPARED_SHA256, DESCENDANT
         elif args.walk_study:
             study = WALK_STUDY, WALK_SHA256, FIELD_FILTER
@@ -332,8 +391,11 @@ def main():
             parser.error("--check-source requires a study archive")
         for ref, count in check_source(*study, args.check_source):
             print("Verified MoonBit build inputs", ref, count)
-    if args.field_study or args.walk_study or args.prepared_study:
-        if args.prepared_study:
+    if args.field_study or args.walk_study or args.prepared_study or args.once_study:
+        if args.once_study:
+            primary, secondary, first, allocations = once_study()
+            unit = "batch of three documents, one preparation per payment document"
+        elif args.prepared_study:
             primary, secondary, first, allocations = prepared_study()
             unit = "batch of three documents, prepared payments"
         elif args.walk_study:
@@ -347,9 +409,13 @@ def main():
         display(*primary)
         print("\nKubernetes OpenAPI, independent workload")
         display(*secondary)
-        if args.prepared_study:
+        if args.prepared_study or args.once_study:
             print("\nPrepare and evaluate once per document, warm process")
             display(*first)
+        if args.once_study:
+            print("\nPayments, 80 groups per mode: min peer/Git, above 1.05, above control spread, spread above 1.10")
+            for mode, minimum, above, wider, noisy in payment_spread():
+                print(mode, f"{minimum:.3f}", above, wider, noisy)
         print("\nNative external mi_malloc per", unit)
         for name, (count, size) in zip((control[:7], "candidate"), allocations):
             print(name, count, "requests", size, "bytes")

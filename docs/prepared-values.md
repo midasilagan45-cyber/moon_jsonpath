@@ -22,15 +22,15 @@ A fallback program retains the supplied mutable registry by reference, or a new 
 
 ## Execution routes and limits
 
-The opaque PreparedValueQuery stores a private parsed AST or preclassified value plan, plus a retained registry on fallback; it cannot expose or cache the caller's mutable Query.segments. The parse entry remains the existing RFC 9535 parser, including error positions and static function checks.
+The opaque `PreparedValueQuery` holds its own query tree or specialized value plan. A fallback plan retains the registry. The caller cannot mutate the private query through `Query.segments`. All paths share the same lexer.
 
 - Deterministic name/index paths: iterative fixed-atom evaluation. Index conversion happens only during preparation, with checked exact Int32 bounds; out-of-range indices match no nodes.
 - Short Child name/index unions: at most 16 query segments; fixed choices and preclassified deterministic prefix/suffix, bounded recursive streaming into one result array, retaining order and repeated matches.
 - Short pure Child wildcard/slice: preclassified choices, original slice semantics using the current array length, current object iteration order. Zero step, negative bounds, missing values and actual JSON null are preserved.
-- In the Git version, a default field filter under 64 tokens can reuse a compact plan and a bounded pattern cache. The input can include one descendant member immediately before the filter. The tests use a single field of the current item, comparisons with literals, and the standard `match` or `search` with a constant pattern. A conjunction keeps its original test order. The [study](prepared-field.md) records the cost of reuse and of preparing every document separately.
+- In the Git version, a default field filter under 64 tokens can reuse a compact plan and a bounded pattern cache. The input can include one descendant member immediately before the filter. The tests use a single field of the current item, comparisons with literals, and the standard `match` or `search` with a constant pattern. A conjunction keeps its original test order. The [single-use study](prepare-once.md) compares fresh preparation, direct calls and reuse. The [earlier study](prepared-field.md) covers the original two-pass implementation.
 - Other filtered queries, other descendant paths and long branching queries run through `Query.eval_values`. Preparing a field filter with any explicit registry uses this route too. Overriding the registry for one evaluation uses the validated general query, preserving callbacks and leaving the default plan and its private cache untouched.
 
-The field plan uses direct traversal for the first 16 container levels and an iterative cursor for the remaining subtree. The original parser still validates the entire query and checks function types before building the plan. These plans can allocate memory. Hosts that accept untrusted input should set their own resource limits.
+The field plan uses direct traversal for the first 16 container levels and an iterative cursor for the remaining subtree. The short field grammar accepts only complete, well-typed expressions for the default functions. It constructs the equivalent public query tree for runtime overrides. An unsupported shape restarts the general parser at the first token, including the normal type and syntax diagnostics. These plans can allocate memory. Hosts that accept untrusted input should set their own resource limits.
 
 ## Original pure Child study
 

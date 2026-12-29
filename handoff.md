@@ -1,5 +1,9 @@
 # 维护与复现
 
+## 2026-12-29 · 验收复核
+
+[线上交互页基线](https://github.com/midasilagan45-cyber/moon_jsonpath/pull/25)的速度表对应 2972e2f。新一轮[逐份编译记录](docs/prepare-once.md)可在本次源码运行 python3 tools/report_scenarios.py --once-study --check-source HEAD 复核。独立样本优先查单索引，演示优先核对整串匹配与子串搜索。发布包仍为 0.3.3。
+
 ## 2026-12-28 · 版本边界
 
 | 对象 | 复查入口 |
