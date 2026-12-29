@@ -32,6 +32,25 @@ const tips = {
   union: "重复索引会产生重复结果，顺序保留。",
 };
 
+// The engine evaluates both variants. Keep the measured query and its
+// timings separate from interactive edits, even when the sample is the same.
+const contrasts = {
+  locations: {
+    labels: ["低价且有货", "只看价格"],
+    query: "$.products[?@.price < 100].name",
+    tip: "去掉库存条件，看看库存为零和未标库存的商品会怎样。",
+  },
+  payments: {
+    labels: ["match 整串", "search 子串"],
+    query: '$.spans[?@.level == "ERROR" && search(@.service, "pay-.*")]',
+    tip: "第二行也包含 pay-。切换到节点模式，点击路径回查原始记录。",
+  },
+  endpoints: {
+    labels: ["布尔值 false", '字符串 "false"'],
+    query: '$..endpoints[?@.tls == "false"]',
+    tip: "字符串和布尔值类型不同。比较两次命中的 URL 和路径。",
+  },
+};
 const sampleLabels = { locations: "商品筛选", payments: "支付排障", endpoints: "配置审计" };
 const targetLabels = { js: "JS", wasm: "Wasm", "wasm-gc": "Wasm-GC", native: "Native" };
 const modeLabels = { direct: "直接查询", prepared: "预编译后复用", first: "逐份编译再查" };
@@ -89,7 +108,7 @@ function installStudy(document, $, open) {
     $("study-score").textContent = leads + "/4 端本库领先 · " + wins + "/80 组更快";
     $("study-warning").hidden = warnings.length === 0;
     $("study-warning").textContent = warnings.length
-      ? "旧版 3cbf8d6 同一程序重复运行有波动 · " + warnings.join("、") + "。至少一轮比值超出 0.9–1.1，请留意测量噪声。"
+      ? "旧版 6329212 同一程序重复运行有波动 · " + warnings.join("、") + "。至少一轮比值超出 0.9–1.1，请留意测量噪声。"
       : "";
   }
 
@@ -128,6 +147,7 @@ export function startPlayground({ document, location, navigator, Worker, setTime
   let current = "locations";
   let previous = null;
   let output = "";
+  let lastCounts = null;
   let resultVersion = 0;
 
   function status(message, error = false) {
@@ -201,7 +221,7 @@ export function startPlayground({ document, location, navigator, Worker, setTime
     for (const [index, node] of nodes.entries()) {
       const path = mode === "nodes" ? node.path : node;
       const hit = append(parent, "div", "", "hit");
-      append(hit, "strong", "MATCH " + String(index + 1).padStart(2, "0"));
+      append(hit, "strong", "匹配 " + String(index + 1).padStart(2, "0"));
       if (mode === "nodes") append(hit, "pre", display(node.value, true));
       const link = append(hit, "button", path, "path");
       link.type = "button";
@@ -215,7 +235,7 @@ export function startPlayground({ document, location, navigator, Worker, setTime
     }
   }
 
-  function draw(result) {
+  function draw(result, before) {
     output = serialize(result);
     $("output").textContent = output;
     $("copy").disabled = output.length === 0;
@@ -234,7 +254,15 @@ export function startPlayground({ document, location, navigator, Worker, setTime
     if (!result.result.length) append($("items"), "p", "输入为空，没有记录", "empty");
     for (const row of result.result) {
       const block = append($("items"), "div", "", "record");
-      append(block, "strong", "第 " + row.line + " 行");
+      let label = "第 " + row.line + " 行";
+      if (nodes || result.mode === "values") {
+        const prev = before?.lines?.get(row.line);
+        const count = row.result.length;
+        const changed = prev !== undefined && prev !== count;
+        if (changed) block.className = "record changed";
+        label += " · " + (changed ? prev + " → " : "") + count + " 个匹配";
+      }
+      append(block, "strong", label);
       if (nodes) {
         drawMatches(block, row.result, result.mode, row.line);
       } else if (result.mode === "values") {
@@ -274,14 +302,24 @@ export function startPlayground({ document, location, navigator, Worker, setTime
 
   function finish(ticket, result, elapsed) {
     if (active?.ticket !== ticket) return;
+    const before = active.before;
     stop();
-    draw(result);
+    draw(result, before);
     if (result.ok) {
       const rows = result.jsonl ? result.result.length + " 行 · " : "";
       let matches = result.count + " 个匹配";
       if (result.mode === "check") matches = "语法有效";
       if (result.mode === "first" || result.mode === "exists") {
         matches = result.jsonl ? result.count + " 行有匹配" : result.count ? "有匹配" : "无匹配";
+      }
+      if (!$("compare").hidden && ["nodes", "paths", "values"].includes(result.mode)) {
+        // Only keep counts for a completed preset. "first" and "exists"
+        // count matching lines, not matching nodes.
+        lastCounts = {
+          count: result.count,
+          lines: result.jsonl ? new Map(result.result.map(r => [r.line, r.result.length])) : null,
+        };
+        if (before && before.count !== result.count) matches = before.count + " → " + matches;
       }
       $("metrics").textContent = rows + matches + " · " + elapsed.toFixed(2) + " ms";
       status(result.exact === undefined ? "查询完成" : "查询完成，已保留引擎输出原文");
@@ -291,7 +329,39 @@ export function startPlayground({ document, location, navigator, Worker, setTime
     }
   }
 
-  function run() {
+  function updateContrast() {
+    const pair = contrasts[current], sample = samples[current];
+    const { document: text, query, format } = input();
+    // A textarea normalizes CRLF. Never replace a draft or a selected row.
+    const visible = pair && !previous && format === sample.format &&
+      text === sample.document.replace(/\r\n?/g, "\n") &&
+      (query === sample.query || query === pair.query);
+    $("compare").hidden = !visible;
+    if (!visible) return;
+    const alternate = query === pair.query;
+    $("original").textContent = pair.labels[0];
+    $("alternate").textContent = pair.labels[1];
+    $("original").setAttribute("aria-pressed", String(!alternate));
+    $("alternate").setAttribute("aria-pressed", String(alternate));
+    $("tip").textContent = alternate ? pair.tip : tips[current];
+  }
+
+  for (const id of ["original", "alternate"]) {
+    $(id).addEventListener("click", () => {
+      updateContrast();
+      if ($("compare").hidden) return;
+      const query = id === "original" ? samples[current].query : contrasts[current].query;
+      if ($("query").value === query) return;
+      $("query").value = query;
+      $("query").scrollTop = 0;
+      run(true);
+    });
+  }
+
+  function run(compare = false) {
+    const before = compare === true ? lastCounts : null;
+    lastCounts = null;
+    updateContrast();
     stop();
     clearResult();
     const request = input();
@@ -310,7 +380,7 @@ export function startPlayground({ document, location, navigator, Worker, setTime
     }
     const ticket = ++serial;
     const fail = (kind, message) => finish(ticket, { ok: false, error: { kind, message } }, 0);
-    active = { worker, ticket, phase: "loading",
+    active = { worker, ticket, before, phase: "loading",
       timer: setTimeout(() => fail("engine_load_timeout", "引擎资源加载超时，请检查网络并重试。"), 20000) };
     $("run").disabled = true;
     $("metrics").textContent = "加载中";
@@ -347,6 +417,8 @@ export function startPlayground({ document, location, navigator, Worker, setTime
   }
 
   function edited() {
+    lastCounts = null;
+    $("compare").hidden = true;
     stop();
     clearResult();
     $("tip").textContent = "按 Ctrl / ⌘ + Enter 执行，或点击执行查询。";
@@ -407,10 +479,13 @@ export function startPlayground({ document, location, navigator, Worker, setTime
   const initial = report ?? named.find(key => location?.hash === `#example=${key}`);
   const updateStudy = installStudy(document, $, Boolean(report));
   load(initial ?? "locations");
-  if (report) {
+  function showStudy() {
+    $("study").open = true;
     $("study-heading").focus({ preventScroll: true });
     $("study").scrollIntoView({ block: "start" });
   }
+  $("go-study").addEventListener("click", showStudy);
+  if (report) showStudy();
 }
 
 if (typeof window !== "undefined") startPlayground(window);

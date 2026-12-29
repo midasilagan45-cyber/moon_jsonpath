@@ -7,7 +7,7 @@
 [![Mooncakes 0.3.3](https://img.shields.io/badge/Mooncakes-0.3.3-blue)](https://mooncakes.io/docs/midasilagan45-cyber/jsonpath@0.3.3)
 [![MoonBit CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/workflows/ci.yml/badge.svg)](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/workflows/ci.yml)
 
-**用 JSONPath 查数据，用 I-Regexp 校验字符串。** 一套纯 MoonBit 实现，两个可分别导入的包。零第三方包依赖，支持 JS、Wasm、Wasm-GC 和 Native。
+**给写 MoonBit 工具、查日志和检查配置的开发者。** 用 JSONPath 替代手写的逐层遍历，筛出错误并返回原始位置。只处理字符串时，可以单独导入 I-Regexp 校验中文服务名。两个包均为纯 MoonBit 实现，零第三方包依赖，支持 JS、Wasm、Wasm-GC 和 Native。
 
 | 从这里开始 | 能解决什么问题 | 看什么结果 |
 |---|---|---|
@@ -17,13 +17,15 @@
 
 **只需要正则？** 在 `moon.pkg` 中单独导入 `midasilagan45-cyber/jsonpath/iregexp` 即可。和 JSONPath 共用一个发行模块，安装一次就能按需选包。我们用[独立应用](tools/check_iregexp_consumer.py)在四端实测，构建中本模块只生成 `iregexp.core`，无需编译 JSONPath 主包。
 
-**为什么第二笔请求没有命中？** 它的服务名是 `repay-api`。只找 `pay-` 子串会多报一条。把下面的 `match` 换成 `search`，观察三行命中数从 **1、0、2** 变成 **1、1、2**。[查看输入和输出](docs/worked-examples.md#2-从-json-lines-链路日志里找出支付错误)
+**为什么第二笔请求没有命中？** 它的服务名是 `repay-api`。只找 `pay-` 子串会多报一条。在[支付排障](https://midasilagan45-cyber.github.io/moon_jsonpath/#example=payments)中点击「search 子串」，三行命中数从 **1、0、2** 变成 **1、1、2**。将输出切换到「节点」，点击第二行的路径即可回查。[查看输入和输出](docs/worked-examples.md#2-从-json-lines-链路日志里找出支付错误)
 
 ```text
 $.spans[?@.level == "ERROR" && match(@.service, "pay-.*")]
 ```
 
 [![在支付样本上，直接、逐份编译和预编译复用各有 80/80 组用时短于 MoonJSON 0.8.0，查看测量条件与完整表格](docs/payment-comparison.svg)](docs/prepare-once.md)
+
+[切换查看三种调用方式的四端实测](https://midasilagan45-cyber.github.io/moon_jsonpath/#example=payments&view=bench) · [下载原始计时记录](docs/prepare-once-evidence.zip)
 
 **正确性也能复核。** 在同一份上游合规测试集上，四端各自复现 [753/753 对 745/753](docs/release-comparison.md)。此处比较两个已发布包。上图比较 Git 源码与 MoonJSON 0.8.0 的固定样本，未计 CLI 输入输出或 JSON 解析。[查看未领先项与波动](docs/prepare-once.md)
 
@@ -64,6 +66,14 @@ python3 tools/check_examples.py --demo
 | [环境配置](examples/environments.json) | 哪些节点显式关闭了 TLS？ | 返回生产与测试环境各一个完整节点，字符串 `"false"` 不命中 |
 
 这条命令会编译并执行 `cmd/query`，校验真实结果，最后运行独立正则示例。默认使用 JS。可加 `--target wasm`、`--target wasm-gc` 或 `--target native`。各目标支持 `--json`，文件与标准输入适用于 JS、线性 Wasm 和 Native。详见[三条查询及原始输出](docs/worked-examples.md)。
+
+### 试试完整的公开数据
+
+[Kubernetes 接口说明](docs/openapi-example.md)有 534 条路径、1,062 个操作。用现有 CLI 找出 4 个 `PATCH /scale` 操作，再用每条规范化路径取回原值。下列命令只下载固定版公开 JSON，不连接集群。也可[预先下载，离线复核](docs/openapi-example.md#无网络或多后端复核)。
+
+```sh
+python3 tools/demo_openapi.py --download
+```
 
 ### 直接提取每条支付错误
 
