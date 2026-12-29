@@ -24,6 +24,14 @@ class StandaloneTest(unittest.TestCase):
         self.assertIn('@re.compile(', program)
         self.assertIn("repay-api  整串=false  子串=true", output)
 
+    def test_use_packaged_guide(self):
+        directory = self.root / "iregexp"
+        directory.mkdir()
+        guide = (ROOT / "iregexp/README.md").read_text(encoding="utf-8")
+        (directory / "README.md").write_text(guide.replace("--target js", "--target typo"), encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "命令"):
+            example(self.root)
+
     def test_wrong_guide_commands(self):
         guide = (ROOT / "iregexp/README.md").read_text(encoding="utf-8")
         for before, after in [("moon add " + OWN + "@", "moon add " + OWN + "@9."),

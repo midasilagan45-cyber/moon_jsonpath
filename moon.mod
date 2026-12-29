@@ -1,8 +1,8 @@
 name = "midasilagan45-cyber/jsonpath"
 
-version = "0.3.3"
+version = "0.4.0"
 
-readme = "README.md"
+readme = "MOONCAKES.md"
 
 repository = "https://github.com/midasilagan45-cyber/moon_jsonpath"
 

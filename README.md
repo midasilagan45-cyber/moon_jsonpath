@@ -17,6 +17,8 @@
 
 **能少写多少代码？** [同一条支付筛选的三种写法](docs/developer-workflow.md)在四端逐项核对。整串匹配时，示例手写函数 8 行，两个查询库各 4 行。两个查询库都只需把 `match` 换成 `search` 就能改为子串搜索。这里只统计筛选函数，不估算开发工时。
 
+**安装哪个版本？** 公开安装命令固定到已验证的 0.3.3。下文介绍的 `--mode matches` 和短模式加速可从 Git 运行。[0.4.0 本地打包实测](docs/distribution.md)列出 134 个文件、约 195 KB，含两个库、命令行、示例、常规单测和许可。注册表验收另见[发行记录](docs/registry-release.md)。
+
 **只需要正则？** 在 `moon.pkg` 中单独导入 `midasilagan45-cyber/jsonpath/iregexp` 即可。[中文接入指南](iregexp/README.md)给出可运行的独立项目。[四端构建检查](tools/check_iregexp_consumer.py)确认本模块只编译了正则子包。在[20 个服务名的两条规则](docs/iregexp-comparison.md)上，Git 版逐次传入模式，四端 16 项均快于 MoonJSON 0.8.0。已发布的 0.3.3 在同一组对照中均较慢。
 
 **为什么第二笔请求没有命中？** 它的服务名是 `repay-api`。只找 `pay-` 子串会多报一条。在[支付排障](https://midasilagan45-cyber.github.io/moon_jsonpath/#example=payments)中点击「search 子串」，三行命中数从 **1、0、2** 变成 **1、1、2**。将输出切换到「节点」，点击第二行的路径即可回查。[查看输入和输出](docs/worked-examples.md#2-从-json-lines-链路日志里找出支付错误)
@@ -177,7 +179,7 @@ fn main {
 python3 tools/check_iregexp_consumer.py --target js
 ```
 
-去掉 `--target js` 可验证四端。加 `--registry` 可改用固定的 Mooncakes 0.3.3 公开包。默认使用 Git 源码，无需联网。
+去掉 `--target js` 可验证四端。默认使用 Git 源码，无需联网。用 [`--distribution`](docs/distribution.md) 可直接验证 0.4.0 的 ZIP。指南中的 `--registry` 和 `moon add` 需要 Mooncakes 中存在对应版本。
 
 以下片段展示日期、Unicode 分类和编译复用。
 
