@@ -10,14 +10,18 @@ import sys
 import tempfile
 import zipfile
 
-from bench_support import LOCK, OWN, ROOT, dependency, verified
+from bench_support import OWN, ROOT, verified
+from check_distribution import VERSION, CHECKSUM, DISTRIBUTION, install_distribution
 from verify_acceptance import TARGETS, test_summaries
 
 
-def example():
-    guide = (ROOT / "iregexp/README.md").read_text(encoding="utf-8")
+LOCK = {OWN: (VERSION, CHECKSUM)}
+
+
+def example(library=ROOT):
+    guide = (library / "iregexp/README.md").read_text(encoding="utf-8")
     # Validate commands as data. Never execute prose from the guide.
-    for command in (f"moon add {dependency(OWN)}", "moon run --target js --frozen ."):
+    for command in (f"moon add {DISTRIBUTION}", "moon run --target js --frozen ."):
         if guide.count(f"`{command}`") != 1:
             raise ValueError(f"指南命令与示例不符 · {command}")
     blocks = re.findall(r"^```(moonbit|text)\n(.*?)^```$", guide, re.M | re.S)
@@ -33,7 +37,7 @@ def verify_install(project):
     version, digest = LOCK[OWN]
     home = Path(os.environ.get("MOON_HOME", Path.home() / ".moon"))
     archive = home / "registry/cache" / OWN / f"{version}.zip"
-    data = verified(archive.read_bytes(), digest, dependency(OWN))
+    data = verified(archive.read_bytes(), digest, DISTRIBUTION)
     root = project / ".mooncakes" / OWN
     files = {p.relative_to(root).as_posix(): p for p in root.rglob("*") if p.is_file()}
     with zipfile.ZipFile(io.BytesIO(data)) as package:
@@ -43,7 +47,7 @@ def verify_install(project):
         for name, path in files.items():
             if path.read_bytes() != package.read(name):
                 raise ValueError(f"安装内容与固定归档不符 · {name}")
-    print(f"{dependency(OWN)} · {len(files)} 个文件 · SHA-256 {digest}")
+    print(f"{DISTRIBUTION} · {len(files)} 个文件 · SHA-256 {digest}")
 
 
 def check_build(project, target, *, registry):
@@ -58,7 +62,7 @@ def check_build(project, target, *, registry):
         raise ValueError(f"{target} 构建产物不符，预期本模块只生成 {expected}，实际为 {module}")
 
 
-def exercise(project, targets, registry):
+def exercise(project, targets, registry, *, library=ROOT):
     def run(*args):
         proc = subprocess.run(["moon", *args], cwd=project, capture_output=True,
                               encoding="utf-8", timeout=240)
@@ -66,16 +70,16 @@ def exercise(project, targets, registry):
             raise RuntimeError(f"moon {' '.join(args)}\n{proc.stdout}{proc.stderr}")
         return proc.stdout, proc.stderr
 
-    mod, pkg, program, stdout = example()
+    mod, pkg, program, stdout = example(library)
     if not registry:
-        mod += '\nimport {\n  "' + dependency(OWN) + '",\n}\n'
+        mod += '\nimport {\n  "' + DISTRIBUTION + '",\n}\n'
     (project / "moon.mod").write_text(mod, encoding="utf-8")
     if registry:
-        run("add", dependency(OWN))
+        run("add", DISTRIBUTION)
         verify_install(project)
     else:
-        run("work", "init", ".", str(ROOT))
-        print("本地源码 · 独立工作区 · 仅导入 /iregexp")
+        run("work", "init", ".", str(library))
+        print("本地源码" if library == ROOT else DISTRIBUTION + " ZIP", "· 独立工作区 · 仅导入 /iregexp")
     (project / "moon.pkg").write_text(pkg, encoding="utf-8")
     (project / "main.mbt").write_text(program, encoding="utf-8")
     cases = ROOT / "tools/iregexp_consumer_test.mbt.txt"
@@ -101,11 +105,16 @@ def exercise(project, targets, registry):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--registry", action="store_true", help="使用 Mooncakes 发行包，可能联网")
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--registry", action="store_true", help="使用 Mooncakes 发行包，可能联网")
+    source.add_argument("--distribution", type=Path, help="使用固定 SHA-256 的本地发行包 ZIP")
     parser.add_argument("--target", choices=(*TARGETS, "all"), default="all")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="only-iregexp-") as tmp:
-        exercise(Path(tmp), TARGETS if args.target == "all" else [args.target], args.registry)
+        library = install_distribution(Path(tmp), args.distribution) if args.distribution else ROOT
+        app = Path(tmp) / "consumer"
+        app.mkdir()
+        exercise(app, TARGETS if args.target == "all" else [args.target], args.registry, library=library)
 
 
 if __name__ == "__main__":

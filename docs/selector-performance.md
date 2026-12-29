@@ -157,7 +157,7 @@ moon run --release --target js --frozen cmd/query -- --query '$.products[0,-1,0]
 
 ## 复算与复跑
 
-先用一条命令从仓库内的两份归档复算 **60 项取值与 36 项筛选**。首次复核不需要联网、安装 MoonBit 或解压文件。若想同时核实当前 Git 版本的生产文件，可加 `--check-source HEAD`。
+先用一条命令从仓库内的两份归档复算 **60 项取值与 36 项筛选**。首次复核不需要联网、安装 MoonBit 或解压文件。若想同时核实被测生产文件，在包含该提交的仓库中可加 `--check-source e0e738e`。
 
 ```sh
 python3 tools/bench_singular.py --reference
@@ -173,7 +173,7 @@ python3 tools/report_scenarios.py --run ../selector-report/once
 
 [筛选重新测量](prepare-once.md#重新测量)使用 `--git-control 6329212`，固定索引的重跑命令如下。
 
-Python 3.10+ 即可离线重算[原始配对记录](singular-timings.json.gz)。在仓库根目录运行。若要核对生产源码，加上 `--check-source HEAD`，或指定对应 Git 版本。通过后续修订的源码复核历史记录时，请指定被测版本。
+Python 3.10+ 即可离线重算[原始配对记录](singular-timings.json.gz)。在仓库根目录运行。若要核对生产源码，加上 `--check-source e0e738e`。0.4.0 变更了模块清单，[包内源码复核](distribution.md)单独记录差异。
 
 ```sh
 python3 tools/bench_singular.py --replay docs/singular-timings.json.gz

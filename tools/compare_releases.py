@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare two immutable registry releases on every CTS case and five example documents."""
+"""Compare pinned packages on every CTS case and five example documents."""
 import argparse
 import datetime
 import hashlib
@@ -11,6 +11,7 @@ import subprocess
 import zipfile
 
 from bench_support import LOCK, OWN, PEER, ROOT, archives, build, dependency, fresh, install, verified
+from check_distribution import CHECKSUM, VERSION, install_distribution
 from check_examples import cases
 from json_value_equal import json_value_equal, read_json
 from query_jsonl_smoke import parse_lines
@@ -135,8 +136,8 @@ def verify_recorded(current, recorded):
         raise ValueError("Results differ from the saved run. Compare the JSONL files and SDK versions.")
 
 
-def display(targets):
-    print("own", dependency(OWN), "peer", dependency(PEER))
+def display(targets, own=None):
+    print("own", own or dependency(OWN), "peer", dependency(PEER))
     for target, parts in targets.items():
         for label in ("cts", "examples"):
             r = parts[label]
@@ -173,6 +174,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--target", choices=(*TARGETS, "all"), help="Execution backend (default js)")
     parser.add_argument("--offline", action="store_true", help="Require existing verified Mooncakes cache")
+    parser.add_argument("--distribution", type=Path,
+                        help="Use the pinned current release ZIP in place of the historical own package")
     parser.add_argument("--match-archive", action="store_true",
                         help="Also require identical raw output and verdicts for the selected targets")
     mode = parser.add_mutually_exclusive_group(required=True)
@@ -180,7 +183,7 @@ def main():
     mode.add_argument("--replay", action="store_true", help="Re-score all saved results using Python alone")
     args = parser.parse_args()
     if args.replay:
-        if args.target or args.offline or args.match_archive:
+        if args.target or args.offline or args.match_archive or args.distribution:
             parser.error("--replay checks all stored targets without rebuilding")
         print("Re-scoring recorded output. No MoonBit process is started.")
         display(replay())
@@ -188,22 +191,32 @@ def main():
     out = fresh(args.out)
     cts = corpus()
     samples = scenarios()
-    packages = archives(out, args.offline, include_own=True)
+    versions = dict(LOCK)
+    if args.distribution:
+        library = install_distribution(out, args.distribution)
+        packages = archives(out, args.offline)
+        versions[OWN] = (VERSION, CHECKSUM)
+    else:
+        packages = archives(out, args.offline, include_own=True)
+    own = f"{OWN}@{versions[OWN][0]}"
     project = out / "comparison"
     project.mkdir()
     install(project, packages)
     (project / "moon.mod").write_text(
         'name = "audit/full-cts-peer"\nversion = "0.0.1"\n'
-        f'import {{ "{dependency(OWN)}", "{dependency(PEER)}", }}\n')
+        f'import {{ "{own}", "{dependency(PEER)}", }}\n')
     (project / "moon.pkg").write_text(
         'import {\n  "moonbitlang/core/json",\n'
         f'  "{OWN}" @own,\n  "{PEER}/path" @peer,\n}}\n'
         'pkgtype(kind: "executable")\n')
     (project / "main.mbt").write_bytes(runner())
     (project / "generated.mbt").write_bytes(generate(cts + samples).encode("utf-8"))
+    if args.distribution:
+        subprocess.run(["moon", "work", "init", ".", str(library)],
+                       cwd=project, check=True, timeout=60)
     requested = TARGETS if args.target == "all" else [args.target or "js"]
     sdk = subprocess.check_output(["moon", "version", "--all"], text=True).splitlines()
-    summary = dict(versions=LOCK, cts_sha256=CTS_DIGEST, runner_sha256=hashlib.sha256(runner()).hexdigest(),
+    summary = dict(versions=versions, cts_sha256=CTS_DIGEST, runner_sha256=hashlib.sha256(runner()).hexdigest(),
                    source_sha256=hashlib.sha256((project / "generated.mbt").read_bytes()).hexdigest(),
                    sdk=[line.split(" /", 1)[0] for line in sdk],
                    node=subprocess.check_output(["node", "-v"], text=True).strip() if "js" in requested else None,
@@ -217,7 +230,7 @@ def main():
         (out / f"{target}.jsonl").write_bytes(proc.stdout)
         summary["targets"][target] = evaluate(proc.stdout, cts, samples)
     (out / "report.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    display(summary["targets"])
+    display(summary["targets"], own)
     if args.match_archive:
         verify_recorded(summary["targets"], replay())
         print("Recorded output hashes and verdicts match all selected targets.")

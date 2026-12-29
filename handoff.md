@@ -1,8 +1,14 @@
 # 维护与复现
 
+## 2026-12-29 · 发行包复查
+
+[0.4.0 本地包](docs/distribution.md)固定版本与摘要。先跑 `python3 tools/check_distribution.py --exact`，再用同一 ZIP 做独立正则与四端 CTS 对照。构建临时工作区时将自有包置于调用项目之外，避免 SDK 同步注册表依赖时用缓存替换它。不要改动 [0.3.3 对照的依赖锁](tools/bench_support.py)。包内文件发生变化须重新检查 ZIP 摘要、版本、许可、示例和四端构建。
+
+正式发行以[公开回读](docs/registry-release.md)为准。若目标版本已经存在，先核对索引、实际下载和安装结果，不重复发布。将 `moon add`、`moonx` 和 Native 安装放在新目录里复核。主库指南的 `moonx`、`moon add` 和独立正则程序另用匿名的 0.3.3 复核，便于尚未同步新版本的使用者运行。JSONL 端到端试验 E1 未达门槛，保留原有实现。
+
 ## 2026-12-29 · 短路径与同一版本复测
 
-执行 `python3 tools/bench_singular.py --reference` 离线重算[五种取值和三条筛选](docs/selector-performance.md)。加 `--check-source HEAD` 核对当前生产库版本，之后改版请用本次提交号。只有默认注册表、短名称与整数下标走该准备过程。改动时先跑 [value_path_wbtest.mbt](value_path_wbtest.mbt)，再跑四端和完整验收。检查回调顺序、路径重复、空白错误位置、越界和复用后文档变化。复查整条 JSONL 命令时需另计启动、读写和 JSON 解析。
+执行 `python3 tools/bench_singular.py --reference` 离线重算[五种取值和三条筛选](docs/selector-performance.md)。加 `--check-source e0e738e` 核对生产库的被测版本。只有默认注册表、短名称与整数下标走该准备过程。改动时先跑 [value_path_wbtest.mbt](value_path_wbtest.mbt)，再跑四端和完整验收。检查回调顺序、路径重复、空白错误位置、越界和复用后文档变化。复查整条 JSONL 命令时需另计启动、读写和 JSON 解析。
 
 ## 2026-12-29 · 只导入正则的浏览器应用
 
@@ -108,7 +114,7 @@ bash tools/build_browser_demo.sh
 ## 2026-12-28 23:07 UTC+8 · 复用支付与递归查询
 
 - [PR #22](https://github.com/midasilagan45-cyber/moon_jsonpath/pull/22) 已合入 `3cbf8d6`，主分支 CI、完整合规与 Pages 部署通过。Windows 核验新旧各 90 份文件，线上 14 份资源与本地一致。
-- 本轮[三组对照](docs/prepared-field.md)随库保存。项目三场景支付直接 80/80、复用 80/80 组快于 MoonJSON。独立 OpenAPI 复用 16 项领先。重新准备后只查一次仍有 4 项未决。复算命令为 `python3 tools/report_scenarios.py --prepared-study`，在对应版本的完整克隆中追加 `--check-source HEAD` 核对源码。
+- 本轮[三组对照](docs/prepared-field.md)随库保存。项目三场景支付直接 80/80、复用 80/80 组快于 MoonJSON。独立 OpenAPI 复用 16 项领先。重新准备后只查一次仍有 4 项未决。复算命令为 `python3 tools/report_scenarios.py --prepared-study`，在完整克隆中追加 `--check-source 2972e2f` 核对源码。
 - 已发布版仍为 0.3.3。下一步按项目书 §2 保留 JSONL 逐行结果，同时让 CLI 可直接打印匹配的错误记录。对照独立 OpenAPI 的直接索引与逻辑或，用原始记录判断是否值得改动。
 
 ## 2026-12-28 23:22 UTC+8 · 逐命中输出

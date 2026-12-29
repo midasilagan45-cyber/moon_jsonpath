@@ -82,12 +82,12 @@ Linux 上用相同 Native 对象文件重新链接探针。每次计时区间包
 
 ## 复算或重跑
 
-只复算需要 Python 3.10+。在仓库根目录执行。随仓库提供的三份计时文件按文件名固定 SHA-256。脚本检查工作负载、调用模板、顺序、返回总数和数值范围，再从原始记录复算配对用时比、胜组数与判定。`µs/batch` 给出各程序每批用时中位数。分配表由独立计数文件中的总量除以批数得到。`--check-source HEAD` 另用 Git 校验独立子包及模块清单的构建输入。若后续提交修改了这些文件，请把 HEAD 换成测量时的提交，或去掉该参数只复算归档。
+只复算需要 Python 3.10+。在仓库根目录执行。随仓库提供的三份计时文件按文件名固定 SHA-256。脚本检查工作负载、调用模板、顺序、返回总数和数值范围，再从原始记录复算配对用时比、胜组数与判定。`µs/batch` 给出各程序每批用时中位数。分配表由独立计数文件中的总量除以批数得到。`--check-source e0e738e` 另用 Git 校验独立子包及模块清单的构建输入。0.4.0 更新了模块清单，需在包含该提交的仓库中核对，或去掉该参数只复算归档。
 
 ```sh
 python3 tools/bench_iregexp.py --replay docs/iregexp-releases.json.gz
-python3 tools/bench_iregexp.py --replay docs/iregexp-git.json.gz --check-source HEAD
-python3 tools/bench_iregexp.py --replay docs/iregexp-changes.json.gz --check-source HEAD
+python3 tools/bench_iregexp.py --replay docs/iregexp-git.json.gz --check-source e0e738e
+python3 tools/bench_iregexp.py --replay docs/iregexp-changes.json.gz --check-source e0e738e
 ```
 
 [两个发行包](iregexp-releases.json.gz) · [Git 与 MoonJSON](iregexp-git.json.gz) · [0.3.3 与 Git](iregexp-changes.json.gz)
