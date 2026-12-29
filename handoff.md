@@ -1,5 +1,9 @@
 # 维护与复现
 
+## 2026-12-29 · 只导入正则的浏览器应用
+
+[独立页面](docs/browser-playground.md)从 `cmd/iregexp_demo` 单独编译。修改示例时同时核对 [MoonBit 函数](cmd/iregexp_demo/bridge.mbt)与页面复制内容，保留标量位置到 UTF-16 的转换。`bash tools/build_browser_demo.sh` 检查构建依赖、输入边界、结果和 Worker 生命周期。发布时用 `bash tools/stage_browser_demo.sh` 暂存两套引擎与许可证，生成的 JS 不入库。
+
 ## 2026-12-29 · 独立正则与 JS 堆检查
 
 [独立调用对照](docs/iregexp-comparison.md)区分 0.3.3、Git 和 MoonJSON 0.8.0。先复算三份记录，再用 `python3 tools/check_iregexp_heap.py` 检查 JS 编译对象与动态查询注册表。在 JS 持久保留字面前缀时必须与原字符串脱离。只改键不足以防止编译对象引用整份输入。后续修改可用[通用状态图对照](tools/make_nesting_holdout.py)和[重叠匹配测试](iregexp/literal_tail_test.mbt)排查语义差异。

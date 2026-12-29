@@ -62,7 +62,7 @@
 - [x] [一键独立验收](docs/acceptance-runner.md) 从已提交的 Git 快照执行真实四后端检查/测试及外部消费者，保留机器可读报告和逐步日志，不改变现有工作树。
 - [x] [GitHub Actions 实际 CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52211286030)：四个后端的 check、build、test 全部通过，持续运行由仓库工作流触发。
 - [x] 发布至 Mooncakes：[midasilagan45-cyber/jsonpath@0.3.3](https://mooncakes.io/docs/midasilagan45-cyber/jsonpath@0.3.3)，公共查询与下载校验和一致；匿名新消费者四后端实际 check/run 成功（PreparedValueQuery、既有路径接口、count 及独立 I-Regexp 的 Unicode 类别查询）；Native 0.3.3 安装程序及预编译 moonx 0.3.3 均经匿名实际查询验证成功。按 `moon add midasilagan45-cyber/jsonpath@0.3.3` 安装；发布包中历史说明以[发行记录](docs/registry-release.md)补充。
-- [x] 浏览器交互示例使用 MoonBit 编译引擎；独立构建、19 项引擎契约测试通过。见[复现说明](docs/browser-playground.md)。
+- [x] [直接校验服务名](https://midasilagan45-cyber.github.io/moon_jsonpath/iregexp.html)使用单独编译的正则子包。`bash tools/build_browser_demo.sh` 同时核对两个页面的引擎、示例与 Worker 行为。见[复现说明](docs/browser-playground.md)。
 - [x] 标准 Apache-2.0 完整许可及原有署名 NOTICE；GitHub 识别 Apache License 2.0，独立匿名下载许可证字节一致。
 - [x] 开发过程中的生成器与基准可复现；不会把本地测试结果宣称为比赛评分或官方认证。
 

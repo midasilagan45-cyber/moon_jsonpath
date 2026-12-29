@@ -1,6 +1,6 @@
-# JSONPath 浏览器实验台
+# JSONPath 与独立正则实验台
 
-[打开实验台](https://midasilagan45-cyber.github.io/moon_jsonpath/) · [对照本地 CLI 原始结果](worked-examples.md) · [I-Regexp 示例](../examples/iregexp/main.mbt)
+[打开实验台](https://midasilagan45-cyber.github.io/moon_jsonpath/) · [对照本地 CLI 原始结果](worked-examples.md) · [打开独立正则实验台](https://midasilagan45-cyber.github.io/moon_jsonpath/iregexp.html)
 
 浏览器在独立 Web Worker 中执行由 MoonBit 编译的 JS 引擎。编辑的文档和查询保留在本页，不经服务器执行。切换示例、重置或重新载入页面会丢弃当前编辑。请用合成数据演示。
 
@@ -17,6 +17,20 @@
 只有预设输入和对应的两条表达式可以切换对照。切换时会重新执行 MoonBit 查询，保留当前输出模式。连续两次查询均已完成，且输出为节点、值或路径时，箭头显示匹配数的前后变化。逐行输入还会标出数量发生变化的行。这个标记只比较数量，不比较内容。编辑或回查时切换按钮会隐藏，避免覆盖自己的输入。
 
 输出模式支持节点、值、路径、首值、存在性和语法检查。按 Ctrl 或 ⌘ 加 Enter 执行。修改文档或表达式会取消旧查询并清空旧结果。语法检查只验证查询。更多示例保留图书价格、字段缺失与 null、正则筛选及重复索引。
+
+## 不用 JSON，直接校验一批服务名
+
+从页首「正则子库」打开[独立正则实验台](https://midasilagan45-cyber.github.io/moon_jsonpath/iregexp.html)。切换规则会保留测试文本并重新运行。每一行同时给出 `full_match` 整串匹配和 `search` 子串搜索的结果。浅黄色行表示两者的判断有区别。
+
+| 选择规则 | 整串命中 | 子串命中 | 为什么 |
+|---|---|---|---|
+| Unicode 字母 `pay-\p{L}+` | 2 | 4 | `pay-支付` 通过整串校验。`repay-api` 多了开头的 `re`，`pay-app2` 多了末尾的数字，只有子串命中 |
+| 任意后缀 `pay-.*` | 5 | 6 | 与支付排障的服务名规则相同，允许 `pay-` 后为空。点号不匹配回车和换行 |
+| 英文小写 `pay-[a-z]+` | 1 | 3 | 只接受 `a` 到 `z`，`pay-支付` 不再命中 |
+
+输入 `🙂[` 后按 Enter，点击「定位到规则」，应选中没有闭合的 `[`。改完文本可按 Ctrl 或 ⌘ 加 Enter 再运行。点击「恢复示例」还原六行，展开「复制 MoonBit 函数」查看[实际编译的函数](../cmd/iregexp_demo/bridge.mbt)，再按[中文指南](../iregexp/README.md)接入子包。
+
+[网页入口包](../cmd/iregexp_demo/moon.pkg)只导入 `/iregexp`。一批文本只编译一次模式。每次运行使用独立 Worker，输入不写入链接。按换行切分，空行也会校验。页面上限为 64 行，规则与原文分别最多 512 和 16,384 个 UTF-16 码元。加载与运行分别限时 20 秒和 3 秒。这些页面限制与[库的资源上限](../iregexp/README.md)分开。
 
 ## 用支付示例读对照表
 
@@ -43,6 +57,6 @@ bash tools/build_browser_demo.sh
 python3 -m http.server 4173 --bind 127.0.0.1 --directory web
 ```
 
-打开 `http://127.0.0.1:4173/`。构建生成 `web/engine.mjs` 和 `web/samples.mjs`，执行[引擎契约](../tools/test_browser_demo.mjs)、[示例与 JSONL](../tools/test_browser_examples.mjs)、[直达链接与对照表](../tools/test_browser_launch.mjs)及 [Worker 生命周期](../tools/test_browser_worker_lifecycle.mjs)测试。浏览器模块需要 HTTP(S) 服务。
+打开 `http://127.0.0.1:4173/`。独立正则页位于 `http://127.0.0.1:4173/iregexp.html`。构建生成 `web/engine.mjs`、`web/iregexp-engine.mjs` 和 `web/samples.mjs`，执行[引擎契约](../tools/test_browser_demo.mjs)、[示例与 JSONL](../tools/test_browser_examples.mjs)、[直达链接与对照表](../tools/test_browser_launch.mjs)、[Worker 生命周期](../tools/test_browser_worker_lifecycle.mjs)及[独立子包与校验结果](../tools/test_browser_iregexp.mjs)测试。浏览器模块需要 HTTP(S) 服务。
 
 运行 `bash tools/stage_browser_demo.sh /path/to/new-output` 可在新目录暂存静态资产和许可证声明。SDK 不在默认目录时，可指定 `MOONBIT_CORE_DIR`。

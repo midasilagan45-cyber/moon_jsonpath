@@ -8,7 +8,7 @@
 | §2 RFC 9535 名称、通配、索引、切片、递归和过滤 | 已覆盖。[固定 CTS](tools/make_cts_tests.py) 753 项，核对值、位置及直接与预编译入口。另有独立生成测试 | 通过有限语料不能证明所有边界安全 | [0.3.3 与 0.8.0](docs/release-comparison.md) 已逐条比较值、位置与非法查询。上游版本变化后独立复测 |
 | §2 值、节点、规范化路径、首值、存在性 | 已实现。[公开接口](pkg.generated.mbti)区分空结果与 JSON null | [MoonJSON 0.8.0](https://mooncakes.io/docs/moonbitstack/moonjson@0.8.0/path) 也提供 `Path::select_located` | 从同名商品回查各自位置。[完整 OpenAPI 示例](docs/openapi-example.md)另外核对带斜线和花括号的路径 |
 | §2 五个标准函数和强类型扩展 | 已实现。[注册表](functions.mbt)和[运行期类型测试](runtime_registry_value_type_test.mbt) | 宿主回调可改变公开数组，纯标准测试不覆盖 | 回调截短时检查直接与深层求值、调用次序和剩余选择器 |
-| §2、§3 独立 RFC 9485 子包、Unicode 和 Thompson NFA | [子包](iregexp/)可独立导入。量词上限 1,000，展开状态上限 200,000 | 共用发行模块，独立导入不等于独立下载 | [中文接入指南](iregexp/README.md)的外部应用仅导入子包。四端核对实际构建产物、完整输出、Unicode 与资源拒绝 |
+| §2、§3 独立 RFC 9485 子包、Unicode 和 Thompson NFA | [子包](iregexp/)可独立导入。[中文实验台](https://midasilagan45-cyber.github.io/moon_jsonpath/iregexp.html)直接对比整串校验与搜索。量词上限 1,000，展开状态上限 200,000 | 共用发行模块，独立导入不等于独立下载 | [中文接入指南](iregexp/README.md)的外部应用仅导入子包。四端核对实际构建产物、完整输出、Unicode 与资源拒绝 |
 | §2、§3 独立字符串匹配开销 | Git 版在[两条规则的四端对照](docs/iregexp-comparison.md)中 320/320 组用时短于 MoonJSON 0.8.0 | 已发布 0.3.3 同组落后，复杂模式仍须单独测量 | [堆探针](tools/check_iregexp_heap.py)复核缓存未保留整份输入。更换规则后复测直接和复用入口 |
 | §2 商品筛选 | [商品目录](examples/catalog.json)含多级分类，根数组中两件同名商品命中 | 项目书查询只访问根 products | 并列演示值与位置，嵌套数组另用递归查询 |
 | §2 支付日志 | [JSONL](examples/payment-traces.jsonl)每行一请求，按行命中 1、0、2 个 span。Git CLI 支持[每条错误单独一行](docs/worked-examples.md) | `matches` 不带行号，`values` 和 `nodes` 保留行号与空结果 | [切换匹配条件](docs/browser-playground.md)，回查第二行多出的 `repay-api`。再将每条错误送入标准输入查服务名 |
