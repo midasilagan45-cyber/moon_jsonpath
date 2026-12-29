@@ -1,5 +1,9 @@
 # 维护与复现
 
+## 2026-12-29 · 支付筛选的三种写法
+
+[开发者示例](docs/developer-workflow.md)中的三个函数是实际测试输入。执行 `python3 tools/compare_workflows.py --target all --out ../workflow-check`，已有固定版本缓存时可加 `--offline`。换一个新目录即可复跑。核对输出和行数分开展示，编译器或示例调整后以新报告为准。计时数据仍见[四端基准](docs/prepare-once.md)，不能据此推算人效。
+
 ## 2026-12-29 · 场景复现
 
 先看[可切换的三条查询](docs/browser-playground.md)，再看[完整 OpenAPI 文件](docs/openapi-example.md)。实验台的对照表读取 `af22e95` 固定归档。切换查询时重新执行浏览器引擎，报告不跟随自定义查询。静态网站与 Git 仓库分别部署，更新后核对线上文件和本地构建结果。

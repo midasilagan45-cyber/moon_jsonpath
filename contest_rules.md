@@ -16,6 +16,7 @@
 | §3 流式求值、安全早停和有界正则缓存 | [求值屏障](docs/mixed-filter-barriers.md)、[缓存](regex_cache.mbt)和深层测试已具备。[预编译过滤](prepared_values_wbtest.mbt)跨文档复用模式，验证回调重入与运行时覆盖 | 性能优化可能跳过回调、改变短路或增加常驻开销 | 只合入保持回调顺序并通过对照的实现 |
 | §1、§4 与 MoonJSON 实测对照和针对性优化 | [三场景四端三种调用](docs/prepare-once.md)均达预设门槛，支付分组 240/240 用时更短 | 独立 OpenAPI 单索引逐份编译在 Wasm 落后，另三端未分胜负。此前直接查在 JS 与 Wasm 落后 | 复测单值路径，保留双旧版对照 |
 | §4 JS、Wasm、Wasm-GC、Native 全量及 CI | [常规矩阵](.github/workflows/ci.yml)每次推送与 PR 执行。[扩展矩阵](.github/workflows/full-conformance.yml)单独运行 | 数量门槛需要跟随新增测试调整 | 保存每端测试数、完整日志和提交链接 |
+| §2、§4 支付筛选与规则修改 | [三种写法](docs/developer-workflow.md)四端共 504 次结果核对，Git CLI 另做 8 次 | 两库示例行数相同，行数无法预测开发时间 | 用真实需求变更复核结果、位置和改动范围，单独列明适用场景 |
 | §4 CLI、JSONL、Unicode、长数字、输出故障 | [验收脚本](tools/verify_acceptance.py)和[场景测试](tools/check_examples.py)可复跑 | Wasm-GC 只接收内联输入，另三端实测文件和标准输入 | 单独列出各端覆盖和进程退出结果 |
 | §4 Mooncakes 匿名消费、许可证和复现 | [已发布 0.3.3](docs/registry-release.md)，[Apache-2.0](LICENSE)与[第三方声明](NOTICE) | 注册表包与 Git 主线可能不同 | 分别核对匿名安装、源码和 CI，禁止混用版本证据 |
 | §4、§5 文档、示例和公开仓库 | [三场景命令](docs/worked-examples.md)、[源码](https://github.com/midasilagan45-cyber/moon_jsonpath)和[浏览器入口](https://midasilagan45-cyber.github.io/moon_jsonpath/)已提供 | 在线对照限定历史版本和固定样本，不能代表编辑后的查询 | [支付报告](https://midasilagan45-cyber.github.io/moon_jsonpath/#example=payments&view=bench)保留逐份编译的未决项和测量波动。后续换版时逐项复算归档并重新核对网页 |

@@ -15,6 +15,8 @@
 | [只用正则子库](iregexp/README.md) | 不处理 JSON，也能用 Unicode 规则校验服务名 | `pay-支付` 整串匹配，`repay-api` 仅子串匹配 |
 | [复核验收结果](SUBMISSION_CHECKLIST.md) | 查阅四端测试、性能原始记录、安装与许可 | 分开复核 Git 源码与 Mooncakes 发行包 |
 
+**能少写多少代码？** [同一条支付筛选的三种写法](docs/developer-workflow.md)在四端逐项核对。整串匹配时，示例手写函数 8 行，两个查询库各 4 行。两个查询库都只需把 `match` 换成 `search` 就能改为子串搜索。这里只统计筛选函数，不估算开发工时。
+
 **只需要正则？** 在 `moon.pkg` 中单独导入 `midasilagan45-cyber/jsonpath/iregexp` 即可。和 JSONPath 共用一个发行模块，安装一次就能按需选包。我们用[独立应用](tools/check_iregexp_consumer.py)在四端实测，构建中本模块只生成 `iregexp.core`，无需编译 JSONPath 主包。
 
 **为什么第二笔请求没有命中？** 它的服务名是 `repay-api`。只找 `pay-` 子串会多报一条。在[支付排障](https://midasilagan45-cyber.github.io/moon_jsonpath/#example=payments)中点击「search 子串」，三行命中数从 **1、0、2** 变成 **1、1、2**。将输出切换到「节点」，点击第二行的路径即可回查。[查看输入和输出](docs/worked-examples.md#2-从-json-lines-链路日志里找出支付错误)
