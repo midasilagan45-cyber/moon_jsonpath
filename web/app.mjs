@@ -183,6 +183,8 @@ export function startPlayground({ document, location, navigator, Worker, setTime
     $("trace-open").textContent = "";
     $("trace-rows").replaceChildren();
     $("intro").hidden = false;
+    $("scene-title").textContent = "JSONPath 实验台";
+    $("scene-copy").textContent = "选择场景，修改查询，直接查看匹配的值与位置。";
     output = "";
     $("output").textContent = "";
     $("output").hidden = true;
@@ -207,17 +209,20 @@ export function startPlayground({ document, location, navigator, Worker, setTime
     $("intro").hidden = !$("trace").hidden;
   }
 
-  function selectPath(path, line, focusOnReturn = null) {
+  function selectPath(path, line, replay = null) {
     const source = input();
-    previous ??= { ...source, focusOnReturn, file: $("filename").textContent, tip: $("tip").textContent };
+    previous ??= {
+      ...source, focusOnReturn: replay?.focusOnReturn,
+      file: $("filename").textContent, tip: $("tip").textContent,
+    };
     $("back").hidden = false;
     if (line !== undefined) {
       source.document = source.document.split("\n")[line - 1];
       $("filename").textContent = "原始第 " + line + " 行";
     }
     fill({ ...source, query: path, format: "json", mode: "nodes" });
-    $("tip").textContent = "正在按规范化路径回查。返回上次查询可查看全部匹配。";
-    run();
+    $("tip").textContent = "按路径回查原文，返回可恢复上次查询。";
+    run(false, replay);
   }
 
   function append(parent, tag, value, className = "") {
@@ -255,7 +260,16 @@ export function startPlayground({ document, location, navigator, Worker, setTime
       const tr = append($("trace-rows"), "tr", "", line === extra.line ? "extra" : "");
       append(tr, "th", String(line).padStart(2, "0")).scope = "row";
       const names = append(tr, "td", "");
-      for (const { value } of hits) append(names, "span", value.service);
+      for (const { path, value } of hits) {
+        if (line === extra.line && path === extra.path) {
+          const link = append(names, "button", value.service, "trace-link");
+          link.type = "button";
+          link.setAttribute("aria-label", value.service + "，回查第 " + line + " 行原文");
+          link.addEventListener("click", openTrace);
+        } else {
+          append(names, "span", value.service);
+        }
+      }
       append(tr, "td", hits.length);
       append(tr, "td", kept);
     }
@@ -264,14 +278,37 @@ export function startPlayground({ document, location, navigator, Worker, setTime
     $("trace").hidden = false;
   }
 
-  $("trace-open").addEventListener("click", () => {
+  function openTrace() {
     updateContrast();
     if (!traceHit || $("compare").hidden) return;
     const choice = $("query").value === samples.payments.query ? "original" : "alternate";
-    selectPath(traceHit.path, traceHit.line, choice);
+    selectPath(traceHit.path, traceHit.line, { ...traceHit, focusOnReturn: choice });
     $("back").focus({ preventScroll: true });
-    $("back").scrollIntoView({ block: "center" });
-  });
+    $("scene-title").scrollIntoView({ block: "start" });
+    $("back").scrollIntoView({ block: "nearest" });
+  }
+  $("trace-open").addEventListener("click", openTrace);
+
+  // Only decorate small, already serialized previews. Never parse a
+  // number again, split a quoted string, or turn data into HTML.
+  let highlightBudget = 0;
+  function drawValue(parent, text) {
+    if (!highlightBudget || text.length > 1024) {
+      append(parent, "pre", text);
+      return;
+    }
+    const pre = append(parent, "pre", "");
+    const tokens = /"(?:[^"\\]|\\.)*"|true|false|null|-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/g;
+    let start = 0;
+    for (const { 0: token, index } of text.matchAll(tokens)) {
+      if (index > start) pre.append(text.slice(start, index));
+      start = index + token.length;
+      const kind = text[start] === ":" ? "key" : token[0] === '"' ? "string" : "scalar";
+      append(pre, "span", token, "json-" + kind);
+      if (--highlightBudget === 0) break;
+    }
+    if (start < text.length) pre.append(text.slice(start));
+  }
 
   function drawMatches(parent, nodes, mode, line) {
     if (!nodes.length) append(parent, "p", "没有匹配的节点", "empty");
@@ -279,7 +316,7 @@ export function startPlayground({ document, location, navigator, Worker, setTime
       const path = mode === "nodes" ? node.path : node;
       const hit = append(parent, "div", "", "hit");
       append(hit, "strong", "匹配 " + String(index + 1).padStart(2, "0"));
-      if (mode === "nodes") append(hit, "pre", display(node.value, true));
+      if (mode === "nodes") drawValue(hit, display(node.value, true));
       const link = append(hit, "button", path, "path");
       link.type = "button";
       link.title = "只查询这个位置";
@@ -304,6 +341,7 @@ export function startPlayground({ document, location, navigator, Worker, setTime
     $("view").disabled = !canPreview;
     $("view").hidden = !canPreview;
     if (!canPreview) return;
+    highlightBudget = 512;
     if (!result.jsonl) {
       drawMatches($("items"), result.result, result.mode);
       return;
@@ -324,9 +362,9 @@ export function startPlayground({ document, location, navigator, Worker, setTime
         drawMatches(block, row.result, result.mode, row.line);
       } else if (result.mode === "values") {
         if (!row.result.length) append(block, "p", "没有匹配的节点", "empty");
-        for (const value of row.result) append(block, "pre", JSON.stringify(value));
+        for (const value of row.result) drawValue(block, JSON.stringify(value));
       } else {
-        append(block, "pre", JSON.stringify(row.result));
+        drawValue(block, JSON.stringify(row.result));
       }
     }
   }
@@ -359,10 +397,18 @@ export function startPlayground({ document, location, navigator, Worker, setTime
 
   function finish(ticket, result, elapsed, review) {
     if (active?.ticket !== ticket) return;
-    const before = active.before;
+    const { before, replay } = active;
     stop();
     draw(result, before);
     if (result.ok) {
+      // Tie the explanation to this successful replay. A failed or
+      // cancelled Worker must never restore a stale sample conclusion.
+      if (replay) {
+        const { line, service } = replay;
+        $("scene-title").textContent = "第 " + line + " 行 · " + service;
+        $("scene-copy").textContent = "pay- 前面多了 " + service.slice(0, service.indexOf("pay-")) +
+          "，只有 search 会命中。";
+      }
       const rows = result.jsonl ? result.result.length + " 行 · " : "";
       let matches = result.count + " 个匹配";
       if (result.mode === "check") matches = "语法有效";
@@ -416,7 +462,7 @@ export function startPlayground({ document, location, navigator, Worker, setTime
     });
   }
 
-  function run(compare = false) {
+  function run(compare = false, replay = null) {
     const before = compare === true ? lastCounts : null;
     lastCounts = null;
     updateContrast();
@@ -446,7 +492,7 @@ export function startPlayground({ document, location, navigator, Worker, setTime
     }
     const ticket = ++serial;
     const fail = (kind, message) => finish(ticket, { ok: false, error: { kind, message } }, 0);
-    active = { worker, ticket, before, phase: "loading",
+    active = { worker, ticket, before, replay, phase: "loading",
       timer: setTimeout(() => fail("engine_load_timeout", "引擎资源加载超时。" + (offlineHelp || "请检查网络并重试。")), 20000) };
     $("run").disabled = true;
     $("metrics").textContent = "加载中";

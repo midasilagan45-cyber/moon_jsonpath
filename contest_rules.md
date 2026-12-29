@@ -11,7 +11,7 @@
 | §2、§3 独立 RFC 9485 子包、Unicode 和 Thompson NFA | [子包](iregexp/)可独立导入。[中文实验台](https://midasilagan45-cyber.github.io/moon_jsonpath/iregexp.html)直接对比整串校验与搜索。量词上限 1,000，展开状态上限 200,000 | 共用发行模块，独立导入不等于独立下载 | [中文接入指南](iregexp/README.md)的外部应用仅导入子包。四端核对实际构建产物、完整输出、Unicode 与资源拒绝 |
 | §2、§3 独立字符串匹配开销 | Git 版在[两条规则的四端对照](docs/iregexp-comparison.md)中 320/320 组用时短于 MoonJSON 0.8.0 | 已发布 0.3.3 同组落后。[独立扩展对照](docs/iregexp-results.md)四端各有 180 个判断。两种逐次传入的复杂模式仍落后 | [堆探针](tools/check_iregexp_heap.py)复核缓存未保留整份输入。更换规则后复测直接和复用入口 |
 | §2 商品筛选 | [商品目录](examples/catalog.json)含多级分类，根数组中两件同名商品命中 | 项目书查询只访问根 products | 并列演示值与位置，嵌套数组另用递归查询 |
-| §2 支付日志 | [JSONL](examples/payment-traces.jsonl)每行一请求，按行命中 1、0、2 个 span。Git CLI 支持[每条错误单独一行](docs/worked-examples.md) | `matches` 不带行号，`values` 和 `nodes` 保留行号与空结果 | [支付排障首屏](https://midasilagan45-cyber.github.io/moon_jsonpath/#example=payments)按行号与路径定位多报的 `repay-api`。返回后切换匹配条件，核查三行数量。再将每条错误送入标准输入查服务名 |
+| §2 支付日志 | [JSONL](examples/payment-traces.jsonl)每行一请求，按行命中 1、0、2 个 span。Git CLI 支持[每条错误单独一行](docs/worked-examples.md) | `matches` 不带行号，`values` 和 `nodes` 保留行号与空结果 | [支付排障首屏](https://midasilagan45-cyber.github.io/moon_jsonpath/#example=payments)可点击 `repay-api`，按行号与路径回到原始节点。返回后切换匹配条件，核查三行数量。再将每条错误送入标准输入查服务名 |
 | §2 配置审计 | [配置](examples/environments.json)返回两个显式关闭 TLS 的节点。新增[递归成员过滤](field_filter.mbt)及 12,000 层深度验证 | 仅匹配布尔值 false，不能据此判断实际网络连接 | 保留缺失、字符串、null 与层间顺序对照，显示完整路径 |
 | §3 Lexer、Parser、AST、解析期类型校验 | [解析器](parser.mbt)及[诊断](error.mbt)已实现 | 复杂查询中定位错误的成本 | 用错误输入验证字符位置、错误分类和修正后查询 |
 | §3 流式求值、安全早停和有界正则缓存 | [求值屏障](docs/mixed-filter-barriers.md)、[缓存](regex_cache.mbt)和深层测试已具备。[预编译过滤](prepared_values_wbtest.mbt)跨文档复用模式，验证回调重入与运行时覆盖 | 性能优化可能跳过回调、改变短路或增加常驻开销 | 只合入保持回调顺序并通过对照的实现 |
@@ -19,7 +19,7 @@
 | §4 JS、Wasm、Wasm-GC、Native 全量及 CI | [常规矩阵](.github/workflows/ci.yml)每次推送与 PR 执行。[扩展矩阵](.github/workflows/full-conformance.yml)单独运行 | 数量门槛需要跟随新增测试调整 | 保存每端测试数、完整日志和提交链接 |
 | §2、§4 支付筛选与规则修改 | [三种写法](docs/developer-workflow.md)四端共 504 次结果核对，Git CLI 另做 8 次 | 两库示例行数相同，行数无法预测开发时间 | 用真实需求变更复核结果、位置和改动范围，单独列明适用场景 |
 | §4 CLI、JSONL、Unicode、长数字、输出故障 | [验收脚本](tools/verify_acceptance.py)和[场景测试](tools/check_examples.py)可复跑 | Wasm-GC 只接收内联输入，另三端实测文件和标准输入 | 单独列出各端覆盖和进程退出结果 |
-| §4 示例在受限网络下演示 | [离线 ZIP](docs/browser-playground.md)包含两页、两份编译引擎和许可 | 部分浏览器策略会禁用本地 Worker | 在新浏览器会话断网冷启动，再核对路径与正则结果 |
+| §4 示例在受限网络下演示 | [离线 ZIP](docs/browser-playground.md)包含两页、两份编译引擎和许可 | 部分浏览器策略会禁用本地 Worker | [浏览器检查](tools/check_browser_layout.mjs)覆盖 32 种宽度。在新会话断网打开，复核触控、键盘、行号、路径和返回 |
 | §4 Mooncakes 匿名消费、许可证和复现 | [已发布 0.3.3](docs/registry-release.md)，[Apache-2.0](LICENSE)与[第三方声明](NOTICE) | [0.4.0 解包验证](docs/distribution.md)覆盖四端，已区分本机重打包与注册表原始 ZIP | 逐文件核对匿名下载、源码和清单，再记录 CI 和公开回执 |
 | §4、§5 文档、示例和公开仓库 | [三场景命令](docs/worked-examples.md)、[源码](https://github.com/midasilagan45-cyber/moon_jsonpath)和[浏览器入口](https://midasilagan45-cyber.github.io/moon_jsonpath/)已提供 | 在线对照限定历史版本和固定样本，不能代表编辑后的查询 | [支付报告](https://midasilagan45-cyber.github.io/moon_jsonpath/#example=payments&view=bench)保留逐份编译的未决项和测量波动。后续换版时逐项复算归档并重新核对网页 |
 

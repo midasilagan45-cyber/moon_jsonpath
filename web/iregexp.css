@@ -1,82 +1,60 @@
-.regex .wrap { max-width: 1240px; }
-#other-example { font-size: 14px; font-weight: 600; color: var(--green); white-space: nowrap; }
+.regex .wrap { max-width: 1250px; }
+.regex .intro { grid-template-columns: minmax(0,1fr) auto; }
+#other-example { grid-column: 2; grid-row: 1 / 4; align-self: center; margin: 0; }
 .regex tbody small { display: block; font: 12px/1.4 var(--code); color: var(--muted); white-space: normal; }
-@media (max-width: 850px) {
-  #other-example { display: inline-block; margin-top: 5px; }
-}
-.workspace, .snippet {
-  border: 1px solid var(--line);
-  border-radius: 16px;
-  background: white;
-  box-shadow: 0 6px 18px rgb(20 46 58 / 4%);
-}
 .rulebar { padding: 17px 22px 14px; border-bottom: 1px solid var(--line); }
 .rulehead, .rowhead, .entry, #presets, .copyline { display: flex; align-items: center; gap: 12px; }
 .rulehead, .rowhead, .copyline { justify-content: space-between; }
 .regex label, .regex h2 { font: 650 15px/1.55 system-ui, "Microsoft YaHei", sans-serif; }
-#presets { gap: 6px; }
-#presets button {
-  padding: 6px 12px;
-  border-radius: 9px;
-  border: 1px solid var(--line);
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 600;
-}
-#presets button:hover, #presets button[aria-pressed="true"] { border-color: #299b83; color: var(--green); }
-#presets button[aria-pressed="true"] { background: var(--mint); }
 .entry { margin: 11px 0 7px; }
 #pattern, #names {
   font: 16px/1.6 var(--code);
-  border: 1px solid #c4d5d9;
+  border: 1px solid #cccfe6;
   border-radius: 10px;
-  background: #f9fbfb;
+  background: #f8f8ff;
   color: var(--ink);
   width: 100%;
   min-width: 0;
 }
-#pattern { padding: 11px 15px; height: 50px; }
+#pattern { color: #39338b; padding: 11px 15px; height: 50px; }
 #pattern[aria-invalid="true"] { border-color: #ac3939; }
-#execute {
-  height: 50px;
-  min-width: 132px;
-  background: var(--green);
-  border-radius: 10px;
-  color: white;
-  font-weight: 650;
+#execute { height: 50px; min-width: 144px; }
+#execute::before {
+  content: ""; width: 14px; height: 14px; background: currentColor;
+  clip-path: polygon(12% 4%, 92% 50%, 12% 96%);
 }
-#execute:hover { background: #034f42; }
+.workspace:has(.feedback[aria-busy="true"]) #execute::before { clip-path: inset(12% round 2px); }
 #hint, #limits, #status { color: var(--muted); font-size: 13px; }
 .compare { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); }
 .compare section { padding: 17px 22px 20px; min-width: 0; }
 .source { border-right: 1px solid var(--line); }
 .rowhead { min-height: 26px; }
-#names { display: block; margin: 12px 0 8px; padding: 12px 15px; height: 262px; font-size: 15px; line-height: 2; resize: vertical; }
-#counts { font-size: 13px; color: var(--green); font-weight: 600; }
+#names { background: var(--editor); color: #ececff; display: block; margin: 12px 0 8px; padding: 12px 15px; height: 262px; font-size: 15px; line-height: 2; resize: vertical; }
+#counts { font-size: 13px; color: var(--accent); font-weight: 600; }
 #status:not(:empty) { margin-top: 11px; }
 #status[data-error="true"] { color: #942e29; }
 #where { margin-top: 6px; }
 .sheet { margin-top: 10px; max-height: 392px; overflow: auto; border-radius: 9px; border: 1px solid var(--line); }
 .regex table { table-layout: fixed; width: 100%; border-spacing: 0; }
 .regex th, .regex td { padding: 8px 13px; font-size: 14px; vertical-align: middle; text-align: center; }
-.regex thead th { background: #eef4f4; position: sticky; top: 0; font-size: 13px; color: #405962; font-weight: 600; }
+.regex thead th { background: #f5f6fd; position: sticky; top: 0; font-size: 13px; color: var(--muted); font-weight: 600; }
 .regex th:first-child { text-align: left; width: 47%; }
 .regex tbody th { font: 14px/1.55 var(--code); white-space: pre-wrap; overflow-wrap: anywhere; unicode-bidi: plaintext; }
-.regex td, .regex tbody th { border-top: 1px solid #e5edef; }
+.regex td, .regex tbody th { border-top: 1px solid var(--line); }
 .regex tr.different { background: #fff9ed; }
-.regex .pass { color: var(--green); font-weight: 650; }
+.regex .pass { color: #08765e; font-weight: 650; }
 .regex .miss { color: var(--muted); }
 .regex .empty { font: 13px system-ui, sans-serif; color: var(--muted); }
 .explain { display: grid; grid-template-columns: 1fr 1fr; gap: 46px; padding: 21px 6px; }
 .explain p, .snippet p { font-size: 14px; margin-top: 6px; color: var(--muted); line-height: 1.75; overflow-wrap: anywhere; }
 .explain code, .snippet code { color: var(--ink); font: 14px/1.6 var(--code); }
-.evidence a, .snippet a { color: var(--green); font-size: 13px; font-weight: 600; }
+.evidence a, .snippet a { color: var(--accent); font-size: 13px; font-weight: 600; }
 .evidence a { display: inline-block; margin-top: 7px; }
 .snippet { padding: 0 19px; }
 .snippet summary { font-weight: 650; padding: 15px 0; cursor: pointer; }
 .snippet p { margin: 0 0 10px; }
-.snippet pre { overflow: auto; padding: 15px; border-radius: 10px; background: #102e39; }
-.snippet pre code { color: #f0fffd; }
+.snippet pre { overflow: auto; padding: 15px; border-radius: 10px; background: var(--editor); }
+.snippet pre code { color: #efefff; }
 .copyline { margin: 12px 0; }
 .regex footer a { flex-shrink: 0; }
 @media (max-width: 800px) {
@@ -85,13 +63,19 @@
   #names { height: 170px; line-height: 1.5; }
   .explain { gap: 14px; }
 }
+@media (max-width: 620px) {
+  body.regex { --hero: 206px; }
+  .regex .intro { grid-template-columns: minmax(0, 1fr); padding-bottom: 19px; }
+  #other-example { grid-area: auto; font-size: 13px; padding: 8px 14px; }
+}
 @media (max-width: 560px) {
   .rulebar, .compare section { padding: 13px; }
   .rulehead, .rowhead { flex-wrap: wrap; gap: 5px; }
   .rulehead { align-items: start; flex-direction: column; }
   #presets { gap: 4px; width: 100%; }
   #presets button { padding: 8px 4px; font-size: 12px; flex: 1 0 auto; }
-  #execute { min-width: 81px; font-size: 14px; }
+  #execute::before { display: none; }
+  #execute { padding-inline: 0; min-width: 81px; font-size: 14px; }
   .entry { gap: 7px; }
   #pattern, #names { padding-inline: 9px; }
   .regex th, .regex td, .regex thead th { padding: 8px 4px; font-size: 12px; }

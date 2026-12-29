@@ -14,12 +14,14 @@
 
 | 操作 | 观察结果 |
 | --- | --- |
-| 打开首页，点击「回查第 2 行原文」 | 第二笔模拟请求的 `repay-api` 含有 `pay-`，但前面多了 `re`。按行号及路径 `$['spans'][0]` 回查，服务返回 `refused`。点击「返回上次查询」恢复三行输入 |
+| 点击首页第二行的 `repay-api` 或「回查第 2 行原文」 | 第二笔模拟请求的 `repay-api` 含有 `pay-`，但前面多了 `re`。按行号及路径 `$['spans'][0]` 回查，服务返回 `refused`。点击「返回上次查询」恢复三行输入 |
 | 选择「商品筛选」，分别点击两个“素描本”下的路径，再试「只看价格」 | 原始下标是 0 和 3。每条路径都可作为查询重新执行。点击「返回上次查询」还原原来的筛选。去掉库存条件后，还会出现零库存的橡皮和未标库存的墨水 |
 | 选择「支付排障」，点击「search 子串」 | 三行命中数从 1、0、2 变成 1、1、2。第二行变色，新增的是 `repay-api`。点击「match 整串」还原 |
 | 选中「search 子串」，输出模式选「节点」，点击第二行路径 | 按 `$['spans'][0]` 回查第二笔请求的报错。返回时还原完整 JSONL 及原查询 |
 | 选择「配置审计」，点击「字符串 "false"」 | 原来选中两个关闭 TLS 的对象，修改后只选中一个写成字符串的配置 |
 | 输入 `$["😀"]#`，执行后点击「定位错误」 | 选中非法字符 `#`。查询偏移按 Unicode 标量计，选区已换算为浏览器使用的 UTF-16 单位 |
+
+**只用键盘也能试。** 从「回查第 2 行原文」按 Tab 到 `repay-api`，按 Enter 查看原文。焦点会落到返回按钮，再按 Enter 恢复原查询和匹配方式。长结果可从「复制」按 Tab 进入明细区，再用 PageDown 翻页。
 
 **首页的数字从哪里来？** 默认打开支付排障。在值、节点、路径三种模式下，Worker 用同一份模拟日志分别执行整串和子串查询，再逐行比对规范化路径，找出多报的节点。每行都是独立文档，相同的路径可能出现在不同的行。编辑区旁的耗时只计当前查询，额外两次对照不计入。编辑样本后，首页的结论会消失。
 
@@ -65,6 +67,7 @@
 
 - 构建脚本从 `examples/` 读取三份原始输入，与命令行演示共用查询表达式。网页资产不包含这些用例的标准答案。
 - JSONL 预览按 LF 或 CRLF 划分物理行。非空输入中的空白行、行首 BOM 和无效 JSON 会报告首个出错行。本页一次性显示整批结果。处理流式输入、保留首个错误前的成功输出请用 [CLI](query-cli.md)。
+- 短结果卡片用不同颜色区分键名、字符串和其他值。着色以已有的序列化文本为准，每次最多标出 512 处，超过 1,024 个 UTF-16 码元的单个预览保持纯文本。复制和原始输出不带颜色。
 - 预览使用引擎返回的 JSON。若再次序列化可能改变数字或成员顺序，则直接显示并复制引擎原文。数值比较采用库的 binary64 语义。此保护不会还原引擎在解析时已规范化的数字。单文档首值模式的无匹配结果带有 `"found":false` 和 `"value":null`，判定时请检查 `found`。
 - 文档最多 65,536 个 UTF-16 单位，查询最多 1,024 个。批量最多 256 条，每个文档最多 5,000 个 JSON 节点。结果估算过大时提前拒绝。单次响应和批量输出均设有 262,144 单位的限制。大于 100 个匹配、100 行或 32,768 单位的结果只显示文本。缩进可能超预算时使用紧凑 JSON。`first` 和 `exists` 只显示是否命中，批量模式统计命中的行数。
 - 引擎加载超时 20 秒，加载完成后执行超时 3 秒。计时只涵盖 Worker 的本次运算及结果转换。浏览器预览耗时不应用于比较其他库的查询速度。
@@ -81,3 +84,16 @@ python3 -m http.server 4173 --bind 127.0.0.1 --directory web
 打开 `http://127.0.0.1:4173/`。独立正则页位于 `http://127.0.0.1:4173/iregexp.html`。构建生成 `web/engine.mjs`、`web/iregexp-engine.mjs` 和 `web/samples.mjs`，执行[引擎契约](../tools/test_browser_demo.mjs)、[示例与 JSONL](../tools/test_browser_examples.mjs)、[直达链接与对照表](../tools/test_browser_launch.mjs)、[Worker 生命周期](../tools/test_browser_worker_lifecycle.mjs)及[独立子包与校验结果](../tools/test_browser_iregexp.mjs)测试。源码目录的模块化预览需要 HTTP(S) 服务，离线包可以直接从文件打开。
 
 运行 `bash tools/stage_browser_demo.sh /path/to/new-output` 会在新目录生成静态网页、许可声明和 `moon-jsonpath-offline.zip`。[打包脚本](../tools/offline_demo.py)只选择两页、使用说明和许可文件。[离线测试](../tools/test_offline_workers.mjs)从生成的 ZIP 取出两个引擎，核对 3 个场景的 6 种模式、坏行提示、正则匹配及样式与脚本的 SHA-256。SDK 不在默认目录时，可指定 `MOONBIT_CORE_DIR`。
+
+### 可选的浏览器回归
+
+请先完成上节的构建，确保 `../preview` 和 `../preview-offline` 尚未创建。已装 Playwright 和匹配的 Chromium 时，在仓库根目录执行下面的命令。脚本需要 Node 能解析 `playwright-core`，只在这项检查中使用。构建 MoonBit 包和打开演示均不需要安装它。
+
+```sh
+bash tools/stage_browser_demo.sh ../preview
+python3 -m zipfile -e ../preview/moon-jsonpath-offline.zip ../preview-offline
+node tools/check_browser_layout.mjs ../preview
+node tools/check_browser_layout.mjs ../preview-offline --offline
+```
+
+[检查脚本](../tools/check_browser_layout.mjs)分别读取本机静态文件和断网解压页。三种查询场景及两种正则示例各测 32 个视口宽度，另外用触控与键盘回查误报、恢复原查询、滚动长结果。测试使用 Chromium 的模拟视口，不覆盖所有真机、字体或浏览器。
