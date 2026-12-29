@@ -4,6 +4,12 @@
 
 浏览器在独立 Web Worker 中执行由 MoonBit 编译的 JS 引擎。编辑的文档和查询保留在本页，不经服务器执行。切换示例、重置或重新载入页面会丢弃当前编辑。请用合成数据演示。
 
+## 无需安装的离线演示
+
+[下载离线 ZIP](https://midasilagan45-cyber.github.io/moon_jsonpath/moon-jsonpath-offline.zip)，先完整解压，再用现代浏览器打开 `index.html` 或 `iregexp.html`。两页带有各自的 MoonBit 引擎，断开网络也能修改规则、查询数据、切换示例和回查路径。页内标明的 GitHub 文档、源码等外部链接需要联网。
+
+在线和离线使用同一份编译结果。离线页嵌入样例、样式及引擎，在本页创建独立 Worker，无需本地 HTTP 服务器。脚本和样式都受内容摘要限制。若浏览器或管理策略阻止本地 Worker，请用在线版或下文的本地 HTTP 预览。两者使用相同的输入上限。
+
 ## 三分钟试用
 
 | 操作 | 观察结果 |
@@ -57,6 +63,6 @@ bash tools/build_browser_demo.sh
 python3 -m http.server 4173 --bind 127.0.0.1 --directory web
 ```
 
-打开 `http://127.0.0.1:4173/`。独立正则页位于 `http://127.0.0.1:4173/iregexp.html`。构建生成 `web/engine.mjs`、`web/iregexp-engine.mjs` 和 `web/samples.mjs`，执行[引擎契约](../tools/test_browser_demo.mjs)、[示例与 JSONL](../tools/test_browser_examples.mjs)、[直达链接与对照表](../tools/test_browser_launch.mjs)、[Worker 生命周期](../tools/test_browser_worker_lifecycle.mjs)及[独立子包与校验结果](../tools/test_browser_iregexp.mjs)测试。浏览器模块需要 HTTP(S) 服务。
+打开 `http://127.0.0.1:4173/`。独立正则页位于 `http://127.0.0.1:4173/iregexp.html`。构建生成 `web/engine.mjs`、`web/iregexp-engine.mjs` 和 `web/samples.mjs`，执行[引擎契约](../tools/test_browser_demo.mjs)、[示例与 JSONL](../tools/test_browser_examples.mjs)、[直达链接与对照表](../tools/test_browser_launch.mjs)、[Worker 生命周期](../tools/test_browser_worker_lifecycle.mjs)及[独立子包与校验结果](../tools/test_browser_iregexp.mjs)测试。源码目录的模块化预览需要 HTTP(S) 服务，离线包可以直接从文件打开。
 
-运行 `bash tools/stage_browser_demo.sh /path/to/new-output` 可在新目录暂存静态资产和许可证声明。SDK 不在默认目录时，可指定 `MOONBIT_CORE_DIR`。
+运行 `bash tools/stage_browser_demo.sh /path/to/new-output` 会在新目录生成静态网页、许可声明和 `moon-jsonpath-offline.zip`。[打包脚本](../tools/offline_demo.py)只选择两页、使用说明和许可文件。[离线测试](../tools/test_offline_workers.mjs)从生成的 ZIP 取出两个引擎，核对 3 个场景的 6 种模式、坏行提示、正则匹配及样式与脚本的 SHA-256。SDK 不在默认目录时，可指定 `MOONBIT_CORE_DIR`。

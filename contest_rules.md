@@ -19,6 +19,7 @@
 | §4 JS、Wasm、Wasm-GC、Native 全量及 CI | [常规矩阵](.github/workflows/ci.yml)每次推送与 PR 执行。[扩展矩阵](.github/workflows/full-conformance.yml)单独运行 | 数量门槛需要跟随新增测试调整 | 保存每端测试数、完整日志和提交链接 |
 | §2、§4 支付筛选与规则修改 | [三种写法](docs/developer-workflow.md)四端共 504 次结果核对，Git CLI 另做 8 次 | 两库示例行数相同，行数无法预测开发时间 | 用真实需求变更复核结果、位置和改动范围，单独列明适用场景 |
 | §4 CLI、JSONL、Unicode、长数字、输出故障 | [验收脚本](tools/verify_acceptance.py)和[场景测试](tools/check_examples.py)可复跑 | Wasm-GC 只接收内联输入，另三端实测文件和标准输入 | 单独列出各端覆盖和进程退出结果 |
+| §4 示例在受限网络下演示 | [离线 ZIP](docs/browser-playground.md)包含两页、两份编译引擎和许可 | 部分浏览器策略会禁用本地 Worker | 在新浏览器会话断网冷启动，再核对路径与正则结果 |
 | §4 Mooncakes 匿名消费、许可证和复现 | [已发布 0.3.3](docs/registry-release.md)，[Apache-2.0](LICENSE)与[第三方声明](NOTICE) | [0.4.0 解包验证](docs/distribution.md)覆盖四端，已区分本机重打包与注册表原始 ZIP | 逐文件核对匿名下载、源码和清单，再记录 CI 和公开回执 |
 | §4、§5 文档、示例和公开仓库 | [三场景命令](docs/worked-examples.md)、[源码](https://github.com/midasilagan45-cyber/moon_jsonpath)和[浏览器入口](https://midasilagan45-cyber.github.io/moon_jsonpath/)已提供 | 在线对照限定历史版本和固定样本，不能代表编辑后的查询 | [支付报告](https://midasilagan45-cyber.github.io/moon_jsonpath/#example=payments&view=bench)保留逐份编译的未决项和测量波动。后续换版时逐项复算归档并重新核对网页 |
 

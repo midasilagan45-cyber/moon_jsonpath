@@ -13,6 +13,7 @@
 |---|---|---|
 | [直接查支付日志](https://midasilagan45-cyber.github.io/moon_jsonpath/#example=payments) | 在 JSONL 里找出支付服务的错误，再按路径回查 | 3 笔请求分别命中 **1、0、2** 条 |
 | [在线校验服务名](https://midasilagan45-cyber.github.io/moon_jsonpath/iregexp.html) | 不处理 JSON，也能用 Unicode 规则校验服务名 | `pay-支付` 整串匹配，`repay-api` 仅子串匹配 |
+| [下载离线演示包](https://midasilagan45-cyber.github.io/moon_jsonpath/moon-jsonpath-offline.zip) | 不装 SDK、不启动服务器，完整解压后双击打开 | `index.html` 查日志，`iregexp.html` 验证服务名 |
 | [复核验收结果](SUBMISSION_CHECKLIST.md) | 查阅四端测试、性能原始记录、安装与许可 | 分开复核 Git 源码与 Mooncakes 发行包 |
 
 **能少写多少代码？** [同一条支付筛选的三种写法](docs/developer-workflow.md)在四端逐项核对。整串匹配时，示例手写函数 8 行，两个查询库各 4 行。两个查询库都只需把 `match` 换成 `search` 就能改为子串搜索。这里只统计筛选函数，不估算开发工时。

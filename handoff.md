@@ -1,5 +1,9 @@
 # 维护与复现
 
+## 2026-12-29 · 离线演示
+
+先运行 `bash tools/build_browser_demo.sh`，再运行 `bash tools/stage_browser_demo.sh ../new-site`，目标目录须为新目录。复核两份 HTML 相互跳转、支付误报路径、复制、取消、横向溢出与离线首屏。离线引擎需要适配编译器输出的 ES 导出名，打包脚本遇到未知结构会拒绝生成。仅在暂存的在线页面加入下载入口，避免给离线用户展示无效链接。保留七份许可与声明文件。
+
 ## 2026-12-29 · 发行包复查
 
 [0.4.0 本地包](docs/distribution.md)固定版本与摘要。先跑 `python3 tools/check_distribution.py`，再用同一 ZIP 做独立正则与四端 CTS 对照。`--exact` 仅用于核对原始 ZIP。换文件系统重打包时，两个对照脚本用 `--repacked` 检查全部路径和内容。`--distribution` 与 `--registry` 始终检查完整 ZIP。构建临时工作区时将自有包置于调用项目之外，避免 SDK 同步注册表依赖时用缓存替换它。不要改动 [0.3.3 对照的依赖锁](tools/bench_support.py)。包内文件发生变化须重新检查 ZIP 摘要、版本、许可、示例和四端构建。
