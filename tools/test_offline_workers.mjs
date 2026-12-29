@@ -58,5 +58,12 @@ for (const pattern of ["pay-\\p{L}+", "pay-.*", "pay-[a-z]+", "🙂["]) {
   assert.equal(response.kind, "result");
   assert.deepEqual(response.result, JSON.parse(run_iregexp(pattern, text)));
 }
+const six = "𠮷\n吉\n𠮷野\n吉野\n🌐\n𐐀";
+for (const pattern of ["𠮷", "吉", "."]) {
+  const response = match({ pattern, text: six });
+  assert.equal(response.kind, "result");
+  assert.deepEqual(response.result.rows, six.split("\n").map(line =>
+    pattern === "." ? [Array.from(line).length === 1, true] : [line === pattern, line.includes(pattern)]));
+}
 assert.doesNotMatch(regex, /run__jsonpath|payment-traces\.jsonl/);
-console.log("Offline ZIP: 18 query modes, payment comparison, JSONL diagnostics, 4 regex cases, both CSP hashes PASS");
+console.log("Offline ZIP: 18 query modes, payment comparison, JSONL diagnostics, 7 regex cases, both CSP hashes PASS");
