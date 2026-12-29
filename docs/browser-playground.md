@@ -83,11 +83,11 @@ python3 -m http.server 4173 --bind 127.0.0.1 --directory web
 
 打开 `http://127.0.0.1:4173/`。独立正则页位于 `http://127.0.0.1:4173/iregexp.html`。构建生成 `web/engine.mjs`、`web/iregexp-engine.mjs` 和 `web/samples.mjs`，执行[引擎契约](../tools/test_browser_demo.mjs)、[示例与 JSONL](../tools/test_browser_examples.mjs)、[直达链接与对照表](../tools/test_browser_launch.mjs)、[Worker 生命周期](../tools/test_browser_worker_lifecycle.mjs)及[独立子包与校验结果](../tools/test_browser_iregexp.mjs)测试。源码目录的模块化预览需要 HTTP(S) 服务，离线包可以直接从文件打开。
 
-运行 `bash tools/stage_browser_demo.sh /path/to/new-output` 会在新目录生成静态网页、许可声明和 `moon-jsonpath-offline.zip`。[打包脚本](../tools/offline_demo.py)只选择两页、使用说明和许可文件。[离线测试](../tools/test_offline_workers.mjs)从生成的 ZIP 取出两个引擎，核对 3 个场景的 6 种模式、坏行提示、正则匹配及样式与脚本的 SHA-256。SDK 不在默认目录时，可指定 `MOONBIT_CORE_DIR`。
+运行 `bash tools/stage_browser_demo.sh /path/to/new-output` 会在新目录生成静态网页、许可声明和 `moon-jsonpath-offline.zip`。[打包脚本](../tools/offline_demo.py)把在线演示生成为两份 HTML 及各自的 Worker。ZIP 内只包含两页、使用说明和许可文件。[离线测试](../tools/test_offline_workers.mjs)从生成的 ZIP 取出两个引擎，核对 3 个场景的 6 种模式、坏行提示、正则匹配及样式与脚本的 SHA-256。SDK 不在默认目录时，可指定 `MOONBIT_CORE_DIR`。
 
 ### 可选的浏览器回归
 
-请先完成上节的构建，确保 `../preview` 和 `../preview-offline` 尚未创建。已装 Playwright 和匹配的 Chromium 时，在仓库根目录执行下面的命令。脚本需要 Node 能解析 `playwright-core`，只在这项检查中使用。构建 MoonBit 包和打开演示均不需要安装它。
+请先完成上节的构建，确保 `../preview` 和 `../preview-offline` 尚未创建。已装 Playwright 和匹配的 Chromium 时，在仓库根目录执行下面的命令。脚本需要 Node 能解析 `playwright-core`，供布局检查和下方的启动计时使用。构建 MoonBit 包和打开演示均不需要安装它。
 
 ```sh
 bash tools/stage_browser_demo.sh ../preview
@@ -97,3 +97,20 @@ node tools/check_browser_layout.mjs ../preview-offline --offline
 ```
 
 [检查脚本](../tools/check_browser_layout.mjs)分别读取本机静态文件和断网解压页。三种查询场景及两种正则示例各测 32 个视口宽度，另外用触控与键盘回查误报、恢复原查询、滚动长结果。测试使用 Chromium 的模拟视口，不覆盖所有真机、字体或浏览器。
+
+### 从打开页面到首个结果
+
+在线页把样式、示例和界面脚本放进 HTML。浏览器随后只需请求一个同源 Worker。支付页的首次请求数从 7 个减到 2 个，正则页从 6 个减到 2 个。两页分别使用各自的 MoonBit 引擎。每次查询仍启动独立 Worker，运行超时可以终止。离线包保留同一份 Worker 代码，把它放在本地文件里。
+
+要复测，先在同一份源码上按上节构建并生成 `../preview`，避免混用其他版本的站点。然后运行 `node tools/bench_browser_startup.mjs ../preview`。需要与布局检查相同的 Playwright 环境。下表为[本地配对记录](browser-startup.json)的中位数，单位为毫秒。
+
+| 页面 | 每次响应额外延迟 | 模块化预览出结果 | 打包站点出结果 | 打包更快 | 首次内容绘制，预览 → 打包 |
+|---|---:|---:|---:|---:|---:|
+| 支付排障 | 0 | 338.5 | 296 | 10/10 | 286 → 274 |
+| 独立正则 | 0 | 224.5 | 205 | 7/10 | 196 → 200 |
+| 支付排障 | 90 | 874 | 473.5 | 10/10 | 446 → 370 |
+| 独立正则 | 90 | 601 | 296 | 10/10 | 384 → 286 |
+
+[计时脚本](../tools/bench_browser_startup.mjs)在 Windows、Chromium 158.0.8127.18、Node.js 26.12.1 上使用本机 HTTP、预先 gzip 压缩的响应及 `no-store`。每组交替先后顺序，每次在新浏览上下文中导航，记录成功状态写入页面的时间，并单列首次内容绘制。脚本核对支付页的行数、匹配总数和误报按钮，或正则页的整串、子串计数。按钮回查与返回由上面的布局检查覆盖。
+
+固定延迟模型能展示减少串行请求的效果。零额外延迟下，正则页虽然更早写入结果，首次绘制的中位数却晚了 4 毫秒。数据不包含真实公网的 DNS、TLS、带宽限制或人的操作时间，也不能代替库性能测试。
