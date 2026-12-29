@@ -1,0 +1,49 @@
+///|
+test "one compiled rule distinguishes whole names and substrings" {
+  let re = @re.compile("pay-\\p{L}+")
+  for name in ["pay-支付", "pay-𠀀", "pay-API"] {
+    assert_true(re.full_match(name))
+    assert_true(re.search(name))
+  }
+  assert_false(re.full_match("repay-api"))
+  assert_true(re.search("repay-api"))
+  assert_false(re.search("pay-42"))
+  assert_false(re.full_match("pay-😀"))
+  assert_true(re.full_match("pay-支付"))
+}
+
+///|
+test "I-Regexp literals and escaped punctuation" {
+  assert_true(@re.full_match("^pay$", "^pay$"))
+  assert_false(@re.full_match("^pay$", "pay"))
+  assert_true(@re.search("pay\\.api", "故障 pay.api"))
+  assert_false(@re.search("pay\\.api", "故障 payXapi"))
+}
+
+///|
+test "invalid range is a typed error" {
+  let rejected = try {
+    ignore(@re.compile("[z-a]"))
+    false
+  } catch {
+    @re.RegexError::InvalidRange(_, 'z', 'a') => true
+    _ => false
+  }
+  assert_true(rejected)
+}
+
+///|
+test "quantifier and expanded-state limits are separate from a non-match" {
+  ignore(@re.parse("(a{500}){500}"))
+  for pattern in ["a{1001}", "(a{500}){500}"] {
+    let rejected = try {
+      ignore(@re.compile(pattern))
+      false
+    } catch {
+      @re.RegexError::InvalidQuantifier(_, message) =>
+        message.has_prefix("implementation resource limit:")
+      _ => false
+    }
+    assert_true(rejected)
+  }
+}

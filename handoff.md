@@ -1,8 +1,12 @@
 # 维护与复现
 
+## 2026-12-29 · 独立正则包
+
+[中文指南](iregexp/README.md)也是外部应用的源代码。改动指南后运行 `python3 tools/check_iregexp_consumer.py`。每次提交的四端 CI 走本地工作区，单独加 `--registry` 才使用公开发行包。只导入子包和只下载子包是两件事。支付日志性能记录见 [PR #26](https://github.com/midasilagan45-cyber/moon_jsonpath/pull/26)。
+
 ## 2026-12-29 · 验收复核
 
-[线上交互页基线](https://github.com/midasilagan45-cyber/moon_jsonpath/pull/25)的速度表对应 2972e2f。新一轮[逐份编译记录](docs/prepare-once.md)可在本次源码运行 python3 tools/report_scenarios.py --once-study --check-source HEAD 复核。独立样本优先查单索引，演示优先核对整串匹配与子串搜索。发布包仍为 0.3.3。
+[线上交互页基线](https://github.com/midasilagan45-cyber/moon_jsonpath/pull/25)的速度表对应 2972e2f。新一轮[逐份编译记录](docs/prepare-once.md)可在本次源码运行 python3 tools/report_scenarios.py --once-study --check-source af22e95 复核。独立样本优先查单索引，演示优先核对整串匹配与子串搜索。发布包仍为 0.3.3。
 
 ## 2026-12-28 · 版本边界
 

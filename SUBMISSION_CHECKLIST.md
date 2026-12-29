@@ -4,6 +4,17 @@
 
 公开仓库：[midasilagan45-cyber/moon_jsonpath](https://github.com/midasilagan45-cyber/moon_jsonpath)。软件采用 Apache-2.0 许可证，与标准测试及 Unicode 数据有关的第三方许可见 `third_party/`。
 
+## 四项验收导航
+
+| 核查项 | 可直接检查的证据 |
+|---|---|
+| 项目完成度 | [项目书逐项对照](contest_rules.md) · [商品、支付、配置三个场景](docs/worked-examples.md) · [命令行手册](docs/query-cli.md) |
+| 代码质量 | [公开接口](pkg.generated.mbti) · [逐次提交 CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/workflows/ci.yml) · [完整验收](docs/acceptance-runner.md) · [独立标准语料对照](docs/release-comparison.md) |
+| 开源合规性 | [提交历史](https://github.com/midasilagan45-cyber/moon_jsonpath/commits/main/) · [Apache-2.0](LICENSE) · [项目声明](NOTICE) · [测试集及 Unicode 许可](third_party/) |
+| MoonBit 生态相关性 | [Mooncakes 匿名安装](docs/registry-release.md) · [单独导入 I-Regexp](iregexp/README.md) · [外部项目接入](docs/consumer-parser.md) |
+
+**正则子库独立性可直接验证。** 在仓库根目录运行 `python3 tools/check_iregexp_consumer.py --target js`，应用只导入 `/iregexp`。应看到 `iregexp.core`、外部测试 4/4 和四个服务名的匹配结果。去掉 `--target js` 可复核四端，另加 `--registry` 可复核公开包。需要 Python 3.10+、MoonBit SDK 及对应后端环境。
+
 ## 三分钟验收
 
 1. [打开实验台](https://midasilagan45-cyber.github.io/moon_jsonpath/)。检查两个同名商品的不同位置，点其中一个路径回查。切换到支付排障和配置审计，观察第二行的空结果与两个关闭 TLS 的节点。

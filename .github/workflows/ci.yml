@@ -44,6 +44,8 @@ jobs:
         run: |
           python3 tools/check_examples.py --target "${{ matrix.target }}"
           python3 tools/check_examples.py --demo --target "${{ matrix.target }}"
+      - name: Build the standalone I-Regexp consumer from its Chinese guide
+        run: python3 tools/check_iregexp_consumer.py --target "${{ matrix.target }}"
       - name: Acceptance report validation controls
         if: matrix.target == 'js'
         run: python3 -m unittest discover -s tools -p 'test_*.py'

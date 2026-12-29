@@ -12,11 +12,11 @@ $.spans[?@.level == "ERROR" && match(@.service, "pay-.*")]
 
 ## 先复核数据
 
-在仓库根目录用 Python 3.10+ 执行第一条命令。它只读[已归档记录](prepare-once-evidence.zip)，校验摘要和输入，按顺序检查每个进程的标签、轮次、计数和汇总并重算结果。第二条命令需要完整 Git 历史，对照 [6329212](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/632921246ad7518af889e3f949dbe7615cd8c621) 及当前版本各 90 个 MoonBit 构建输入。后续提交若改变构建输入，请指定测量版本的提交号。
+在仓库根目录用 Python 3.10+ 执行第一条命令。它只读[已归档记录](prepare-once-evidence.zip)，校验摘要和输入，按顺序检查每个进程的标签、轮次、计数和汇总并重算结果。第二条命令需要完整 Git 历史，对照 [6329212](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/632921246ad7518af889e3f949dbe7615cd8c621) 及[测量版本 af22e95](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/af22e9500acea9e92f8261aec8e6147f930d732e)各 90 个 MoonBit 构建输入。
 
 ```sh
 python3 tools/report_scenarios.py --once-study
-python3 tools/report_scenarios.py --once-study --check-source HEAD
+python3 tools/report_scenarios.py --once-study --check-source af22e95
 ```
 
 | 调用方式 | 本库 Git 版 | MoonJSON 0.8.0 | 每进程批次 |
