@@ -1,5 +1,9 @@
 # 维护与复现
 
+## 2026-12-29 · 短路径与同一版本复测
+
+执行 `python3 tools/bench_singular.py --reference` 离线重算[五种取值和三条筛选](docs/selector-performance.md)。加 `--check-source HEAD` 核对当前生产库版本，之后改版请用本次提交号。只有默认注册表、短名称与整数下标走该准备过程。改动时先跑 [value_path_wbtest.mbt](value_path_wbtest.mbt)，再跑四端和完整验收。检查回调顺序、路径重复、空白错误位置、越界和复用后文档变化。复查整条 JSONL 命令时需另计启动、读写和 JSON 解析。
+
 ## 2026-12-29 · 只导入正则的浏览器应用
 
 [独立页面](docs/browser-playground.md)从 `cmd/iregexp_demo` 单独编译。修改示例时同时核对 [MoonBit 函数](cmd/iregexp_demo/bridge.mbt)与页面复制内容，保留标量位置到 UTF-16 的转换。`bash tools/build_browser_demo.sh` 检查构建依赖、输入边界、结果和 Worker 生命周期。发布时用 `bash tools/stage_browser_demo.sh` 暂存两套引擎与许可证，生成的 JS 不入库。

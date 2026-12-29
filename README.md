@@ -29,7 +29,9 @@ $.spans[?@.level == "ERROR" && match(@.service, "pay-.*")]
 
 [切换查看三种调用方式的四端实测](https://midasilagan45-cyber.github.io/moon_jsonpath/#example=payments&view=bench) · [下载原始计时记录](docs/prepare-once-evidence.zip)
 
-**正确性也能复核。** 在同一份上游合规测试集上，四端各自复现 [753/753 对 745/753](docs/release-comparison.md)。此处比较两个已发布包。上图比较 Git 源码与 MoonJSON 0.8.0 的固定样本，未计 CLI 输入输出或 JSON 解析。[查看未领先项与波动](docs/prepare-once.md)
+**正确性也能复核。** 在同一份上游合规测试集上，四端各自复现 [753/753 对 745/753](docs/release-comparison.md)。此处比较两个已发布包。上图比较 `af22e95` 与 MoonJSON 0.8.0 的固定样本，未计 CLI 输入输出或 JSON 解析。[查阅该轮的局限](docs/prepare-once.md)。
+
+**新一轮四端复测。** [Kubernetes 取字段](docs/selector-performance.md) 60 项、商品和日志等原有场景 36 项，均达到对 MoonJSON 0.8.0 的领先门槛。两组各有 5 项同版波动提示。执行 `python3 tools/bench_singular.py --reference` 可离线复算。
 
 A pure MoonBit JSONPath library and JSON Lines CLI. Locate matching values, reselect them using normalized paths, or use the standalone RFC 9485 regex engine. Tested on JS, Wasm, Wasm-GC and Native.
 
@@ -248,7 +250,7 @@ Git 版对短字面前缀和简单重复做了优化，4 项有同程序重复�
 
 每批查询三份已解析的日志，按顺序命中 1、0、2 条。直接查用 `query_values`，逐份编译在每份文档上执行 `prepare_values` 和 `eval_values`，重复查询时可提前准备一次。对手相应使用 MoonJSON 0.8.0 的 `select`、`compile` 后执行一次、`compile` 后重复执行。
 
-下表为**同组 MoonJSON 耗时 ÷ 本库 Git 版耗时**的中位数。两数对应两轮，每轮十组。12 项各有 20/20 组本库更快。† 表示至少一轮的同版对照中位比超出 0.90–1.10。
+下表为**同组 MoonJSON 耗时 ÷ 本库 `af22e95` 耗时**的中位数。两数对应两轮，每轮十组。12 项各有 20/20 组本库更快。† 表示至少一轮的同版对照中位比超出 0.90–1.10。
 
 | 后端 | 直接查 | 逐份编译再查 | 预编译后复用 |
 |---|---:|---:|---:|
@@ -257,7 +259,7 @@ Git 版对短字面前缀和简单重复做了优化，4 项有同程序重复�
 | Wasm-GC | 2.318 / 2.231 † | 2.121 / 2.109 † | 3.848 / 4.164 |
 | Native | 2.175 / 2.329 † | 1.932 / 1.547 | 9.023 / 8.785 |
 
-每轮均达到 1.05 且至少 8/10 组严格更快才称领先。商品、支付和配置三个样例共 36 项达到门槛，718/720 组本库用时更短，15 项同版对照有波动。独立 Kubernetes OpenAPI 投影中，逐份编译的 16 项有 12 项领先。固定索引查询在 Wasm 落后，另三端未决。此前的[固定索引直接查询](docs/descendant-filter.md)也有短板。完整[方法、分配、体积与局限](docs/prepare-once.md)及[原始记录](docs/prepare-once-evidence.zip)均可下载。
+每轮均达到 1.05 且至少 8/10 组严格更快才称领先。商品、支付和配置三个样例共 36 项达到门槛，718/720 组本库用时更短，15 项同版对照有波动。该轮固定下标查询逐份编译在 Wasm 落后，另三端未决。下节给出改进后的实测。完整[方法、分配、体积与局限](docs/prepare-once.md)及[原始记录](docs/prepare-once-evidence.zip)均可下载。
 
 以下命令分别复算归档和对照 Git 构建输入。后者需要含对照提交的完整历史。重新测量见[复跑指引](docs/prepare-once.md#重新测量)。
 
@@ -265,6 +267,19 @@ Git 版对短字面前缀和简单重复做了优化，4 项有同程序重复�
 python3 tools/report_scenarios.py --once-study
 python3 tools/report_scenarios.py --once-study --check-source af22e95
 ```
+
+### 从 API 响应取第一条记录
+
+从 Kubernetes 的 1,062 条操作中，用 `$.api.operations[0].operationId` 读第一条操作的标识符。新版沿用原有词法检查，直接为短名称和下标路径生成取值计划。Native 直接查一次的外部分配请求从 74 次降到 33 次。下表是两轮 MoonJSON 0.8.0 ÷ 本库 Git 版的配对耗时比中位数，判定方法与 † 标记同上。
+
+| 后端 | 直接查 | 逐份编译 | 预编译后复用 |
+|---|---:|---:|---:|
+| JS | 1.402 / 1.448 | 1.393 / 1.427 | 4.382 / 3.792 † |
+| Wasm | 1.361 / 1.365 | 1.396 / 1.389 | 6.561 / 6.551 |
+| Wasm-GC | 1.553 / 1.573 † | 1.467 / 1.489 | 3.649 / 3.779 |
+| Native | 1.932 / 1.857 | 1.889 / 1.823 | 8.927 / 9.377 |
+
+首项查询 12 项中每项都达门槛，238/240 组本库更快。另测了末项、单字段、缺失值和多选，再复测原有三场景。支付日志 240/240 组本库更快。详见[绝对时间、分配、波动及复现步骤](docs/selector-performance.md)。该版本的改进主要来自解析与准备阶段，复用已编译查询时相对本库前版没有测到稳定提速。
 
 <details>
 <summary>此前四版的结果与复核命令</summary>

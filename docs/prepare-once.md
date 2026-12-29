@@ -62,6 +62,8 @@ python3 tools/report_scenarios.py --once-study --check-source af22e95
 
 独立输入取自[固定 Kubernetes 版本](https://github.com/kubernetes/kubernetes/blob/f28b4c9efbca5c5c0af716d9f2d5702667ee8a45/api/openapi-spec/swagger.json)的 1,062 项操作。递归筛选、带正则的存在性检查及逻辑或在四端均达门槛。固定索引 `$.api.operations[0].operationId` 在 Wasm 上为 0.881 / 0.889，胜组 0/10、1/10，对手领先。JS、Wasm-GC 和 Native 未决。不能把这一项和[先前的直接 API 测量](descendant-filter.md)或[预编译复用](prepared-field.md)混为一谈。这里没有测整份 OpenAPI 的解析时间。
 
+**后续改进。** [短路径与下标复测](selector-performance.md)保留相同首项查询与对手版本。首项逐份编译的四个后端均达到门槛。原始数据留在本页，便于区分测试轮次。
+
 ### 一次准备的成本
 
 先前的[字段复用](prepared-field.md)先构造通用查询树，再重读相同词元。现在，默认注册表下少于 64 个词元的短字段过滤器，若被[受限语法](../field_filter.mbt)完整识别，就从紧凑的类型化计划[构造等价的通用查询树](../prepared_values.mbt)，供运行时替换函数时使用。比较、存在性、`match`、`search` 和按次序的 `&&` 可以进入该路径。只要不完全符合，或调用方在准备时传入注册表，便从首个词元用通用语法处理。保留类型检查、回调顺序、短路、重入与错误位置。
