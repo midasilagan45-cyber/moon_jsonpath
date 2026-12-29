@@ -4,7 +4,13 @@ self.onmessage = ({ data }) => {
   try {
     const start = performance.now();
     const result = evaluate(data);
-    self.postMessage({ id: data.id, result, elapsed: performance.now() - start });
+    const elapsed = performance.now() - start;
+    // The timing above covers the selected query only. The preset comparison
+    // uses both node lists, even when the editor requests just values.
+    const review = result.ok && data.review
+      ? data.review.map(query => evaluate({ ...data, query, mode: "nodes" }))
+      : undefined;
+    self.postMessage({ id: data.id, result, elapsed, review });
   } catch (error) {
     self.postMessage({
       id: data.id,

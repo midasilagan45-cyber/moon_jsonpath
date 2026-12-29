@@ -11,7 +11,9 @@ export function selection(text, offset) {
   return [start, start + (chars[offset]?.length ?? 0)];
 }
 
-export function startRegexDemo({ document, navigator, Worker, setTimeout, clearTimeout }) {
+export function startRegexDemo({ document, location, navigator, Worker, setTimeout, clearTimeout }) {
+  const offlineHelp = location?.protocol === "file:"
+    ? "请完整解压并用支持本地 Worker 的浏览器打开，或改用在线版。" : "";
   const $ = id => document.getElementById(id);
   const pattern = $("pattern"), names = $("names"), execute = $("execute");
   const buttons = [...$("presets").querySelectorAll("button")];
@@ -116,7 +118,7 @@ export function startRegexDemo({ document, navigator, Worker, setTimeout, clearT
     try {
       worker = new Worker("./iregexp-worker.mjs", { type: "module" });
     } catch {
-      message("无法启动独立引擎，请从网页服务打开本页。", true);
+      message("无法启动独立引擎。" + (offlineHelp || "请从网页服务打开本页。"), true);
       return;
     }
     const job = { worker, ready: false };
@@ -129,8 +131,8 @@ export function startRegexDemo({ document, navigator, Worker, setTimeout, clearT
       stop();
       message(text, true);
     }
-    job.timer = setTimeout(() => fail("加载超时，请检查连接后重试。"), 20000);
-    worker.onerror = worker.onmessageerror = () => fail("引擎加载或执行失败，请重试。");
+    job.timer = setTimeout(() => fail("加载超时。" + (offlineHelp || "请检查连接后重试。")), 20000);
+    worker.onerror = worker.onmessageerror = () => fail("引擎加载或执行失败。" + (offlineHelp || "请重试。"));
     worker.onmessage = ({ data }) => {
       if (active !== job) return;
       if (data?.kind === "ready" && !job.ready) {

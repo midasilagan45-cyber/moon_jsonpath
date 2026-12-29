@@ -1,5 +1,9 @@
 # 维护与复现
 
+## 2026-12-29 · 支付误报回查
+
+首页和支付直达使用同一份 [JSONL 模拟输入](examples/payment-traces.jsonl)。检查两条查询逐行得到 1、1、2 与 1、0、2，回查第 2 行，再返回原文档和模式。更换样本时同步检查 [Worker](web/worker.mjs)、[界面测试](tools/test_browser_launch.mjs)与 [离线实际执行](tools/test_offline_workers.mjs)。回查必须按行区分相同路径。编辑输入、取消或报错时不得保留示例结论。语法、存在、首值模式不显示命中数对照。
+
 ## 2026-12-29 · 离线演示
 
 先运行 `bash tools/build_browser_demo.sh`，再运行 `bash tools/stage_browser_demo.sh ../new-site`，目标目录须为新目录。复核两份 HTML 相互跳转、支付误报路径、复制、取消、横向溢出与离线首屏。离线引擎需要适配编译器输出的 ES 导出名，打包脚本遇到未知结构会拒绝生成。仅在暂存的在线页面加入下载入口，避免给离线用户展示无效链接。保留七份许可与声明文件。

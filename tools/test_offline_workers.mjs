@@ -41,8 +41,15 @@ for (const sample of Object.values(samples)) {
     assert.equal(response.result.ok, true);
   }
 }
+const payment = samples.payments;
+const review = [payment.query, payment.query.replace("match(", "search(")];
+const response = query({ ...payment, review });
+assert.deepEqual(response.result, evaluate(payment));
+assert.deepEqual(response.review, review.map(query => evaluate({ ...payment, mode: "nodes", query })));
+assert.equal(response.review[1].result[1].result[0].path, "$['spans'][0]");
 const error = { ...samples.payments, document: "{}\n\n" };
 assert.equal(query(error).result.error.line, 2);
+assert.equal(query({ ...error, review }).review, undefined);
 assert.deepEqual(query(error).result, evaluate(error));
 const match = start(regex);
 const text = "pay-api\npay-支付\nrepay-api\npay-42\npay-app2\npay-";
@@ -52,4 +59,4 @@ for (const pattern of ["pay-\\p{L}+", "pay-.*", "pay-[a-z]+", "🙂["]) {
   assert.deepEqual(response.result, JSON.parse(run_iregexp(pattern, text)));
 }
 assert.doesNotMatch(regex, /run__jsonpath|payment-traces\.jsonl/);
-console.log("Offline ZIP: 18 query modes, JSONL diagnostics, 4 regex cases, both CSP hashes PASS");
+console.log("Offline ZIP: 18 query modes, payment comparison, JSONL diagnostics, 4 regex cases, both CSP hashes PASS");
