@@ -2,7 +2,7 @@
 
 ## 2026-12-29 · 发行包复查
 
-[0.4.0 本地包](docs/distribution.md)固定版本与摘要。先跑 `python3 tools/check_distribution.py --exact`，再用同一 ZIP 做独立正则与四端 CTS 对照。构建临时工作区时将自有包置于调用项目之外，避免 SDK 同步注册表依赖时用缓存替换它。不要改动 [0.3.3 对照的依赖锁](tools/bench_support.py)。包内文件发生变化须重新检查 ZIP 摘要、版本、许可、示例和四端构建。
+[0.4.0 本地包](docs/distribution.md)固定版本与摘要。先跑 `python3 tools/check_distribution.py`，再用同一 ZIP 做独立正则与四端 CTS 对照。`--exact` 仅用于核对原始 ZIP。换文件系统重打包时，两个对照脚本用 `--repacked` 检查全部路径和内容。`--distribution` 与 `--registry` 始终检查完整 ZIP。构建临时工作区时将自有包置于调用项目之外，避免 SDK 同步注册表依赖时用缓存替换它。不要改动 [0.3.3 对照的依赖锁](tools/bench_support.py)。包内文件发生变化须重新检查 ZIP 摘要、版本、许可、示例和四端构建。
 
 正式发行以[公开回读](docs/registry-release.md)为准。若目标版本已经存在，先核对索引、实际下载和安装结果，不重复发布。将 `moon add`、`moonx` 和 Native 安装放在新目录里复核。主库指南的 `moonx`、`moon add` 和独立正则程序另用匿名的 0.3.3 复核，便于尚未同步新版本的使用者运行。JSONL 端到端试验 E1 未达门槛，保留原有实现。
 

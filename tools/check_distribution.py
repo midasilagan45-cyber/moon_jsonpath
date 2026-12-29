@@ -2,11 +2,12 @@
 """Verify the actual Mooncakes ZIP, then build the documented app against it."""
 import argparse
 from hashlib import sha256
+from io import BytesIO
 import json
 from pathlib import Path
 import re
 import shlex
-from stat import S_ISLNK
+from stat import S_IFMT, S_IFREG, S_ISLNK
 import subprocess
 from tempfile import TemporaryDirectory
 import zipfile
@@ -17,6 +18,7 @@ from query_cli_smoke import TARGETS
 # Keep the installation guide separate from archived 0.3.3 benchmarks.
 VERSION = "0.4.0"
 CHECKSUM = "3d52c51beb38ab0bf7b67fc101b7b87ef43033aab7bfc7953af4f1318b0c2e29"
+CONTENT_SHA256 = "d7c660a4b60f443684c53d087b8b709e409cddd3fa11f14d7ed0606aa082821a"
 DISTRIBUTION = f"{OWN}@{VERSION}"
 
 # Development tools and historical evidence stay in Git. The independently
@@ -62,12 +64,45 @@ def validate(archive, root, expected):
                 raise ValueError(f"Different package bytes: {name}")
 
 
-def install_distribution(out, archive):
-    # Fail closed before extracting files or starting a compiler. This tree
-    # must be outside the app: the SDK synchronizes its own .mooncakes tree.
-    data = verified(archive.read_bytes(), CHECKSUM, DISTRIBUTION)
+def content_digest(data):
+    """Hash the exact set of regular files, ignoring ZIP order and mode bits."""
+    if len(data) > 2_000_000:
+        raise ValueError("ZIP too large")
+    digest = sha256()
+    with zipfile.ZipFile(BytesIO(data)) as z:
+        entries = z.infolist()
+        if (len(entries) > 512 or len(set(z.namelist())) != len(entries)
+                or sum(e.file_size for e in entries) > 2_000_000):
+            raise ValueError("Duplicate members or excessive package size")
+        for item in sorted(entries, key=lambda e: e.filename):
+            name = item.filename
+            if (item.orig_filename != name or not re.fullmatch(r"[a-zA-Z0-9._/-]+", name)
+                    or any(part in ("", ".", "..") for part in name.split("/"))
+                    or S_IFMT(item.external_attr >> 16) not in (0, S_IFREG)
+                    or item.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED)
+                    or item.flag_bits & 1):
+                raise ValueError(f"Unexpected ZIP entry: {name}")
+            digest.update(name.encode("utf-8") + b"\0" + sha256(z.read(item)).digest())
+    return digest.hexdigest()
+
+
+def install_distribution(out, archive, *, repacked=False):
+    # Fail closed before extracting or compiling. Never resolve a package
+    # merely because its declared version matches the registry version.
+    with archive.open("rb") as stream:
+        data = stream.read(2_000_001)
+    if repacked:
+        if content_digest(data) != CONTENT_SHA256:
+            raise ValueError(f"Content SHA-256 mismatch for {DISTRIBUTION}")
+        print(f"Local rebuild · verified content SHA-256 {CONTENT_SHA256}")
+    else:
+        verified(data, CHECKSUM, DISTRIBUTION)
+    # Keep these sources outside the comparison project's own .mooncakes,
+    # which the SDK can replace while resolving dependency versions.
     install(out, {OWN: data})
-    return out / ".mooncakes" / OWN
+    actual = sha256(data).hexdigest()
+    print(f"{DISTRIBUTION} · ZIP SHA-256 {actual}")
+    return out / ".mooncakes" / OWN, actual
 
 
 def guide(markdown, version):
@@ -113,9 +148,13 @@ def exercise(root, target, *, exact=False):
         name = f"{OWN.replace('/', '-')}-{version}.zip"
         archive = build / "publish" / name
         validate(archive, root, expected)
-        print(name, len(expected), "files", archive.stat().st_size, "bytes", sha256(archive.read_bytes()).hexdigest())
+        data = archive.read_bytes()
+        print(name, len(expected), "files", len(data), "bytes", sha256(data).hexdigest())
+        print("Content SHA-256", content_digest(data))
         if exact:
-            verified(archive.read_bytes(), CHECKSUM, DISTRIBUTION)
+            verified(data, CHECKSUM, DISTRIBUTION)
+            if content_digest(data) != CONTENT_SHA256:
+                raise ValueError("Recorded archive and content digests disagree")
         lib, app = out / "unpacked", out / "consumer"
         with zipfile.ZipFile(archive) as z:
             z.extractall(lib)
@@ -140,6 +179,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--target", default="all", choices=(*TARGETS, "all"))
     parser.add_argument("--exact", action="store_true",
-                        help="Also require the recorded release ZIP digest (same SDK and line endings)")
+                        help="Also require the recorded release ZIP digest (including entry order and metadata)")
     args = parser.parse_args()
     exercise(ROOT, args.target, exact=args.exact)

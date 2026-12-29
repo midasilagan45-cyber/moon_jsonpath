@@ -179,7 +179,7 @@ fn main {
 python3 tools/check_iregexp_consumer.py --target js
 ```
 
-去掉 `--target js` 可验证四端。默认使用 Git 源码，无需联网。用 [`--distribution`](docs/distribution.md) 可直接验证 0.4.0 的 ZIP。指南中的 `--registry` 和 `moon add` 需要 Mooncakes 中存在对应版本。
+去掉 `--target js` 可验证四端。默认使用 Git 源码，无需联网。[复核 0.4.0](docs/distribution.md) 时，从源码打包用 `--repacked`，验证固定发行 ZIP 用 `--distribution`。指南中的 `--registry` 和 `moon add` 需要 Mooncakes 中存在对应版本。
 
 以下片段展示日期、Unicode 分类和编译复用。
 
