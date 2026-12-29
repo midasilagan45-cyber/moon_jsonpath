@@ -1,0 +1,40 @@
+///|
+let patterns : Array[@re.Regex] = []
+
+///|
+let registries : Array[@jp.FuncRegistry] = []
+
+///|
+#export_name("store_regex")
+pub fn store_regex(pattern : String) -> Unit {
+  patterns.push(try! @re.compile(pattern))
+}
+
+///|
+fn dynamic(pattern : String, text : String, registry : @jp.FuncRegistry) -> Bool {
+  let query = try! @jp.parse("$[?search(@.s,@.p)]", registry~)
+  let doc = Json::array([
+    Json::object({ "s": Json::string(text), "p": Json::string(pattern) }),
+  ])
+  query.eval_values(doc, registry~).length() == 1
+}
+
+///|
+#export_name("store_cache")
+pub fn store_cache(pattern : String, text : String) -> Bool {
+  let registry = @jp.FuncRegistry::default()
+  registries.push(registry)
+  dynamic(pattern, text, registry) && dynamic(pattern, text, registry)
+}
+
+///|
+#export_name("check_regex")
+pub fn check_regex(i : Int32, text : String) -> Bool {
+  patterns[i].full_match(text)
+}
+
+///|
+#export_name("check_cache")
+pub fn check_cache(i : Int32, pattern : String, text : String) -> Bool {
+  dynamic(pattern, text, registries[i])
+}

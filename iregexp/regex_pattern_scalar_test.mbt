@@ -32,6 +32,8 @@ test "RFC 9485 excludes isolated host surrogate units from literal and class pat
     for prefix in ["", "abc", "🙂漢", "a".repeat(65), "🙂".repeat(64)] {
       let n = prefix.char_length()
       expect_non_scalar_pattern(prefix + raw, n, raw)
+      expect_non_scalar_pattern(prefix + raw + ".+", n, raw)
+      expect_non_scalar_pattern(prefix + "\\p{" + raw + "}+", n + 3, raw)
       expect_non_scalar_pattern(prefix + "[" + raw + "]", n + 1, raw)
       expect_non_scalar_pattern(prefix + "[a-" + raw + "]", n + 3, raw)
       expect_non_scalar_pattern(prefix + "\\p{" + raw + "}", n + 3, raw)

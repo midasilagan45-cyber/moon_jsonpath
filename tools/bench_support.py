@@ -37,20 +37,23 @@ def dependency(name):
     return f"{name}@{LOCK[name][0]}"
 
 
-def archives(out, offline, include_own=False):
+def archives(out, offline, include_own=False, *, include_peer=True):
     """Use moon only for fetching. Never build against the bootstrap directory."""
+    requested = ([PEER] if include_peer else []) + ([OWN] if include_own else [])
+    if not requested:
+        raise ValueError("Select at least one benchmark package")
     if not offline:
         temp = out / "bootstrap"
         temp.mkdir()
         (temp / "moon.mod").write_text('name = "audit/download"\nversion = "0.0.1"\n')
         (temp / "moon.pkg").write_text("")
-        for name in ([PEER, OWN] if include_own else [PEER]):
+        for name in requested:
             subprocess.run(["moon", "add", dependency(name)], cwd=temp, check=True, timeout=180)
 
     registry = Path(os.environ.get("MOON_HOME", Path.home() / ".moon")) / "registry"
     packages = {}
     for name, (version, digest) in LOCK.items():
-        if name == OWN and not include_own:
+        if (name == OWN and not include_own) or (name != OWN and not include_peer):
             continue
         idx = registry / "index" / "user" / f"{name}.index"
         rows = [json.loads(row) for row in idx.read_text(encoding="utf-8").splitlines()]

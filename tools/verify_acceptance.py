@@ -40,10 +40,10 @@ def test_summaries(output):
             rows.append(match.groups())
     return rows
 
-# Per-target floors include live mutation and string-conjunction regressions.
+# Per-target floors include the literal-tail and NFA differential tests.
 # Keep CLI minima separate from the MoonBit test counts.
-REGULAR_MIN = 303
-FULL_MIN = 4730
+REGULAR_MIN = 307
+FULL_MIN = 4734
 CLI_MIN = dict(zip(TARGETS, (63, 65, 56, 63)))
 JSONL_MIN = dict(zip(TARGETS, (51, 53, 39, 51)))
 LEXER_MIN = dict(zip(TARGETS, (14, 14, 13, 14)))

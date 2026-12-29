@@ -2,7 +2,7 @@
 
 **有一串服务名，哪些属于支付系统？** 规则是以 `pay-` 开头，后面只允许一个或多个 Unicode 字母。`pay-支付` 符合规则。`repay-api` 里也有 `pay-`，但整串不符合。下面的程序只处理字符串，无需准备 JSON。
 
-[直接看程序](#mainmbt) · [复核四端](#验证独立性) · [公开接口](pkg.generated.mbti) · [回到 JSONPath](../README.md)
+[直接看程序](#mainmbt) · [复核四端](#验证独立性) · [四端速度与内存](../docs/iregexp-comparison.md) · [公开接口](pkg.generated.mbti) · [回到 JSONPath](../README.md)
 
 ## 先运行，再接入
 
@@ -81,6 +81,6 @@ python3 tools/check_iregexp_consumer.py --registry
 
 ## 原理与边界
 
-[解析器](parser.mbt)先检查模式，再由 [Thompson NFA](nfa.mbt)维护当前可达状态，避免在多个备选分支间递归回溯。模式规模仍会影响耗时。单个范围量词的数值上限为 **1,000**，展开的自动机最多 **200,000 个状态**。例如 `a{1001}` 在解析时被拒绝，`(a{500}){500}` 能通过解析，但编译时超过状态预算。宿主仍需限制输入和运行资源。
+Git 版对 64 个 UTF-16 码元以内的字面量和一部分简单重复使用[专门的匹配逻辑](literal_tail.mbt)。其他模式由[解析器](parser.mbt)检查，再由 [Thompson NFA](nfa.mbt)维护当前可达状态，避免在多个备选分支间递归回溯。0.3.3 直接使用通用引擎。模式规模仍会影响耗时。单个范围量词的数值上限为 **1,000**，展开的自动机最多 **200,000 个状态**。例如 `a{1001}` 在解析时被拒绝，`(a{500}){500}` 能通过解析，但编译时超过状态预算。宿主仍需限制输入和运行资源。
 
 进一步阅读 [RFC 9485 语法](https://www.rfc-editor.org/rfc/rfc9485.html#section-3)、[资源限制](https://www.rfc-editor.org/rfc/rfc9485.html#section-8)、[JSONPath 整串匹配](https://www.rfc-editor.org/rfc/rfc9535.html#section-2.4.6)和[子串搜索](https://www.rfc-editor.org/rfc/rfc9535.html#section-2.4.7)。Unicode 分类数据的版本与验证见[完整性记录](../docs/iregexp-unicode-integrity.md)和[许可证](../third_party/unicode/LICENSE.txt)。

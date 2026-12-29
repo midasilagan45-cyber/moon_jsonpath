@@ -1,0 +1,63 @@
+///|
+fn workload(case_name : String) -> (String, Bool, Array[String], Array[Bool]) {
+  let raw =
+    #|__PAYLOAD__
+  guard (try! @json.parse(raw)) is Json::Array(cases) else { abort("fixture") }
+  for row in cases {
+    guard row is Json::Array([
+      Json::String(name), Json::String(pattern), flag,
+      Json::Array(docs), Json::Array(want),
+    ]) else { abort("row") }
+    if name == case_name {
+      let inputs : Array[String] = []
+      let expected : Array[Bool] = []
+      for doc in docs {
+        guard doc is Json::String(value) else { abort("text") }
+        inputs.push(value)
+      }
+      for e in want {
+        guard e == Json::boolean(true) || e == Json::boolean(false) else { abort("boolean") }
+        expected.push(e == Json::boolean(true))
+      }
+      return (pattern, flag == Json::boolean(true), inputs, expected)
+    }
+  }
+  abort("unknown case")
+}
+
+///|
+fn main {
+  let name = @env.get_env_var("CONTROL_CASE").unwrap_or("")
+  let (pattern, find, inputs, expected) = workload(name)
+  let run = projection(pattern, find)
+  let reps = __REPS__
+  guard inputs.length() == expected.length() && !inputs.is_empty() else { abort("size") }
+  let mut hits = 0
+  for i, text in inputs {
+    guard run(text) == expected[i] else { abort("before") }
+    if expected[i] { hits += 1 }
+  }
+  let sink = @bench.Bench()
+  for _ in 0..<100 {
+    for text in inputs {
+      sink.keep(run(text))
+    }
+  }
+  let last = Array::make(inputs.length(), false)
+  let mut count = 0
+  let start = @bench.monotonic_clock_start()
+  for _ in 0..<reps {
+    for i, text in inputs {
+      let hit = run(text)
+      if hit { count += 1 }
+      last[i] = hit
+      sink.keep(hit)
+    }
+  }
+  let elapsed = @bench.monotonic_clock_end(start)
+  for i, value in last {
+    guard value == expected[i] else { abort("after") }
+  }
+  guard count == reps * hits && elapsed > 0.0 else { abort("total") }
+  println("\{name},\{reps},\{count},\{elapsed/reps.to_double()}")
+}

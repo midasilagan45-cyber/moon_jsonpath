@@ -66,7 +66,7 @@ test "class preparation cache and memory budget are bounded, with valid raw fall
 
 ///|
 test "expanded repeated character classes share prepared bits and retain the old NFA state count" {
-  let re = compile("[q-sb-dad-gt\\p{Nd}\\p{So}\\p{Nd}]{1000}")
+  let re = require_automaton("[q-sb-dad-gt\\p{Nd}\\p{So}\\p{Nd}]{1000}")
   assert_eq(re.states.length(), 2000)
   let mut shared : Array[UInt32]? = None
   let mut classes = 0

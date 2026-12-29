@@ -10,9 +10,15 @@ priv enum Transition {
 }
 
 ///|
-/// Compiled Thompson NFA for RFC 9485 I-Regexp.
-/// Matching keeps one active frontier of compiled NFA states.
-struct Regex {
+/// A compiled RFC 9485 I-Regexp. The public handle is opaque.
+enum Regex {
+  General(Automaton)
+  Simple(LiteralTail)
+}
+
+///|
+// Matching keeps one active frontier of Thompson NFA states.
+priv struct Automaton {
   states : Array[Transition]
   start : Int32
 }
@@ -293,6 +299,19 @@ fn check_state_budget(expr : Expr) -> Unit raise RegexError {
 ///|
 /// Compile an RFC 9485 I-Regexp pattern string into a reusable Regex.
 pub fn compile(pattern : String) -> Regex raise RegexError {
+  compile_for_use(pattern, retain=true)
+}
+
+///|
+fn compile_for_use(pattern : String, retain~ : Bool) -> Regex raise RegexError {
+  if literal_tail(pattern) is Some(plan) {
+    return Simple(if retain { plan.retained() } else { plan })
+  }
+  General(compile_automaton(pattern))
+}
+
+///|
+fn compile_automaton(pattern : String) -> Automaton raise RegexError {
   let ast = parse(pattern)
   check_state_budget(ast)
   let builder = Builder::new()
@@ -344,8 +363,8 @@ fn MatchScratch::category(self : MatchScratch, c : Char) -> Int32 {
 }
 
 ///|
-fn Regex::add_state(
-  self : Regex,
+fn Automaton::add_state(
+  self : Automaton,
   list : Array[Int32],
   scratch : MatchScratch,
   start : Int32,
@@ -372,7 +391,7 @@ fn Regex::add_state(
 }
 
 ///|
-fn Regex::has_accept(self : Regex, list : Array[Int32]) -> Bool {
+fn Automaton::has_accept(self : Automaton, list : Array[Int32]) -> Bool {
   for s in list {
     if self.states[s] is Transition::Accept {
       return true
@@ -382,8 +401,8 @@ fn Regex::has_accept(self : Regex, list : Array[Int32]) -> Bool {
 }
 
 ///|
-fn Regex::step(
-  self : Regex,
+fn Automaton::step(
+  self : Automaton,
   current : Array[Int32],
   next_list : Array[Int32],
   scratch : MatchScratch,
@@ -429,6 +448,14 @@ fn Regex::step(
 ///|
 /// Return true if the entire input string matches this I-Regexp (RFC 9535 `match()`).
 pub fn Regex::full_match(self : Regex, input : String) -> Bool {
+  match self {
+    Simple(plan) => plan.full_match(input)
+    General(nfa) => nfa.full_match(input)
+  }
+}
+
+///|
+fn Automaton::full_match(self : Automaton, input : String) -> Bool {
   let mut current : Array[Int32] = []
   let mut next : Array[Int32] = []
   let scratch = MatchScratch::new(self.states.length())
@@ -448,6 +475,14 @@ pub fn Regex::full_match(self : Regex, input : String) -> Bool {
 ///|
 /// Return true if any substring of input matches this I-Regexp (RFC 9535 `search()`).
 pub fn Regex::search(self : Regex, input : String) -> Bool {
+  match self {
+    Simple(plan) => plan.search(input)
+    General(nfa) => nfa.search(input)
+  }
+}
+
+///|
+fn Automaton::search(self : Automaton, input : String) -> Bool {
   let mut current : Array[Int32] = []
   let mut next : Array[Int32] = []
   let scratch = MatchScratch::new(self.states.length())
@@ -470,11 +505,11 @@ pub fn Regex::search(self : Regex, input : String) -> Bool {
 ///|
 /// Convenience: compile and check full-string match.
 pub fn full_match(pattern : String, input : String) -> Bool raise RegexError {
-  compile(pattern).full_match(input)
+  compile_for_use(pattern, retain=false).full_match(input)
 }
 
 ///|
 /// Convenience: compile and check substring match.
 pub fn search(pattern : String, input : String) -> Bool raise RegexError {
-  compile(pattern).search(input)
+  compile_for_use(pattern, retain=false).search(input)
 }

@@ -17,7 +17,7 @@
 
 **能少写多少代码？** [同一条支付筛选的三种写法](docs/developer-workflow.md)在四端逐项核对。整串匹配时，示例手写函数 8 行，两个查询库各 4 行。两个查询库都只需把 `match` 换成 `search` 就能改为子串搜索。这里只统计筛选函数，不估算开发工时。
 
-**只需要正则？** 在 `moon.pkg` 中单独导入 `midasilagan45-cyber/jsonpath/iregexp` 即可。和 JSONPath 共用一个发行模块，安装一次就能按需选包。我们用[独立应用](tools/check_iregexp_consumer.py)在四端实测，构建中本模块只生成 `iregexp.core`，无需编译 JSONPath 主包。
+**只需要正则？** 在 `moon.pkg` 中单独导入 `midasilagan45-cyber/jsonpath/iregexp` 即可。[四端独立应用](tools/check_iregexp_consumer.py)只编译本模块的正则子包。在[20 个服务名的两条规则](docs/iregexp-comparison.md)上，Git 版逐次传入模式，四端 16 项均快于 MoonJSON 0.8.0。已发布的 0.3.3 在同一组对照中均较慢。
 
 **为什么第二笔请求没有命中？** 它的服务名是 `repay-api`。只找 `pay-` 子串会多报一条。在[支付排障](https://midasilagan45-cyber.github.io/moon_jsonpath/#example=payments)中点击「search 子串」，三行命中数从 **1、0、2** 变成 **1、1、2**。将输出切换到「节点」，点击第二行的路径即可回查。[查看输入和输出](docs/worked-examples.md#2-从-json-lines-链路日志里找出支付错误)
 
@@ -211,7 +211,7 @@ let letters = re.full_match("हिन्दी") // false: vowel signs are mark
 | `eval_value_stream.mbt`, `eval_path_stream.mbt` | 保序值及路径游标 |
 | `eval_filter_reduction.mbt`, `eval_mixed_values.mbt` | 存在/首值归约与混合筛选屏障 |
 | `functions.mbt`, `regex_cache.mbt` | 内置函数、自定义注册表及有界编译复用 |
-| `iregexp/` | 正则解析、Thompson NFA、Unicode 分类和独立测试 |
+| `iregexp/` | 短模式识别、正则解析、Thompson NFA、Unicode 分类和独立测试 |
 | `cmd/main/`, `cmd/query/` | 固定 API 演示及实用查询 CLI |
 | `examples/`, `web/` | 输入、独立 I-Regexp 示例和本地浏览器实验台 |
 | `tools/`, `docs/` | 独立测试生成、验收、基准和设计记录 |
@@ -230,6 +230,19 @@ let letters = re.full_match("हिन्दी") // false: vowel signs are mark
 | 三场景的五份文档，单独统计 | 5/5 | 5/5 |
 
 差异来自正则里的 `^`、`$` 和单值查询中的空白。运行 `python3 tools/compare_releases.py --replay` 可离线重算已保存的结果。运行 `python3 tools/compare_releases.py --target all --match-archive --out ../release-check` 可从公开包重新构建。[逐项结果、数据版本和执行说明](docs/release-comparison.md)
+
+### 只校验字符串，四端独立正则对照
+
+输入为 20 个服务名。两边都每次传入模式，分别用 `pay-.*` 和 `pay-\p{L}+` 做整串匹配和子串搜索。下表列出每端四项、各两轮的配对用时比中位数范围。大于 1 表示本库更快。
+
+| 后端 | MoonJSON 0.8.0 ÷ 本库 0.3.3 | MoonJSON 0.8.0 ÷ Git | Git 用时更短的组数 |
+|---|---:|---:|---:|
+| JS | 0.323–0.453 | 2.206–3.169 | 80/80 |
+| Wasm | 0.328–0.399 | 2.618–3.748 | 80/80 |
+| Wasm-GC | 0.522–0.562 | 2.178–3.015 | 80/80 |
+| Native | 0.286–0.340 | 5.416–8.541 | 80/80 |
+
+Git 版对短字面前缀和简单重复做了优化，4 项有同程序重复计时波动。完整表格同时列出绝对耗时和额外测试，结论仅适用于所测规则。[逐项复核与复跑](docs/iregexp-comparison.md) · [独立导入示例](iregexp/README.md)
 
 ### 三种调用方式，四端支付日志对照
 
