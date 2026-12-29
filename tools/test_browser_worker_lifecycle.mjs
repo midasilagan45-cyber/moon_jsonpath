@@ -128,6 +128,27 @@ for (const jsonl of [false, true]) {
   assert.equal(card.children[1].textContent.length, deep.length);
   assert.equal(card.children[1].textContent, deep);
 }
+// Reassemble text nodes and styled tokens as a browser would.
+const value = { '中文"\\key': 'quote ": \\ <b> & true -2', a: [1e-10, true, false, null, "𠮷"] };
+function preview(nodes) {
+  render({ mode: "nodes", count: nodes.length, result: nodes });
+  return element("items").children.map(card => card.children[1]);
+}
+const content = pre => pre.textContent +
+  pre.children.map(child => typeof child === "string" ? child : child.textContent).join("");
+const [example] = preview([{ path: "$", value }]);
+assert.equal(content(example), JSON.stringify(value, null, 2));
+assert.deepEqual(example.children.filter(child => child.className).map(child => child.className), [
+  "json-key", "json-string", "json-key", "json-scalar", "json-scalar", "json-scalar", "json-scalar", "json-string",
+]);
+const many = Array.from({ length: 100 }, () => ({ path: "$", value }));
+const cards = preview(many);
+assert.equal(cards.flatMap(pre => pre.children).filter(child => child.className).length, 512);
+assert.ok(cards.every(pre => content(pre) === content(example)));
+assert.equal(cards.at(-1).children.length, 0);
+assert.equal(content(preview([{ path: "$", value }])[0]), content(example));
+assert.equal(element("items").children[0].children[1].children.length, example.children.length);
+
 for (const mode of ["first", "exists"]) {
   for (const count of [0, 1]) {
     render({ mode, count, result: mode === "first" ? { found: !!count, value: null } : !!count });

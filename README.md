@@ -9,9 +9,11 @@
 
 **给写 MoonBit 工具、查日志和检查配置的开发者。** 用 JSONPath 替代手写的逐层遍历，筛出错误并返回原始位置。只处理字符串时，可以单独导入 I-Regexp 校验中文服务名。两个包均为纯 MoonBit 实现，零第三方包依赖，支持 JS、Wasm、Wasm-GC 和 Native。
 
+[![在浏览器里回查支付误报。三笔模拟请求中，第二行的 repay-api 仅被子串搜索命中](docs/browser-preview.png)](https://midasilagan45-cyber.github.io/moon_jsonpath/#example=payments)
+
 | 从这里开始 | 能解决什么问题 | 看什么结果 |
 |---|---|---|
-| [查出一条误报](https://midasilagan45-cyber.github.io/moon_jsonpath/#example=payments) | 在 3 笔模拟请求里查支付服务的错误 | 子串搜索命中 **4** 条，整串匹配保留 **3** 条。点击「回查第 2 行原文」核对差异 |
+| [查出一条误报](https://midasilagan45-cyber.github.io/moon_jsonpath/#example=payments) | 在 3 笔模拟请求里查支付服务的错误 | 子串搜索命中 **4** 条，整串匹配保留 **3** 条。点第二行的 `repay-api` 查看原文和路径 |
 | [分清「𠮷」和「吉」](https://midasilagan45-cyber.github.io/moon_jsonpath/iregexp.html#example=unicode) | 直接复核扩展汉字，匹配姓名、地名等字段 | 点号能认出两个字，字面量只命中对应的字。[两库逐项结果](docs/iregexp-results.md) |
 | [在线校验服务名](https://midasilagan45-cyber.github.io/moon_jsonpath/iregexp.html) | 不处理 JSON，也能用 Unicode 规则校验服务名 | `pay-支付` 整串匹配，`repay-api` 仅子串匹配 |
 | [下载离线演示包](https://midasilagan45-cyber.github.io/moon_jsonpath/moon-jsonpath-offline.zip) | 不装 SDK、不启动服务器，完整解压后双击打开 | `index.html` 查日志，`iregexp.html` 验证服务名 |

@@ -19,7 +19,7 @@
 
 网络受限时，提前[下载同版离线包](https://midasilagan45-cyber.github.io/moon_jsonpath/moon-jsonpath-offline.zip)，完整解压后打开 `index.html`。两页可直接互相跳转，源码和文档的外部链接需要联网。
 
-1. [打开支付排障](https://midasilagan45-cyber.github.io/moon_jsonpath/#example=payments)，点击「回查第 2 行原文」定位 `repay-api`。返回后点击「search 子串」看第二行从 0 变为 1，再切回「match 整串」。点击「商品筛选」下两个同名商品的路径回查。点击「配置审计」，比较布尔值 `false` 和字符串 `"false"`。
+1. [打开支付排障](https://midasilagan45-cyber.github.io/moon_jsonpath/#example=payments)，点击 `repay-api` 或「回查第 2 行原文」，核对 `$['spans'][0]` 和错误码 `refused`。返回后点击「search 子串」看第二行从 0 变为 1，再切回「match 整串」。点击「商品筛选」下两个同名商品的路径回查。点击「配置审计」，比较布尔值 `false` 和字符串 `"false"`。
 2. 在完整克隆中运行 `python3 tools/compare_releases.py --replay`。只需 Python 3.10+，可重算已保存的四端发行包输出。核对从 0 开始的 [CTS 编号 543](docs/release-comparison.md#八个差异)，观察字面量 `^` 对匹配结果的影响。
 3. 在已准备好 MoonBit SDK、Node 和 Python 的环境中运行 `python3 tools/check_examples.py --demo`，现场验证三条查询及可独立使用的 I-Regexp。支付日志先看三条请求的 1、0、2 个命中，再看 `matches` 的三条原始 span。初次安装或编译时间取决于环境。
 

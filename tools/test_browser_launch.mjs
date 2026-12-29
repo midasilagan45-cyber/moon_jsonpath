@@ -29,17 +29,21 @@ function launch(hash, expected, report = false) {
   startPlayground({
     document: { getElementById: element, createElement, addEventListener() {} },
     location: Object.freeze({ hash }), Worker: class {
-      constructor() { element.worker = this; }
+      constructor() {
+        if (element.denyWorker) throw new Error("Worker disabled");
+        element.worker = this;
+      }
       terminate() { element.stops++; }
       postMessage(request) {
         element.request = request;
+        if (element.stall) return;
         const result = evaluate(request);
         assert.equal(result.ok, true, JSON.stringify(result.error));
         const review = request.review?.map(query => evaluate({ ...request, query, mode: "nodes" }));
         this.onmessage({ data: { id: request.id, result, elapsed: 1, review } });
       }
     },
-    setTimeout() {}, clearTimeout() {},
+    setTimeout(fn) { element.timeout = fn; }, clearTimeout() {},
   });
   for (const id of ["scenarios", "workspace", "study"]) assert.equal(element(id).inert, false);
   assert.equal(element("go-study").disabled, false);
@@ -79,19 +83,48 @@ function launch(hash, expected, report = false) {
   press("trace-open");
   assert.equal(active(), false);
   assert.equal(ui("back").focused, true);
+  assert.equal(ui("scene-title").textContent, "JSONPath 实验台");
   done();
+  assert.equal(ui("scene-title").textContent, "第 2 行 · repay-api");
+  assert.match(ui("scene-copy").textContent, /多了 re，/);
   assert.equal(ui.request.review, undefined);
   assert.equal(ui("document").value, samples.payments.document.split("\n")[1]);
   assert.equal(ui("query").value, "$['spans'][0]");
   assert.equal(JSON.parse(ui("output").textContent)[0].value.service, "repay-api");
   press("back");
   assert.equal(ui("original").focused, true);
+  assert.equal(ui("scene-title").textContent, "JSONPath 实验台");
   done();
   assert.equal(ui("query").value, samples.payments.query);
   assert.equal(ui("mode").value, "values");
   assert.equal(active(), true);
 
   press("alternate");
+  done();
+  const links = ui("trace-rows").children.flatMap(tr => tr.children[1].children)
+    .filter(item => item.className === "trace-link");
+  assert.equal(links.length, 1);
+  assert.equal(links[0].textContent, "repay-api");
+  assert.equal(links[0]["aria-label"], "repay-api，回查第 2 行原文");
+  const replay = links[0].events.get("click");
+  replay();
+  done();
+  assert.equal(ui("document").value, samples.payments.document.split("\n")[1]);
+  assert.equal(ui("query").value, "$['spans'][0]");
+  press("back");
+  assert.equal(ui("alternate").focused, true);
+  done();
+  assert.equal(ui("alternate")["aria-pressed"], "true");
+  replay();
+  done();
+  assert.equal(ui("scene-title").textContent, "第 2 行 · repay-api");
+  ui("query").value = "$";
+  ui("query").events.get("input")();
+  assert.equal(ui("scene-title").textContent, "JSONPath 实验台");
+  assert.doesNotMatch(ui("scene-copy").textContent, /多了 re/);
+  press("back");
+  done();
+  press("original");
   const cancelled = ui.worker;
   ui("document").value = samples.payments.document.replace("repay-api", "pay-cash");
   ui("document").events.get("input")();
@@ -101,6 +134,8 @@ function launch(hash, expected, report = false) {
   assert.equal(ui("trace-rows").children.length, 0);
   assert.equal(ui("trace-title").textContent, "");
   press("trace-open");
+  replay();
+  assert.match(ui("document").value, /pay-cash/);
   press("run");
   done();
   assert.equal(ui.request.review, undefined);
@@ -111,6 +146,38 @@ function launch(hash, expected, report = false) {
   assert.equal(ui("trace-wait").hidden, true);
   assert.equal(active(), false);
   assert.equal(ui("intro").hidden, false);
+}
+for (const choice of ["original", "alternate"]) {
+  for (const failure of ["constructor", "error", "timeout", "running-timeout"]) {
+    const ui = launch("", "payments");
+    const done = () => ui.worker.onmessage({ data: { kind: "ready" } });
+    done();
+    if (choice === "alternate") {
+      ui(choice).events.get("click")();
+      done();
+    }
+    const initial = ui("query").value;
+    ui.denyWorker = failure === "constructor";
+    ui("trace-open").events.get("click")();
+    if (failure === "error") ui.worker.onerror();
+    if (failure === "timeout") ui.timeout();
+    if (failure === "running-timeout") {
+      ui.stall = true;
+      done();
+      ui.timeout();
+      ui.stall = false;
+    }
+    assert.equal(ui("metrics").textContent, "执行失败");
+    assert.equal(ui("scene-title").textContent, "JSONPath 实验台", choice + "/" + failure);
+    assert.doesNotMatch(ui("scene-copy").textContent, /多了 re/);
+    assert.equal(ui("back").hidden, false);
+    ui.denyWorker = false;
+    ui("back").events.get("click")();
+    done();
+    assert.equal(ui("query").value, initial);
+    assert.equal(ui(choice).focused, true);
+    assert.equal(ui("trace").hidden, false);
+  }
 }
 console.log("Payment landing: actual path difference, replay, restore, edits, cancellation and failure PASS");
 
