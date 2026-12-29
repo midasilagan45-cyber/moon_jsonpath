@@ -40,6 +40,68 @@ nav { gap: 26px; font-size: 14px; font-weight: 550; }
 h1 { font-size: 29px; letter-spacing: -.8px; line-height: 1.35; }
 .intro p { font-size: 14px; color: var(--muted); }
 .spec { margin-left: auto; font: 12px var(--code); color: var(--muted); }
+
+.trace-panel {
+  min-height: 246px;
+  display: grid;
+  grid-template-columns: 1fr 1.12fr;
+  align-items: center;
+  gap: clamp(20px, 4vw, 56px);
+  padding: 24px clamp(20px, 3vw, 42px);
+  margin: 21px 0 16px;
+  border-radius: 17px;
+  background: linear-gradient(113deg, #102d39, #123b43);
+  color: #f7ffff;
+}
+.trace-label { color: #91eace; font-size: 13px; font-weight: 600; letter-spacing: .05em; }
+.trace-label span { margin: 0 4px; opacity: .6; }
+.trace-panel h1 { font-size: clamp(25px, 2.45vw, 36px); letter-spacing: -.035em; margin: 6px 0 8px; }
+.trace-panel p { color: #d7e6e9; font-size: 14px; line-height: 1.65; }
+#trace code, #trace-name, #trace td { font-family: var(--code); }
+#trace-name { color: #ffd28e; white-space: nowrap; }
+#trace-open {
+  padding: 9px 16px; margin-top: 15px; border-radius: 8px;
+  background: #93efd0; color: #0b362e; font-size: 14px; font-weight: 650;
+}
+#trace-open:hover { background: #ceffec; }
+#trace-open:focus-visible { outline-color: white; }
+#trace table { border-collapse: collapse; width: 100%; text-align: left; font-size: 14px; }
+#trace th, #trace td { padding: 11px 8px; }
+#trace thead { font-size: 13px; color: #c0d6dc; }
+#trace th { font-weight: 550; }
+#trace tbody th { color: #afcacf; font: 13px var(--code); }
+#trace tbody tr { border-top: 1px solid #ffffff29; }
+#trace tbody .extra { background: #efaf461a; color: #ffd18a; }
+#trace tbody .extra th { color: inherit; }
+#trace :is(td, th):nth-child(n+3) { text-align: center; }
+#trace td:nth-child(n+3) { font-weight: 700; font-size: 18px; }
+#trace :is(td, th):last-child { color: #95f4d0; }
+#trace td span { display: inline-block; margin-right: .65em; }
+@media (max-width: 1100px) {
+  #trace th, #trace td { padding: 8px 5px; }
+  #trace thead code { display: block; }
+  #trace table { font-size: 13px; }
+}
+@media (min-width: 761px) and (max-width: 850px) {
+  .trace-panel { min-height: 260px; }
+}
+@media (max-width: 760px) {
+  .trace-panel { grid-template-columns: minmax(0, 1fr); min-height: 392px; gap: 15px; padding: 18px; margin: 14px 0; }
+  #trace p br { display: none; }
+  #trace-name { margin-left: .35em; }
+  #trace-open { margin-top: 10px; }
+  #trace thead code { display: inline; }
+}
+@media (max-width: 540px) {
+  .trace-panel { min-height: 361px; padding: 16px 14px 10px; gap: 10px; }
+  .trace-panel h1 { font-size: clamp(21px, 6.2vw, 26px); }
+  #trace th, #trace td { padding: 6px 3px; }
+  #trace thead code { display: block; }
+  #trace thead, #trace table, .trace-label { font-size: 12px; }
+  .trace-panel p { font-size: 13px; }
+  #trace td:nth-child(n+3) { font-size: 16px; }
+}
+
 .scenarios { display: grid; grid-template-columns: repeat(3, 1fr) .72fr; gap: 12px; margin-bottom: 16px; }
 .scenario, .other {
   padding: 12px 18px;

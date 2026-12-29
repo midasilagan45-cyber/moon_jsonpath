@@ -28,6 +28,7 @@ class WorkerMock {
   emit(data) { this.onmessage({ data }); }
 }
 startPlayground({
+  location: { hash: "#example=locations" },
   document: { getElementById: element, createElement: () => element(Symbol()), addEventListener() {} },
   navigator: { clipboard: { writeText: async () => {} } },
   Worker: WorkerMock,

@@ -23,24 +23,49 @@
       <nav aria-label="项目">
         <span class="local"><i></i>本地计算，输入不上传</span>
         <a href="iregexp.html" target="_blank" rel="noopener noreferrer">正则子库</a>
-        <button type="button" id="go-study" aria-controls="study">四端实测</button>
+        <button type="button" id="go-study" disabled aria-controls="study">四端实测</button>
         <a class="wide-link" href="https://github.com/midasilagan45-cyber/moon_jsonpath/blob/main/docs/worked-examples.md" target="_blank" rel="noopener noreferrer">使用文档</a>
         <a class="wide-link" href="https://github.com/midasilagan45-cyber/moon_jsonpath" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
       </nav>
     </div>
   </header>
   <main class="wrap">
-    <div class="intro">
+    <div class="intro" id="intro" hidden>
       <h1>JSONPath 实验台</h1>
       <p>选择场景，修改查询，直接查看匹配的值与位置。</p>
       <span class="spec">MoonBit · RFC 9535 / 9485</span>
     </div>
-    <section class="scenarios" aria-label="切换并运行示例">
-      <button class="scenario" type="button" id="locations" aria-pressed="true">
+    <section class="trace-panel" id="trace-wait">
+      <div>
+        <div class="trace-label">JSONPath <span>／</span> 支付排障 · 模拟日志</div>
+        <h1>支付日志里，哪条是误报？</h1>
+        <p>用 MoonBit 引擎逐行对照子串搜索与整串匹配。</p>
+        <noscript>请启用 JavaScript 运行 MoonBit 实验台。</noscript>
+      </div>
+    </section>
+    <section class="trace-panel" id="trace" aria-labelledby="trace-title" hidden>
+      <div class="trace-lead">
+        <div class="trace-label">JSONPath <span>／</span> 支付排障 · 模拟日志</div>
+        <h1 id="trace-title"></h1>
+        <p>只查服务名以 <code>pay-</code> 开头的 ERROR。<br><strong id="trace-name"></strong> 也含有 <code>pay-</code>，却没有以它开头。</p>
+        <button type="button" id="trace-open"></button>
+      </div>
+      <table aria-label="同一份日志，子串搜索与整串匹配的命中数">
+        <thead>
+          <tr>
+            <th scope="col">行号</th><th scope="col">命中服务</th>
+            <th scope="col">子串 <code>search</code></th><th scope="col">整串 <code>match</code></th>
+          </tr>
+        </thead>
+        <tbody id="trace-rows"></tbody>
+      </table>
+    </section>
+    <section class="scenarios" id="scenarios" inert aria-label="切换并运行示例">
+      <button class="scenario" type="button" id="locations" aria-pressed="false">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8 12 3l9 5v9l-9 5-9-5Z M3 8l9 5 9-5M12 13v9M7.5 5.5l9 5"/></svg>
         <span><strong>商品筛选</strong><small>同名商品，两个位置</small></span>
       </button>
-      <button class="scenario" type="button" id="payments" aria-pressed="false">
+      <button class="scenario" type="button" id="payments" aria-pressed="true">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg>
         <span><strong>支付排障</strong><small>逐行匹配 JSONL 链路</small></span>
       </button>
@@ -59,7 +84,7 @@
         </select>
       </div>
     </section>
-    <section class="bench" aria-label="查询工作区">
+    <section class="bench" id="workspace" inert aria-label="查询工作区">
       <div class="bar">
         <div class="field expression">
           <label for="query">JSONPath 表达式</label>
@@ -117,7 +142,7 @@
         </section>
       </div>
     </section>
-    <details id="study">
+    <details id="study" inert>
       <summary id="study-heading">
         <strong>四端性能对照</strong>
         <span id="study-name"></span>
@@ -161,7 +186,6 @@
       <a class="small-link" href="https://github.com/midasilagan45-cyber/moon_jsonpath" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
       <a href="https://github.com/midasilagan45-cyber/moon_jsonpath/blob/main/docs/browser-playground.md" target="_blank" rel="noopener noreferrer">执行限制与说明</a>
     </footer>
-    <noscript>请启用 JavaScript 运行 MoonBit 实验台。</noscript>
   </main>
   <script type="module" src="app.mjs"></script>
 </body>

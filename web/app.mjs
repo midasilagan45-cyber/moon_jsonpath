@@ -144,12 +144,15 @@ export function startPlayground({ document, location, navigator, Worker, setTime
   const $ = id => document.getElementById(id);
   let active = null;
   let serial = 0;
-  let current = "locations";
+  let current;
+  let traceHit = null;
   let previous = null;
   let output = "";
   let lastCounts = null;
   let resultVersion = 0;
 
+  const offlineHelp = location?.protocol === "file:"
+    ? "请完整解压并用支持本地 Worker 的浏览器打开，或改用在线版。" : "";
   function status(message, error = false) {
     $("status").textContent = message;
     $("status").className = error ? "error" : "";
@@ -173,6 +176,13 @@ export function startPlayground({ document, location, navigator, Worker, setTime
 
   function clearResult() {
     resultVersion++;
+    traceHit = null;
+    $("trace").hidden = true;
+    $("trace-name").textContent = "";
+    $("trace-title").textContent = "";
+    $("trace-open").textContent = "";
+    $("trace-rows").replaceChildren();
+    $("intro").hidden = false;
     output = "";
     $("output").textContent = "";
     $("output").hidden = true;
@@ -193,11 +203,13 @@ export function startPlayground({ document, location, navigator, Worker, setTime
       active = null;
     }
     $("run").disabled = false;
+    $("trace-wait").hidden = true;
+    $("intro").hidden = !$("trace").hidden;
   }
 
-  function selectPath(path, line) {
+  function selectPath(path, line, focusOnReturn = null) {
     const source = input();
-    previous ??= { ...source, file: $("filename").textContent, tip: $("tip").textContent };
+    previous ??= { ...source, focusOnReturn, file: $("filename").textContent, tip: $("tip").textContent };
     $("back").hidden = false;
     if (line !== undefined) {
       source.document = source.document.split("\n")[line - 1];
@@ -215,6 +227,51 @@ export function startPlayground({ document, location, navigator, Worker, setTime
     parent.append(el);
     return el;
   }
+
+  // Only the unedited payment sample has a known rule about service names.
+  // Compare paths within each JSONL record. Paths can repeat across records.
+  function drawTrace([strict, loose]) {
+    if (!strict.ok || !loose.ok || !strict.jsonl || !loose.jsonl ||
+        strict.result.length !== loose.result.length || loose.count !== strict.count + 1) return;
+    let extra = null;
+    const rows = [];
+    for (const [index, row] of loose.result.entries()) {
+      const kept = strict.result[index];
+      if (row.line !== kept.line) return;
+      const paths = new Set(kept.result.map(node => node.path));
+      for (const node of row.result) {
+        if (paths.delete(node.path)) continue;
+        if (extra || !node.value.service.includes("pay-") || node.value.service.startsWith("pay-")) return;
+        extra = { line: row.line, path: node.path, service: node.value.service };
+      }
+      if (paths.size) return;
+      rows.push({ line: row.line, hits: row.result, kept: kept.result.length });
+    }
+    if (!extra) return;
+    $("trace-title").textContent = loose.count + " 条命中，为什么只留 " + strict.count + " 条？";
+    $("trace-name").textContent = extra.service;
+    $("trace-open").textContent = "回查第 " + extra.line + " 行原文 →";
+    for (const { line, hits, kept } of rows) {
+      const tr = append($("trace-rows"), "tr", "", line === extra.line ? "extra" : "");
+      append(tr, "th", String(line).padStart(2, "0")).scope = "row";
+      const names = append(tr, "td", "");
+      for (const { value } of hits) append(names, "span", value.service);
+      append(tr, "td", hits.length);
+      append(tr, "td", kept);
+    }
+    traceHit = extra;
+    $("intro").hidden = true;
+    $("trace").hidden = false;
+  }
+
+  $("trace-open").addEventListener("click", () => {
+    updateContrast();
+    if (!traceHit || $("compare").hidden) return;
+    const choice = $("query").value === samples.payments.query ? "original" : "alternate";
+    selectPath(traceHit.path, traceHit.line, choice);
+    $("back").focus({ preventScroll: true });
+    $("back").scrollIntoView({ block: "center" });
+  });
 
   function drawMatches(parent, nodes, mode, line) {
     if (!nodes.length) append(parent, "p", "没有匹配的节点", "empty");
@@ -300,7 +357,7 @@ export function startPlayground({ document, location, navigator, Worker, setTime
     };
   }
 
-  function finish(ticket, result, elapsed) {
+  function finish(ticket, result, elapsed, review) {
     if (active?.ticket !== ticket) return;
     const before = active.before;
     stop();
@@ -313,6 +370,7 @@ export function startPlayground({ document, location, navigator, Worker, setTime
         matches = result.jsonl ? result.count + " 行有匹配" : result.count ? "有匹配" : "无匹配";
       }
       if (!$("compare").hidden && ["nodes", "paths", "values"].includes(result.mode)) {
+        if (current === "payments" && review) drawTrace(review);
         // Only keep counts for a completed preset. "first" and "exists"
         // count matching lines, not matching nodes.
         lastCounts = {
@@ -365,6 +423,10 @@ export function startPlayground({ document, location, navigator, Worker, setTime
     stop();
     clearResult();
     const request = input();
+    if (current === "payments" && !$("compare").hidden &&
+        ["nodes", "paths", "values"].includes(request.mode)) {
+      request.review = [samples.payments.query, contrasts.payments.query];
+    }
     if (request.query.length > 1024 || request.document.length > 65536) {
       $("metrics").textContent = "执行失败";
       status("超过演示输入限制", true);
@@ -375,13 +437,17 @@ export function startPlayground({ document, location, navigator, Worker, setTime
       worker = new Worker("./worker.mjs", { type: "module" });
     } catch (e) {
       $("metrics").textContent = "执行失败";
-      status("无法启动引擎 · " + e.message, true);
+      status("无法启动引擎 · " + (offlineHelp || e.message), true);
       return;
+    }
+    if (request.review) {
+      $("intro").hidden = true;
+      $("trace-wait").hidden = false;
     }
     const ticket = ++serial;
     const fail = (kind, message) => finish(ticket, { ok: false, error: { kind, message } }, 0);
     active = { worker, ticket, before, phase: "loading",
-      timer: setTimeout(() => fail("engine_load_timeout", "引擎资源加载超时，请检查网络并重试。"), 20000) };
+      timer: setTimeout(() => fail("engine_load_timeout", "引擎资源加载超时。" + (offlineHelp || "请检查网络并重试。")), 20000) };
     $("run").disabled = true;
     $("metrics").textContent = "加载中";
     status("正在加载 MoonBit 引擎…");
@@ -396,9 +462,9 @@ export function startPlayground({ document, location, navigator, Worker, setTime
         worker.postMessage({ id: ticket, ...request });
         return;
       }
-      if (active.phase === "running" && data.id === ticket) finish(ticket, data.result, data.elapsed);
+      if (active.phase === "running" && data.id === ticket) finish(ticket, data.result, data.elapsed, data.review);
     };
-    worker.onerror = () => fail("engine_load", "引擎初始化或运行失败，请使用 HTTP(S) 打开页面。");
+    worker.onerror = () => fail("engine_load", "引擎初始化或运行失败。" + (offlineHelp || "请使用 HTTP(S) 打开页面。"));
   }
 
   function load(name) {
@@ -433,12 +499,18 @@ export function startPlayground({ document, location, navigator, Worker, setTime
   $("load").addEventListener("click", () => load(current));
   $("back").addEventListener("click", () => {
     if (!previous) return;
+    const { focusOnReturn } = previous;
     fill(previous);
     $("filename").textContent = previous.file;
     $("tip").textContent = previous.tip;
     previous = null;
     $("back").hidden = true;
     run();
+    if (focusOnReturn && !$("compare").hidden) {
+      // Restore synchronously. A late Worker must never move focus out of a draft.
+      $(focusOnReturn).focus({ preventScroll: true });
+      $(focusOnReturn).scrollIntoView({ block: "nearest" });
+    }
   });
   $("document").addEventListener("input", () => {
     $("filename").textContent = "自定义文档";
@@ -478,13 +550,17 @@ export function startPlayground({ document, location, navigator, Worker, setTime
   const report = named.find(key => location?.hash === `#example=${key}&view=bench`);
   const initial = report ?? named.find(key => location?.hash === `#example=${key}`);
   const updateStudy = installStudy(document, $, Boolean(report));
-  load(initial ?? "locations");
+  load(initial ?? (location?.hash ? "locations" : "payments"));
   function showStudy() {
     $("study").open = true;
     $("study-heading").focus({ preventScroll: true });
     $("study").scrollIntoView({ block: "start" });
   }
   $("go-study").addEventListener("click", showStudy);
+  // Until the preset and event handlers exist, an early edit would be lost.
+  // The editor is usable immediately, including while its Worker is loading.
+  for (const id of ["scenarios", "workspace", "study"]) $(id).inert = false;
+  $("go-study").disabled = false;
   if (report) showStudy();
 }
 

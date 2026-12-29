@@ -11,7 +11,7 @@
 
 | 从这里开始 | 能解决什么问题 | 看什么结果 |
 |---|---|---|
-| [直接查支付日志](https://midasilagan45-cyber.github.io/moon_jsonpath/#example=payments) | 在 JSONL 里找出支付服务的错误，再按路径回查 | 3 笔请求分别命中 **1、0、2** 条 |
+| [查出一条误报](https://midasilagan45-cyber.github.io/moon_jsonpath/#example=payments) | 在 3 笔模拟请求里查支付服务的错误 | 子串搜索命中 **4** 条，整串匹配保留 **3** 条。点击「回查第 2 行原文」核对差异 |
 | [在线校验服务名](https://midasilagan45-cyber.github.io/moon_jsonpath/iregexp.html) | 不处理 JSON，也能用 Unicode 规则校验服务名 | `pay-支付` 整串匹配，`repay-api` 仅子串匹配 |
 | [下载离线演示包](https://midasilagan45-cyber.github.io/moon_jsonpath/moon-jsonpath-offline.zip) | 不装 SDK、不启动服务器，完整解压后双击打开 | `index.html` 查日志，`iregexp.html` 验证服务名 |
 | [复核验收结果](SUBMISSION_CHECKLIST.md) | 查阅四端测试、性能原始记录、安装与许可 | 分开复核 Git 源码与 Mooncakes 发行包 |
@@ -22,7 +22,7 @@
 
 **只需要正则？** 在 `moon.pkg` 中单独导入 `midasilagan45-cyber/jsonpath/iregexp` 即可。[中文接入指南](iregexp/README.md)给出可运行的独立项目。[四端构建检查](tools/check_iregexp_consumer.py)确认本模块只编译了正则子包。在[20 个服务名的两条规则](docs/iregexp-comparison.md)上，Git 版逐次传入模式，四端 16 项均快于 MoonJSON 0.8.0。已发布的 0.3.3 在同一组对照中均较慢。
 
-**为什么第二笔请求没有命中？** 它的服务名是 `repay-api`。只找 `pay-` 子串会多报一条。在[支付排障](https://midasilagan45-cyber.github.io/moon_jsonpath/#example=payments)中点击「search 子串」，三行命中数从 **1、0、2** 变成 **1、1、2**。将输出切换到「节点」，点击第二行的路径即可回查。[查看输入和输出](docs/worked-examples.md#2-从-json-lines-链路日志里找出支付错误)
+**值班时，哪条报错该交给支付团队？** 假设该团队只负责名称以 `pay-` 开头的服务。在[支付排障](https://midasilagan45-cyber.github.io/moon_jsonpath/#example=payments)里点击「回查第 2 行原文」，可以看到 `repay-api` 的 `refused`。它的名称中间也有 `pay-`。返回后点「search 子串」，三行命中数就从 **1、0、2** 变成 **1、1、2**。[查看输入和输出](docs/worked-examples.md#2-从-json-lines-链路日志里找出支付错误)
 
 ```text
 $.spans[?@.level == "ERROR" && match(@.service, "pay-.*")]

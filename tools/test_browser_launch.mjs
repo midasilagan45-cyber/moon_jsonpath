@@ -1,7 +1,14 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { evaluate } from "../web/evaluate.mjs";
 import { startPlayground } from "../web/app.mjs";
 import { comparisons, samples } from "../web/samples.mjs";
+
+// Before the app module arrives the initial sample must not overwrite typing.
+const html = readFileSync(new URL("../web/index.html", import.meta.url), "utf8");
+assert.match(html, /<section [^>]*id="workspace" inert\b/);
+assert.match(html, /id="payments" aria-pressed="true"/);
+assert.match(html, /id="locations" aria-pressed="false"/);
 
 function launch(hash, expected, report = false) {
   const elements = new Map();
@@ -25,13 +32,17 @@ function launch(hash, expected, report = false) {
       constructor() { element.worker = this; }
       terminate() { element.stops++; }
       postMessage(request) {
+        element.request = request;
         const result = evaluate(request);
         assert.equal(result.ok, true, JSON.stringify(result.error));
-        this.onmessage({ data: { id: request.id, result, elapsed: 1 } });
+        const review = request.review?.map(query => evaluate({ ...request, query, mode: "nodes" }));
+        this.onmessage({ data: { id: request.id, result, elapsed: 1, review } });
       }
     },
     setTimeout() {}, clearTimeout() {},
   });
+  for (const id of ["scenarios", "workspace", "study"]) assert.equal(element(id).inert, false);
+  assert.equal(element("go-study").disabled, false);
   const sample = samples[expected];
   assert.equal(element("filename").textContent, sample.file, hash);
   assert.equal(element("document").value, sample.document, hash);
@@ -49,18 +60,72 @@ function launch(hash, expected, report = false) {
   return element;
 }
 
+{
+  const ui = launch("", "payments");
+  const done = () => ui.worker.onmessage({ data: { kind: "ready" } });
+  const press = id => ui(id).events.get("click")();
+  const active = () => !ui("trace").hidden;
+  assert.equal(ui("trace-wait").hidden, false);
+  assert.equal(active(), false);
+  done();
+  assert.equal(ui("trace-wait").hidden, true);
+  assert.equal(ui.request.review.length, 2);
+  assert.equal(active(), true);
+  assert.equal(ui("trace-title").textContent, "4 条命中，为什么只留 3 条？");
+  assert.equal(ui("trace-name").textContent, "repay-api");
+  assert.deepEqual(ui("trace-rows").children.map(tr => tr.children.slice(2).map(td => td.textContent)),
+    [[1, 1], [1, 0], [2, 2]]);
+  assert.equal(ui("trace-open").textContent, "回查第 2 行原文 →");
+  press("trace-open");
+  assert.equal(active(), false);
+  assert.equal(ui("back").focused, true);
+  done();
+  assert.equal(ui.request.review, undefined);
+  assert.equal(ui("document").value, samples.payments.document.split("\n")[1]);
+  assert.equal(ui("query").value, "$['spans'][0]");
+  assert.equal(JSON.parse(ui("output").textContent)[0].value.service, "repay-api");
+  press("back");
+  assert.equal(ui("original").focused, true);
+  done();
+  assert.equal(ui("query").value, samples.payments.query);
+  assert.equal(ui("mode").value, "values");
+  assert.equal(active(), true);
+
+  press("alternate");
+  const cancelled = ui.worker;
+  ui("document").value = samples.payments.document.replace("repay-api", "pay-cash");
+  ui("document").events.get("input")();
+  cancelled.onmessage({ data: { kind: "ready" } });
+  assert.equal(active(), false);
+  assert.equal(ui("trace-wait").hidden, true);
+  assert.equal(ui("trace-rows").children.length, 0);
+  assert.equal(ui("trace-title").textContent, "");
+  press("trace-open");
+  press("run");
+  done();
+  assert.equal(ui.request.review, undefined);
+  assert.match(ui("document").value, /pay-cash/);
+  assert.equal(active(), false);
+  press("load");
+  ui.worker.onerror();
+  assert.equal(ui("trace-wait").hidden, true);
+  assert.equal(active(), false);
+  assert.equal(ui("intro").hidden, false);
+}
+console.log("Payment landing: actual path difference, replay, restore, edits, cancellation and failure PASS");
+
 for (const key of Object.keys(samples)) {
   launch("#example=" + key, key);
   launch("#example=" + key + "&view=bench", key, true);
 }
 for (const hash of [
-  "", "#example=__proto__", "#example=constructor", "#example=union", "#query=$.secrets",
+  "#unknown", "#example=__proto__", "#example=constructor", "#example=union", "#query=$.secrets",
   "#example=%70ayments", "#example=payments&query=$", "#example=endpoints&example=payments",
   "#example=payments&document=0", "#example=payments&view=unknown", "#example=payments\n",
   "#example=__proto__&view=bench", "#example=payments&view=bench&query=$",
 ]) launch(hash, "locations");
 
-const el = launch("#example=payments", "payments");
+const el = launch("", "payments");
 const select = (id, value) => {
   el(id).value = value;
   el(id).events.get("change")();
@@ -195,6 +260,7 @@ for (const name of ["locations", "payments", "endpoints"]) {
   send("original");
   done();
   assert.ok(ui("metrics").textContent.includes(end + " → " + start + " 个匹配"));
+  assert.equal(ui("trace").hidden, name !== "payments");
   if (name === "payments") assert.deepEqual(rows()[1].result, []);
 
   // A second toggle cancels the first. Neither a late error nor a late
@@ -221,6 +287,8 @@ for (const name of ["locations", "payments", "endpoints"]) {
     assert.doesNotMatch(ui("metrics").textContent, /→/);
     send("alternate");
     done();
+    assert.equal(ui.request.review, undefined);
+    assert.equal(ui("trace").hidden, true);
     assert.doesNotMatch(ui("metrics").textContent, /→/);
   }
   for (const key of ["document", "query", "format"]) {
