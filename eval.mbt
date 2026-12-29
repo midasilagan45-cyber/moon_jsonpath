@@ -950,6 +950,10 @@ pub fn query_values(
   if registry is None && p.field_filter() is Some(plan) {
     return plan.values(root, RegexCache::new())
   }
+  if registry is None && p.short_value_path() is Some(plan) {
+    let query : PreparedValueQuery = { plan, }
+    return query.eval_values(root)
+  }
   // The compact parser only reads tokens and advances the cursor. Restart
   // from the very first token to keep general syntax and diagnostics intact.
   p.pos = 0

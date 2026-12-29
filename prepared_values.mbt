@@ -30,19 +30,102 @@ struct PreparedValueQuery {
 }
 
 ///|
+fn prepared_index(index : Int64) -> PreparedAtom {
+  if index >= 2147483647L || index < -2147483647L {
+    Never
+  } else if index >= 0L {
+    At(index.to_int())
+  } else {
+    FromEnd((-index).to_int())
+  }
+}
+
+///|
 fn prepare_atom(selector : Selector) -> PreparedAtom? {
   match selector {
     Selector::Name(name) => Some(Member(name))
-    Selector::Index(index) =>
-      if index >= 2147483647L || index < -2147483647L {
-        Some(Never)
-      } else if index >= 0L {
-        Some(At(index.to_int()))
-      } else {
-        Some(FromEnd((-index).to_int()))
-      }
+    Selector::Index(index) => Some(prepared_index(index))
     _ => None
   }
+}
+
+///|
+// A short top-level path with only child names and indices can build its
+// value plan directly. A prior filter probe may have consumed a
+// prefix. Never accept such a suffix as an independent query.
+fn Parser::short_value_path(p : Parser) -> PreparedValuePlan? {
+  if p.pos != 0 || p.tokens.length() >= 64 {
+    return None
+  }
+  let root = p.next()
+  guard !root.after_blank && root.kind is TokenKind::Dollar else { return None }
+  let mut count = 0
+  let mut multiple = false
+  while !(p.peek().kind is TokenKind::Eof) {
+    match p.next().kind {
+      TokenKind::Dot => {
+        let field = p.next()
+        guard !field.after_blank && field.kind is TokenKind::Ident(_) else {
+          return None
+        }
+      }
+      TokenKind::LBracket =>
+        // The lexer has already decoded escapes and distinguished integer
+        // selectors from fractions, exponents, negative zero and large numbers.
+        while true {
+          match p.next().kind {
+            TokenKind::StringLit(_) | TokenKind::IntLit(_) => ()
+            _ => return None
+          }
+          match p.next().kind {
+            TokenKind::RBracket => break
+            TokenKind::Comma => multiple = true
+            _ => return None
+          }
+        }
+      _ => return None
+    }
+    count += 1
+  }
+  guard !p.peek().after_blank else { return None }
+  // Defer plan allocation until the complete query has been validated.
+  if multiple {
+    return short_child_choices(p.tokens)
+  }
+  // Each remaining segment contributes exactly one payload token.
+  let steps = FixedArray::make(count, PreparedAtom::Never)
+  let mut i = 0
+  for t in p.tokens {
+    let step : PreparedAtom = match t.kind {
+      TokenKind::Ident(name) | TokenKind::StringLit(name) => Member(name)
+      TokenKind::IntLit(n) => prepared_index(n)
+      _ => continue
+    }
+    steps[i] = step
+    i += 1
+  }
+  Some(Singular(steps))
+}
+
+///|
+// For a validated union, bracketed selectors stay in their original order,
+// including duplicate names and repeated or negative indices.
+fn short_child_choices(tokens : Array[Token]) -> PreparedValuePlan? {
+  let stages : Array[FixedArray[PreparedAtom]] = []
+  let mut bracket : Array[PreparedAtom] = []
+  for t in tokens {
+    match t.kind {
+      TokenKind::Ident(name) => stages.push(FixedArray::make(1, Member(name)))
+      TokenKind::StringLit(name) => bracket.push(Member(name))
+      TokenKind::IntLit(n) => bracket.push(prepared_index(n))
+      TokenKind::RBracket => {
+        stages.push(FixedArray::from_array(bracket))
+        bracket = []
+      }
+      _ => ()
+    }
+  }
+  prepare_shallow_choices(stages)
 }
 
 ///|
@@ -88,6 +171,13 @@ fn prepare_pure_value_plan(segments : Array[Segment]) -> PreparedValuePlan? {
   if is_singular {
     return Some(Singular(FixedArray::from_array(stages.map(fn(a) { a[0] }))))
   }
+  prepare_shallow_choices(stages)
+}
+
+///|
+fn prepare_shallow_choices(
+  stages : Array[FixedArray[PreparedAtom]],
+) -> PreparedValuePlan? {
   // Limit recursion by query depth, never by document depth or result count.
   if stages.length() > 16 {
     return None
@@ -364,6 +454,9 @@ pub fn prepare_values(
     parser.field_filter() is Some(fields) &&
     fields.as_query() is Some(query) {
     return { plan: Fields(fields, RegexCache::new(), query), }
+  }
+  if registry is None && parser.short_value_path() is Some(plan) {
+    return { plan, }
   }
   // A miss touched only the token cursor. Reparse from the original root
   // to retain the same type checks, whitespace diagnostics and offsets.
