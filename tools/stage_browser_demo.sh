@@ -14,7 +14,7 @@ for p in "${pages[@]}" LICENSE NOTICE third_party/unicode/LICENSE.txt third_part
 done
 mkdir "$output"
 mkdir -p "$output/third_party/unicode" "$output/third_party/jsonpath-cts" "$output/third_party/moonbit-core"
-cp "${pages[@]}" LICENSE NOTICE "$output/"
+cp LICENSE NOTICE "$output/"
 cp third_party/unicode/LICENSE.txt "$output/third_party/unicode/"
 cp third_party/jsonpath-cts/LICENSE third_party/jsonpath-cts/NOTICE "$output/third_party/jsonpath-cts/"
 cp "$core_dir/LICENSE" "$core_dir/NOTICE" "$output/third_party/moonbit-core/"

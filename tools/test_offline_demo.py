@@ -9,7 +9,7 @@ import tempfile
 import unittest
 import zipfile
 
-from offline_demo import ARCHIVE, NOTICES, classic_engine, offline_page, package
+from offline_demo import ARCHIVE, NOTICES, classic_engine, offline_page, package, stage_pages
 
 
 class OfflineDemoTest(unittest.TestCase):
@@ -66,6 +66,30 @@ class OfflineDemoTest(unittest.TestCase):
             self.assertNotIn('href="./', page)
             self.assertNotIn(ARCHIVE, page)
             self.assertIn('href="index.html#example=payments"' if regex else 'href="iregexp.html"', page)
+
+    def test_online_pages_request_only_their_own_worker(self):
+        dest = self.root / "site"
+        dest.mkdir()
+        stage_pages(self.root, dest)
+        self.assertEqual({file.name for file in dest.iterdir()}, {
+            "index.html", "worker.mjs", "iregexp.html", "iregexp-worker.mjs"})
+        for name, worker, entry in (("index.html", "worker.mjs", "run_jsonpath_text"),
+                                    ("iregexp.html", "iregexp-worker.mjs", "run_iregexp")):
+            page = (dest / name).read_text(encoding="utf-8")
+            module = (dest / worker).read_text(encoding="utf-8")
+            self.assertIn(f'new Worker("./{worker}", {{ type: "module" }})', page)
+            self.assertIn("worker-src 'self'; connect-src 'none'", page)
+            self.assertIn(f'href="{ARCHIVE}" download', page)
+            self.assertIn(entry, module)
+            self.assertNotIn(entry, page)
+            self.assertNotRegex(page, r'unsafe-inline|unsafe-eval|<link\b|<script[^>]+\bsrc=')
+            self.assertNotRegex(page + "\n" + module, r'(?m)^\s*import\b')
+            for tag in ("script", "style"):
+                [body] = re.findall(fr"<{tag}[^>]*>(.*?)</{tag}>", page, re.S)
+                h = base64.b64encode(sha256(body.encode()).digest()).decode()
+                self.assertIn(f"{tag}-src 'sha256-{h}';", page)
+        with self.assertRaises(FileExistsError):
+            stage_pages(self.root, dest)
 
     def test_missing_license_fails_before_packaging(self):
         for name in NOTICES:

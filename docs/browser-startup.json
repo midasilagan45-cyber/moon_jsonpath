@@ -1,0 +1,549 @@
+{
+  "chromium": "158.0.8127.18",
+  "node": "v26.12.1",
+  "platform": "win32",
+  "fields": [
+    "first_result_ms",
+    "first_contentful_paint_ms"
+  ],
+  "inventory": {
+    "/source/index.html": "f706e0d57e58ab91105511310d7f94816bb2ca25dec5a37b9749c325cb741ade",
+    "/source/worker.mjs": "730611eb90c4d9e2327621f806f6ae24e51b3a0d15f30ead6d180ff117df9df0",
+    "/source/style.css": "ed3fd6d95dc137a3bf4272dc1e316bd3301b793ecf327a365a2170a04a1dd87b",
+    "/source/app.mjs": "09169036923f39ac00f2eb0082a4a1d3398086d34973b0db374133c75a689011",
+    "/source/evaluate.mjs": "23f24ddc0fef63ae95cae9393f0dcb9c241bb308cd39a5275a61ed97243fc498",
+    "/source/samples.mjs": "ebce164399c204a4588c4c25ac0be5213e8d3bc90a1a84c150c87934a5d038c5",
+    "/source/engine.mjs": "f6922f509d0f44c2d1d2d4d57d178bdd5901b65ee62447fcd8052dfa1722651e",
+    "/source/iregexp.html": "f1b9fdd0ffa896d5d9be091ae2254244aa84818ea74e36f24178c6f37ac95ffe",
+    "/source/iregexp-worker.mjs": "0e3e3729e78416e0819933dc1fed1fa2a552050f393bb0986adcfbb9e1e7546e",
+    "/source/iregexp.css": "381d031527b6e8e473526a2e63652173714e9597e8e002f31ebc767711ab3bd0",
+    "/source/iregexp.mjs": "d3ec966b5f9cd556b2f8b57e6f78dc1cef2fa4c0a70bf7697d54020d889cec7b",
+    "/source/iregexp-engine.mjs": "3e9200ec8836c3ca8f359c8710dd923e4f0c5f559871919980c7856a4ab262d5",
+    "/pages/index.html": "2157696d3a24a470a18f2a854555eca981bd5540d2df1f8a07e4d9f9c739aea4",
+    "/pages/worker.mjs": "fd9c5ac17a83ed5729d07b4319e315c6387f68c4659c8f959fd71896f8e20c93",
+    "/pages/iregexp.html": "59cdf837dfef09eed215748ea763424e20b3ae6bc9a0e841f8299f57e23bdb22",
+    "/pages/iregexp-worker.mjs": "4aa5b259ed7285e05952ede4a382ffed73ce26e35a7ca11f2a9080488b015506"
+  },
+  "rows": [
+    {
+      "delay": 0,
+      "group": 0,
+      "page": "index.html",
+      "source": [
+        352,
+        300
+      ],
+      "pages": [
+        309,
+        280
+      ]
+    },
+    {
+      "delay": 0,
+      "group": 0,
+      "page": "iregexp.html",
+      "source": [
+        224,
+        212
+      ],
+      "pages": [
+        202,
+        192
+      ]
+    },
+    {
+      "delay": 0,
+      "group": 1,
+      "page": "iregexp.html",
+      "pages": [
+        194,
+        180
+      ],
+      "source": [
+        191,
+        180
+      ]
+    },
+    {
+      "delay": 0,
+      "group": 1,
+      "page": "index.html",
+      "pages": [
+        268,
+        268
+      ],
+      "source": [
+        369,
+        292
+      ]
+    },
+    {
+      "delay": 0,
+      "group": 2,
+      "page": "index.html",
+      "source": [
+        297,
+        296
+      ],
+      "pages": [
+        276,
+        288
+      ]
+    },
+    {
+      "delay": 0,
+      "group": 2,
+      "page": "iregexp.html",
+      "source": [
+        203,
+        176
+      ],
+      "pages": [
+        184,
+        184
+      ]
+    },
+    {
+      "delay": 0,
+      "group": 3,
+      "page": "iregexp.html",
+      "pages": [
+        196,
+        184
+      ],
+      "source": [
+        198,
+        176
+      ]
+    },
+    {
+      "delay": 0,
+      "group": 3,
+      "page": "index.html",
+      "pages": [
+        260,
+        236
+      ],
+      "source": [
+        338,
+        300
+      ]
+    },
+    {
+      "delay": 0,
+      "group": 4,
+      "page": "index.html",
+      "source": [
+        286,
+        280
+      ],
+      "pages": [
+        255,
+        264
+      ]
+    },
+    {
+      "delay": 0,
+      "group": 4,
+      "page": "iregexp.html",
+      "source": [
+        225,
+        196
+      ],
+      "pages": [
+        252,
+        236
+      ]
+    },
+    {
+      "delay": 0,
+      "group": 5,
+      "page": "iregexp.html",
+      "pages": [
+        208,
+        204
+      ],
+      "source": [
+        228,
+        204
+      ]
+    },
+    {
+      "delay": 0,
+      "group": 5,
+      "page": "index.html",
+      "pages": [
+        324,
+        264
+      ],
+      "source": [
+        339,
+        272
+      ]
+    },
+    {
+      "delay": 0,
+      "group": 6,
+      "page": "index.html",
+      "source": [
+        331,
+        280
+      ],
+      "pages": [
+        318,
+        340
+      ]
+    },
+    {
+      "delay": 0,
+      "group": 6,
+      "page": "iregexp.html",
+      "source": [
+        215,
+        192
+      ],
+      "pages": [
+        232,
+        224
+      ]
+    },
+    {
+      "delay": 0,
+      "group": 7,
+      "page": "iregexp.html",
+      "pages": [
+        202,
+        196
+      ],
+      "source": [
+        239,
+        196
+      ]
+    },
+    {
+      "delay": 0,
+      "group": 7,
+      "page": "index.html",
+      "pages": [
+        296,
+        292
+      ],
+      "source": [
+        301,
+        264
+      ]
+    },
+    {
+      "delay": 0,
+      "group": 8,
+      "page": "index.html",
+      "source": [
+        345,
+        276
+      ],
+      "pages": [
+        302,
+        260
+      ]
+    },
+    {
+      "delay": 0,
+      "group": 8,
+      "page": "iregexp.html",
+      "source": [
+        247,
+        200
+      ],
+      "pages": [
+        243,
+        224
+      ]
+    },
+    {
+      "delay": 0,
+      "group": 9,
+      "page": "iregexp.html",
+      "pages": [
+        222,
+        212
+      ],
+      "source": [
+        239,
+        204
+      ]
+    },
+    {
+      "delay": 0,
+      "group": 9,
+      "page": "index.html",
+      "pages": [
+        296,
+        296
+      ],
+      "source": [
+        513,
+        364
+      ]
+    },
+    {
+      "delay": 90,
+      "group": 0,
+      "page": "index.html",
+      "source": [
+        877,
+        476
+      ],
+      "pages": [
+        471,
+        384
+      ]
+    },
+    {
+      "delay": 90,
+      "group": 0,
+      "page": "iregexp.html",
+      "source": [
+        628,
+        396
+      ],
+      "pages": [
+        306,
+        304
+      ]
+    },
+    {
+      "delay": 90,
+      "group": 1,
+      "page": "iregexp.html",
+      "pages": [
+        299,
+        288
+      ],
+      "source": [
+        600,
+        384
+      ]
+    },
+    {
+      "delay": 90,
+      "group": 1,
+      "page": "index.html",
+      "pages": [
+        489,
+        368
+      ],
+      "source": [
+        886,
+        452
+      ]
+    },
+    {
+      "delay": 90,
+      "group": 2,
+      "page": "index.html",
+      "source": [
+        871,
+        460
+      ],
+      "pages": [
+        487,
+        372
+      ]
+    },
+    {
+      "delay": 90,
+      "group": 2,
+      "page": "iregexp.html",
+      "source": [
+        627,
+        396
+      ],
+      "pages": [
+        296,
+        288
+      ]
+    },
+    {
+      "delay": 90,
+      "group": 3,
+      "page": "iregexp.html",
+      "pages": [
+        272,
+        264
+      ],
+      "source": [
+        602,
+        384
+      ]
+    },
+    {
+      "delay": 90,
+      "group": 3,
+      "page": "index.html",
+      "pages": [
+        473,
+        372
+      ],
+      "source": [
+        839,
+        412
+      ]
+    },
+    {
+      "delay": 90,
+      "group": 4,
+      "page": "index.html",
+      "source": [
+        832,
+        408
+      ],
+      "pages": [
+        426,
+        344
+      ]
+    },
+    {
+      "delay": 90,
+      "group": 4,
+      "page": "iregexp.html",
+      "source": [
+        600,
+        384
+      ],
+      "pages": [
+        300,
+        284
+      ]
+    },
+    {
+      "delay": 90,
+      "group": 5,
+      "page": "iregexp.html",
+      "pages": [
+        305,
+        292
+      ],
+      "source": [
+        614,
+        388
+      ]
+    },
+    {
+      "delay": 90,
+      "group": 5,
+      "page": "index.html",
+      "pages": [
+        474,
+        344
+      ],
+      "source": [
+        871,
+        440
+      ]
+    },
+    {
+      "delay": 90,
+      "group": 6,
+      "page": "index.html",
+      "source": [
+        881,
+        472
+      ],
+      "pages": [
+        483,
+        372
+      ]
+    },
+    {
+      "delay": 90,
+      "group": 6,
+      "page": "iregexp.html",
+      "source": [
+        590,
+        380
+      ],
+      "pages": [
+        289,
+        284
+      ]
+    },
+    {
+      "delay": 90,
+      "group": 7,
+      "page": "iregexp.html",
+      "pages": [
+        289,
+        280
+      ],
+      "source": [
+        600,
+        380
+      ]
+    },
+    {
+      "delay": 90,
+      "group": 7,
+      "page": "index.html",
+      "pages": [
+        491,
+        392
+      ],
+      "source": [
+        848,
+        440
+      ]
+    },
+    {
+      "delay": 90,
+      "group": 8,
+      "page": "index.html",
+      "source": [
+        881,
+        436
+      ],
+      "pages": [
+        445,
+        364
+      ]
+    },
+    {
+      "delay": 90,
+      "group": 8,
+      "page": "iregexp.html",
+      "source": [
+        621,
+        388
+      ],
+      "pages": [
+        296,
+        288
+      ]
+    },
+    {
+      "delay": 90,
+      "group": 9,
+      "page": "iregexp.html",
+      "pages": [
+        285,
+        276
+      ],
+      "source": [
+        580,
+        360
+      ]
+    },
+    {
+      "delay": 90,
+      "group": 9,
+      "page": "index.html",
+      "pages": [
+        466,
+        336
+      ],
+      "source": [
+        883,
+        456
+      ]
+    }
+  ]
+}

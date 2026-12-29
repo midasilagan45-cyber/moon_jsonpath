@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build two standalone file:// demos from the same staged MoonBit JS modules."""
+"""Build the static site and two file:// demos from the same MoonBit JS modules."""
 
 import argparse
 import base64
@@ -80,7 +80,8 @@ def execution_module(root, regex):
     return "\n".join(['"use strict";', engine, body])
 
 
-def offline_page(root, regex):
+def render(root, regex, *, offline):
+    """Share UI assets, policy hashes and Worker code across both deliveries."""
     page = source(root, "iregexp.html" if regex else "index.html")
     entry = "iregexp.mjs" if regex else "app.mjs"
     script = source(root, entry)
@@ -93,37 +94,60 @@ def offline_page(root, regex):
                              source(root, "samples.mjs"))
     worker = execution_module(root, regex)
     if any(re.search(r"^\s*import\b", part, re.M) for part in (script, worker)):
-        raise ValueError("Unexpected import in offline page")
+        raise ValueError("Unexpected import in bundled page")
     filename = "iregexp-worker.mjs" if regex else "worker.mjs"
-    script = replace_one(script, f'new Worker("./{filename}", {{ type: "module" }})', 'new Worker(localWorker)')
-    # A page owns one Blob URL. Each query still receives a new Worker.
-    encoded = json.dumps(worker, ensure_ascii=False)
-    script = ('const localWorker = URL.createObjectURL(new Blob([' + encoded
-              + '], {type: "text/javascript"}));\n' + script)
+    worker_source = "'self'"
+    if offline:
+        script = replace_one(script, f'new Worker("./{filename}", {{ type: "module" }})', 'new Worker(localWorker)')
+        # A page owns one Blob URL. Each query still receives a new Worker.
+        encoded = json.dumps(worker, ensure_ascii=False)
+        script = ('const localWorker = URL.createObjectURL(new Blob([' + encoded
+                  + '], {type: "text/javascript"}));\n' + script)
+        worker_source = "blob:"
     if re.search(r"</script\b|<!--", script, re.I) or re.search(r"</style\b", css, re.I):
         raise ValueError("Unsafe inline resource delimiter")
     policy = (f"default-src 'none'; script-src 'sha256-{digest(script)}'; "
-              f"style-src 'sha256-{digest(css)}'; worker-src blob:; connect-src 'none'; "
+              f"style-src 'sha256-{digest(css)}'; worker-src {worker_source}; connect-src 'none'; "
               "base-uri 'none'; form-action 'none'; object-src 'none'")
     meta = re.findall(r'<meta http-equiv="Content-Security-Policy" content="[^"]+">', page)
     if len(meta) != 1:
         raise ValueError("Expected the online page content policy")
     page = replace_one(page, meta[0], f'<meta http-equiv="Content-Security-Policy" content="{policy}">')
     page = replace_one(page, '<link rel="stylesheet" href="style.css">', f"<style>{css}</style>")
-    page = page.replace('href="./"', 'href="index.html"').replace('href="./#', 'href="index.html#')
-    page = replace_one(page, "<title>", "<title>离线 · ")
-    page = replace_one(page, "本地计算，输入不上传", "离线计算，输入不上传")
-    return replace_one(page, f'<script type="module" src="{entry}"></script>',
+    if offline:
+        page = page.replace('href="./"', 'href="index.html"').replace('href="./#', 'href="index.html#')
+        page = replace_one(page, "<title>", "<title>离线 · ")
+        page = replace_one(page, "本地计算，输入不上传", "离线计算，输入不上传")
+    else:
+        # Only the staged site can serve the download.
+        link = f'<a href="{ARCHIVE}" download>下载离线包 ↓</a>'
+        page = replace_one(page, "</footer>", f"  {link}\n    </footer>")
+    page = replace_one(page, f'<script type="module" src="{entry}"></script>',
                        f'<script type="module">{script}</script>')
+    return page, filename, worker
 
 
-def package(root, target):
+def offline_page(root, regex):
+    return render(root, regex, offline=True)[0]
+
+
+def stage_pages(web, dest):
+    # One response for the UI, one for its dedicated same-origin Worker.
+    for regex in (False, True):
+        page, filename, worker = render(web, regex, offline=False)
+        name = "iregexp.html" if regex else "index.html"
+        for file, text in ((name, page), (filename, worker)):
+            with (dest / file).open("x", encoding="utf-8", newline="\n") as f:
+                f.write(text)
+
+
+def package(root, target, *, web=None):
     members = {name: (root / name).read_bytes() for name in NOTICES}
     if not all(data.strip() for data in members.values()):
         raise ValueError("Empty license or notice")
     members["README.txt"] = INSTRUCTIONS.encode("utf-8-sig")
     for name in ("index.html", "iregexp.html"):
-        members[name] = offline_page(root, name == "iregexp.html").encode("utf-8")
+        members[name] = offline_page(web or root, name == "iregexp.html").encode("utf-8")
     with zipfile.ZipFile(target, "x") as z:
         for name, content in sorted(members.items()):
             info = zipfile.ZipInfo(name)
@@ -138,18 +162,13 @@ def package(root, target):
 
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("staged", type=Path, help="Public site directory with compiled JS and all licenses")
+    cli.add_argument("staged", type=Path, help="New site directory with all license notices")
     args = cli.parse_args()
     target = args.staged / ARCHIVE
-    package(args.staged, target)
+    web = Path(__file__).resolve().parents[1] / "web"
+    package(args.staged, target, web=web)
+    stage_pages(web, args.staged)
     with zipfile.ZipFile(target) as z:
         pages = [z.read(s).decode("utf-8") for s in ("index.html", "iregexp.html")]
-    subprocess.run(["node", str(Path(__file__).with_name("test_offline_workers.mjs"))],
+    subprocess.run(["node", str(Path(__file__).with_name("test_offline_workers.mjs")), str(args.staged)],
                    input=json.dumps(pages, ensure_ascii=False).encode("utf-8"), check=True, timeout=60)
-    # Only the staged site can serve this file. A local source preview and
-    # pages inside the ZIP should not offer a download link that would fail.
-    for name in ("index.html", "iregexp.html"):
-        p = args.staged / name
-        link = f'<a href="{ARCHIVE}" download>下载离线包 ↓</a>'
-        p.write_text(replace_one(source(args.staged, name), "</footer>", f"  {link}\n    </footer>"),
-                     encoding="utf-8", newline="\n")
