@@ -31,11 +31,12 @@
   </header>
   <main class="wrap">
     <div class="intro">
-      <h1>独立正则实验台</h1>
-      <p>一条规则，同时看整串校验和子串搜索。</p>
+      <h1 id="demo-title">独立正则实验台</h1>
+      <p id="intro-copy">一条规则，同时看整串校验和子串搜索。</p>
+      <a id="other-example" href="iregexp.html#example=unicode" target="_blank" rel="noopener noreferrer">试试扩展汉字 ↗</a>
       <span class="spec">MoonBit · RFC 9485</span>
     </div>
-    <section class="workspace" aria-label="I-Regexp 字符串匹配">
+    <section class="workspace" id="regex-work" inert aria-label="I-Regexp 字符串匹配">
       <div class="rulebar">
         <div class="rulehead">
           <label for="pattern">匹配规则</label>
@@ -83,13 +84,13 @@ pay-</textarea>
     </section>
     <div class="explain">
       <div>
-        <h2>为什么会有两种结果？</h2>
-        <p>判断服务名是否合法，用 <code>full_match</code>。在记录里找线索，用 <code>search</code>。例如 <code>repay-api</code> 中含有 <code>pay-api</code>，用示例规则搜索会命中。<code>pay-app2</code> 则多了一个数字，用字母规则做整串校验时也会排除它。</p>
+        <h2 id="why-title">为什么会有两种结果？</h2>
+        <p id="why-copy">判断服务名是否合法，用 <code>full_match</code>。在记录里找线索，用 <code>search</code>。例如 <code>repay-api</code> 中含有 <code>pay-api</code>，用示例规则搜索会命中。<code>pay-app2</code> 则多了一个数字，用字母规则做整串校验时也会排除它。</p>
       </div>
       <div class="evidence">
         <h2>只导入一个子包</h2>
         <p>页面直接运行 MoonBit 编译的 <code>iregexp</code>，一批文本共用一条已编译规则。无需解析 JSON 文档。</p>
-        <a href="https://github.com/midasilagan45-cyber/moon_jsonpath/blob/main/docs/iregexp-comparison.md" target="_blank" rel="noopener noreferrer">查看四端实测与原始数据 ↗</a>
+        <a id="source-link" href="https://github.com/midasilagan45-cyber/moon_jsonpath/blob/main/docs/iregexp-comparison.md" target="_blank" rel="noopener noreferrer">查看四端实测与原始数据 ↗</a>
       </div>
     </div>
     <details class="snippet">

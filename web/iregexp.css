@@ -1,4 +1,9 @@
 .regex .wrap { max-width: 1240px; }
+#other-example { font-size: 14px; font-weight: 600; color: var(--green); white-space: nowrap; }
+.regex tbody small { display: block; font: 12px/1.4 var(--code); color: var(--muted); white-space: normal; }
+@media (max-width: 850px) {
+  #other-example { display: inline-block; margin-top: 5px; }
+}
 .workspace, .snippet {
   border: 1px solid var(--line);
   border-radius: 16px;
@@ -51,7 +56,7 @@
 #status:not(:empty) { margin-top: 11px; }
 #status[data-error="true"] { color: #942e29; }
 #where { margin-top: 6px; }
-.sheet { margin-top: 10px; max-height: 356px; overflow: auto; border-radius: 9px; border: 1px solid var(--line); }
+.sheet { margin-top: 10px; max-height: 392px; overflow: auto; border-radius: 9px; border: 1px solid var(--line); }
 .regex table { table-layout: fixed; width: 100%; border-spacing: 0; }
 .regex th, .regex td { padding: 8px 13px; font-size: 14px; vertical-align: middle; text-align: center; }
 .regex thead th { background: #eef4f4; position: sticky; top: 0; font-size: 13px; color: #405962; font-weight: 600; }

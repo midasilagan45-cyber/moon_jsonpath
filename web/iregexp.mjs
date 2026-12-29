@@ -1,8 +1,18 @@
-const presets = {
+const services = {
   letters: ["pay-\\p{L}+", "前缀为 pay-，后面至少一个 Unicode 字母。中文也算字母。"],
   any: ["pay-.*", "允许空后缀。点号可匹配除回车和换行外的字符。"],
   ascii: ["pay-[a-z]+", "只接受 a 到 z 的小写英文字母。留意 pay-支付 的变化。"],
 };
+
+const characters = {
+  extended: ["𠮷", "𠮷 是 U+20BB7。整串匹配要求全文恰好是这个字，搜索则允许前后有别的字。", "扩展汉字"],
+  common: ["吉", "吉 是 U+5409。它与扩展汉字 𠮷 的码点不同。", "常用汉字"],
+  scalar: [".", "点号匹配一个 Unicode 标量，回车和换行除外。🌐 是一个码点，🧑‍💻 由三个码点组成。", "单个字符"],
+};
+
+function codePoint(c) {
+  return "U+" + c.codePointAt(0).toString(16).toUpperCase().padStart(4, "0");
+}
 
 // The engine reports scalar offsets. Only the input element needs UTF-16.
 export function selection(text, offset) {
@@ -17,7 +27,28 @@ export function startRegexDemo({ document, location, navigator, Worker, setTimeo
   const $ = id => document.getElementById(id);
   const pattern = $("pattern"), names = $("names"), execute = $("execute");
   const buttons = [...$("presets").querySelectorAll("button")];
-  const initial = names.defaultValue;
+  // Accept one fixed example only. Later hash changes never touch drafts.
+  const unicode = location?.hash === "#example=unicode" &&
+    names.value === names.defaultValue && pattern.value === pattern.defaultValue;
+  const presets = unicode ? characters : services;
+  const first = unicode ? characters.extended[0] : services.letters[0];
+  const initial = unicode ? "𠮷\n吉\n𠮷野\n吉野\n🌐\n𐐀" : names.defaultValue;
+  if (unicode) {
+    $("demo-title").textContent = "𠮷 和 吉，分得清吗？";
+    $("intro-copy").textContent = "用同一批文本试两个字，再试一个点号。";
+    $("other-example").href = "iregexp.html";
+    $("other-example").textContent = "试试服务名 ↗";
+    $("why-title").textContent = "字形相似，为什么不匹配？";
+    $("why-copy").textContent = "𠮷（U+20BB7）和吉（U+5409）是两个不同的字符。前者在 UTF-16 中需要两个码元。选「单个字符」，看看一条点号规则能否同时认出这两个字。若系统缺少字形，可直接核对结果旁的码点。";
+    $("source-link").href = "https://github.com/midasilagan45-cyber/moon_jsonpath/blob/main/docs/iregexp-results.md";
+    $("source-link").textContent = "查看两库四端的逐项结果 ↗";
+    for (const [i, key] of Object.keys(presets).entries()) {
+      buttons[i].dataset.key = key;
+      buttons[i].textContent = presets[key][2];
+    }
+    pattern.value = first;
+    names.value = initial;
+  }
   let active = null;
   let position = null;
 
@@ -86,6 +117,11 @@ export function startRegexDemo({ document, location, navigator, Worker, setTimeo
       name.scope = "row";
       name.textContent = inputs[index] || "（空字符串）";
       if (!inputs[index]) name.className = "empty";
+      if (unicode && inputs[index] && inputs[index].length <= 8) {
+        const label = document.createElement("small");
+        label.textContent = Array.from(inputs[index], codePoint).join(" ");
+        name.append(label);
+      }
       row.append(name);
       for (const hit of [whole, part]) {
         const cell = document.createElement("td");
@@ -176,7 +212,7 @@ export function startRegexDemo({ document, location, navigator, Worker, setTimeo
   });
   $("restore").addEventListener("click", () => {
     names.value = initial;
-    pattern.value = presets.letters[0];
+    pattern.value = first;
     run();
   });
   $("where").addEventListener("click", () => {
@@ -194,6 +230,7 @@ export function startRegexDemo({ document, location, navigator, Worker, setTimeo
       $("copy").textContent = "已选中，请手动复制";
     }
   });
+  $("regex-work").inert = false;
   run();
 }
 

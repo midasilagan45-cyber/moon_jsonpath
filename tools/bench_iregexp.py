@@ -23,6 +23,7 @@ MODES = ("direct", "twin", "reuse", "peer")
 CHANGES = ("old", "old-reuse", "new", "new-reuse")
 REPS = 4000
 ARCHIVES = {
+    "iregexp-extra.json.gz": "2d209f90afb6c3e9bf90b822ddb4ba4e7bc7c09895b30bf0863ece3ad371165f",
     "iregexp-changes.json.gz": "42d5562166963593bc59ef222972e11aa99652cedff700c6660b7e6452d6132d",
     "iregexp-git.json.gz": "3cf4f377ed784cdac4d8e2fd836ed932e527fdf3b6466f8e078e4a8b6e065736",
     "iregexp-releases.json.gz": "3aa63b0a944009e7dd4e4ca542d7ad2d99616e2e8cf0b53bf57678fc6b0aab46",
@@ -102,6 +103,15 @@ def additional_cases():
         case("fallback-full", "[a-z]{1,3}:[a-z]+", False, ranges,
              lambda s: re.fullmatch("[a-z]{1,3}:[a-z]+", s) is not None),
     ]
+
+
+def timed_extra():
+    """All previously separate cases with identical per-text results.
+
+    The correctness report keeps dot-full. Its results differ, so timings
+    for that entire workload are excluded on every backend.
+    """
+    return [case for case in additional_cases() if case[0] != "dot-full"]
 
 
 def program(cases, reps=REPS):
@@ -242,8 +252,10 @@ def replay(path, revision=None):
     if revision is not None and data["library"] != library_id(revision):
         raise ValueError("Different standalone I-Regexp build inputs")
     delta = data["format"] == 2
-    cases = fixture() + (additional_cases() if delta else [])
-    if (type(data["format"]) is not int or data["format"] not in (1, 2)
+    extra = data["format"] == 3
+    cases = timed_extra() if extra else fixture() + (additional_cases() if delta else [])
+    if (type(data["format"]) is not int or data["format"] not in (1, 2, 3)
+            or (extra and data["library"] == LOCK[OWN][0])
             or data["fingerprint"] != fingerprint(cases)
             or data["versions"] != versions(data["library"], delta)):
         raise ValueError("Changed benchmark sources or packages")
@@ -257,7 +269,7 @@ def replay(path, revision=None):
         labels = ("old/new", "old-reuse/new-reuse") if delta else ("peer/direct", "direct/reuse")
         times = " ".join(f"{arm}={us:.3f}" for arm, us in cell["us"].items())
         print(target, case, *(f"{key} {render(key)}" for key in labels),
-              "A/A!" if cell.get("flag") else "", "µs/batch", times)
+              "A/A!" if cell.get("flag") else "", "us/batch", times)
     print("processes", len(data["groups"]) * 4, "cells", len(table),
           "" if delta else f"A/A flags {sum(s['flag'] for s in table.values())}")
     return table
@@ -271,7 +283,7 @@ def run(args):
     if cpu not in cpus:
         raise ValueError("Select an available CPU with --cpu")
     out = fresh(args.out)
-    cases = fixture() + (additional_cases() if args.delta else [])
+    cases = timed_extra() if args.extra else fixture() + (additional_cases() if args.delta else [])
     targets = list(TARGETS) if args.target == "all" else [args.target]
     packages = archives(out, args.offline, include_own=not args.local, include_peer=not args.delta)
     revision, library = LOCK[OWN][0], None
@@ -286,7 +298,7 @@ def run(args):
     else:
         project(out / "own", packages, source, False, library)
         project(out / "peer", packages, source, True)
-    data = dict(format=2 if args.delta else 1, fingerprint=fingerprint(cases),
+    data = dict(format=3 if args.extra else 2 if args.delta else 1, fingerprint=fingerprint(cases),
                 versions=versions(revision, args.delta), library=revision,
                 sdk=subprocess.check_output(["moon", "version"], text=True).strip(),
                 node=subprocess.check_output(["node", "--version"], text=True).strip(),
@@ -314,6 +326,7 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--local", action="store_true", help="Compare committed HEAD with MoonJSON")
     mode.add_argument("--delta", action="store_true", help="Compare HEAD with 0.3.3 on nine workloads")
+    mode.add_argument("--extra", action="store_true", help="Compare HEAD with MoonJSON on four additional workloads")
     parser.add_argument("--offline", action="store_true", help="Use cached packages")
     parser.add_argument("--target", choices=(*TARGETS, "all"), default="js")
     parser.add_argument("--cpu", type=int, help="An allowed CPU, default to the first available")
@@ -321,6 +334,8 @@ def main():
     args = parser.parse_args()
     if args.check_source and not args.replay:
         parser.error("--check-source requires --replay")
+    if args.extra:
+        args.local = True
     if args.replay and (args.delta or args.local):
         parser.error("The replay file determines the comparison")
     if args.replay:
@@ -330,6 +345,8 @@ def main():
 
 
 if __name__ == "__main__":
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="backslashreplace")
     try:
         main()
     except (OSError, TypeError, ValueError, KeyError, OverflowError, RuntimeError, subprocess.SubprocessError) as error:

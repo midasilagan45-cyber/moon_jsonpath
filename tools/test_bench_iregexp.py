@@ -126,6 +126,22 @@ class RegexMeasurements(unittest.TestCase):
             self.assertFalse(cell["flag"])
 
 
+    def test_four_extra_workloads(self):
+        from compare_iregexp import reference
+        archived = reference()
+        rows = b.fixture() + b.additional_cases()
+        for results in archived["results"].values():
+            eligible = [case for i, case in enumerate(rows) if i >= len(b.fixture())
+                        and results["git"][i] == results["peer"][i]]
+            self.assertEqual(b.timed_extra(), eligible)
+        with contextlib.redirect_stdout(io.StringIO()):
+            table = b.replay(b.ROOT / "docs/iregexp-extra.json.gz")
+        self.assertEqual(len(table), 16)
+        self.assertEqual(sum(cell["flag"] for cell in table.values()), 2)
+        for (_, name), cell in table.items():
+            expected = "peer" if name.startswith("fallback-") else "direct"
+            self.assertEqual(cell["peer/direct"]["winner"], expected)
+
     def test_git_archive(self):
         with contextlib.redirect_stdout(io.StringIO()):
             table = b.replay(b.ROOT / "docs/iregexp-git.json.gz")

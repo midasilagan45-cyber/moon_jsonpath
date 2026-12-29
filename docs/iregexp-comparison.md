@@ -1,5 +1,7 @@
 # 一批服务名，两种校验方式
 
+[扩展汉字与更多规则](iregexp-results.md)另列九组正确性对照，单独报告结果不一致的规则，以及限定长度和分支场景中逐次传入模式的开销。
+
 写网关配置检查时，`pay-支付` 是合法服务名吗？`repay-api` 也该算吗？[在线试一试](https://midasilagan45-cyber.github.io/moon_jsonpath/iregexp.html)。[独立 I-Regexp 子包](../iregexp/README.md)让 MoonBit 应用直接在字符串上执行规则。用 `pay-\p{L}+` 校验完整名称，前者通过、后者不通过。用同一条规则做子串搜索，两者都命中。
 
 [MoonJSON 0.8.0](https://mooncakes.io/docs/moonbitstack/moonjson@0.8.0/path) 也提供字符串匹配。这里各自直接调用字符串接口，输入中没有 JSONPath 查询。两者都按规则工作时，再比较耗时。

@@ -35,6 +35,7 @@ assert.deepEqual(run(pattern, initial), { ok: true, rows: examples.letters });
 assert.deepEqual(run("", "\na\n").rows, [both, part, both]);
 assert.deepEqual(run("^a$", "^a$\na").rows, [both, miss]);
 assert.deepEqual(run(".", "🙂\n\r\n").rows, [both, miss, miss]);
+assert.deepEqual(run(".", "🌐\n🧑‍💻").rows, [both, part]);
 assert.deepEqual(selection("🙂[", 1), [2, 3]);
 assert.deepEqual(selection("A🙂", 1), [1, 3]);
 assert.deepEqual(selection("A🙂", 2), [3, 3]);
@@ -149,3 +150,44 @@ assert.equal(el("status").dataset.error, "true");
 click("restore");
 assert.deepEqual(deliver().rows, examples.letters);
 console.log("PASS standalone I-Regexp: isolated build, copyable code, 3 presets, Unicode offsets, input limits, worker lifecycle");
+
+
+// The second fixed demo changes both names and presets, including Restore.
+// Use the same worker and compiled engine. Never accept custom text from a URL.
+function restart(hash, value = initial) {
+  el("names").value = value;
+  el("pattern").value = el("pattern").defaultValue = pattern;
+  for (const [i, key] of Object.keys(examples).entries()) buttons[i].dataset.key = key;
+  startRegexDemo({
+    document: { getElementById: el, querySelector: el, createElement: () => el(Symbol()) },
+    location: { hash }, Worker: WorkerStub,
+    setTimeout(fn, ms) { timers.set(fn, ms); return fn; },
+    clearTimeout(fn) { timers.delete(fn); },
+  });
+  assert.equal(el("regex-work").inert, false);
+  return deliver().rows;
+}
+assert.deepEqual(restart("#example=unicode&text=test"), examples.letters);
+assert.deepEqual(restart("#example=unicode", "pay-草稿"), [both]);
+assert.equal(el("names").value, "pay-草稿");
+const extended = [both, miss, part, miss, miss, miss];
+assert.deepEqual(restart("#example=unicode"), extended);
+assert.equal(el("pattern").value, "𠮷");
+assert.equal(el("names").value, "𠮷\n吉\n𠮷野\n吉野\n🌐\n𐐀");
+assert.deepEqual(el("rows").children.map(row => row.children[0].children[0].textContent),
+  ["U+20BB7", "U+5409", "U+20BB7 U+91CE", "U+5409 U+91CE", "U+1F310", "U+10400"]);
+for (const [i, answers] of [
+  [1, [miss, both, miss, part, miss, miss]],
+  [2, [both, both, part, part, both, both]],
+  [0, extended],
+]) {
+  buttons[i].events.click();
+  assert.deepEqual(deliver().rows, answers);
+}
+el("names").value = "𠮷\nx\n";
+el("names").events.input();
+assert.equal(el("rows").children.length, 0);
+click("restore");
+assert.deepEqual(deliver().rows, extended);
+assert.deepEqual(selection("𠮷[", 1), [2, 3]);
+console.log("PASS fixed Unicode demo: patterns, code points, draft protection, restore");

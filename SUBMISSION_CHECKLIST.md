@@ -23,6 +23,8 @@
 2. 在完整克隆中运行 `python3 tools/compare_releases.py --replay`。只需 Python 3.10+，可重算已保存的四端发行包输出。核对从 0 开始的 [CTS 编号 543](docs/release-comparison.md#八个差异)，观察字面量 `^` 对匹配结果的影响。
 3. 在已准备好 MoonBit SDK、Node 和 Python 的环境中运行 `python3 tools/check_examples.py --demo`，现场验证三条查询及可独立使用的 I-Regexp。支付日志先看三条请求的 1、0、2 个命中，再看 `matches` 的三条原始 span。初次安装或编译时间取决于环境。
 
+[点开扩展汉字演示](https://midasilagan45-cyber.github.io/moon_jsonpath/iregexp.html#example=unicode)。比较 `𠮷` 和 `吉` 的整串匹配，再选「单个字符」。`python3 tools/compare_iregexp.py --replay` 离线复算[独立正则的四端公开包对照](docs/iregexp-results.md)。
+
 执行 `python3 tools/bench_singular.py --reference` 离线复核[当前四端五条取值和三个示例场景](docs/selector-performance.md)。加 `--check-source e0e738e` 核对被测库的 Git 文件。
 
 运行 `python3 tools/report_scenarios.py --once-study`，离线复核[三个场景的 36 项对照和独立 OpenAPI 的 16 项对照](docs/prepare-once.md)。比较 `direct-payments`、`first-payments` 和 `prepared-payments`，分别对应直接查询、逐份编译后查询和预编译后复用。库调用计时不包含 JSON 解析和 CLI 输入输出。要与[优化前的版本](docs/prepared-field.md)比较，另跑 `python3 tools/report_scenarios.py --prepared-study`。

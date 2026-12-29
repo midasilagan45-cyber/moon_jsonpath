@@ -1,5 +1,9 @@
 # 维护与复现
 
+## 2026-12-29 · 独立正则的字符与速度
+
+运行 `python3 tools/compare_iregexp.py --replay` 复查四端的 180 个判断和单列的 120 个定位试验。两库不一致的整组模式禁止混入速度表。新增 [Unicode 示例](docs/browser-playground.md#直接试一个扩展汉字)和[四组扩展计时](docs/iregexp-results.md)。保留两组直接传参落后的数据，优化前先验证额外模式和不同输入，不改变原有 Thompson NFA 的错误偏移和资源上限。正式包仍锁定在已验证的 0.3.3，Git 版另测。网页改动不改变 Mooncakes ZIP。
+
 ## 2026-12-29 · 支付误报回查
 
 首页和支付直达使用同一份 [JSONL 模拟输入](examples/payment-traces.jsonl)。检查两条查询逐行得到 1、1、2 与 1、0、2，回查第 2 行，再返回原文档和模式。更换样本时同步检查 [Worker](web/worker.mjs)、[界面测试](tools/test_browser_launch.mjs)与 [离线实际执行](tools/test_offline_workers.mjs)。回查必须按行区分相同路径。编辑输入、取消或报错时不得保留示例结论。语法、存在、首值模式不显示命中数对照。

@@ -12,6 +12,7 @@
 | 从这里开始 | 能解决什么问题 | 看什么结果 |
 |---|---|---|
 | [查出一条误报](https://midasilagan45-cyber.github.io/moon_jsonpath/#example=payments) | 在 3 笔模拟请求里查支付服务的错误 | 子串搜索命中 **4** 条，整串匹配保留 **3** 条。点击「回查第 2 行原文」核对差异 |
+| [分清「𠮷」和「吉」](https://midasilagan45-cyber.github.io/moon_jsonpath/iregexp.html#example=unicode) | 直接复核扩展汉字，匹配姓名、地名等字段 | 点号能认出两个字，字面量只命中对应的字。[两库逐项结果](docs/iregexp-results.md) |
 | [在线校验服务名](https://midasilagan45-cyber.github.io/moon_jsonpath/iregexp.html) | 不处理 JSON，也能用 Unicode 规则校验服务名 | `pay-支付` 整串匹配，`repay-api` 仅子串匹配 |
 | [下载离线演示包](https://midasilagan45-cyber.github.io/moon_jsonpath/moon-jsonpath-offline.zip) | 不装 SDK、不启动服务器，完整解压后双击打开 | `index.html` 查日志，`iregexp.html` 验证服务名 |
 | [复核验收结果](SUBMISSION_CHECKLIST.md) | 查阅四端测试、性能原始记录、安装与许可 | 分开复核 Git 源码与 Mooncakes 发行包 |
@@ -238,6 +239,7 @@ let letters = re.full_match("हिन्दी") // false: vowel signs are mark
 
 ### 只校验字符串，四端独立正则对照
 
+**先核对结果。** 在[九组固定规则和文本](docs/iregexp-results.md)上，每端本库 0.3.3 与所测 Git 版均符合 **180/180** 项独立预期，MoonJSON 0.8.0 为 **169/180**。11 条差异都来自 `🌐.+` 这一组。另用单个 `𠮷` 匹配自身即可复现。这里是独立子包自测，与上方 JSONPath CTS 分开。
 输入为 20 个服务名。两边都每次传入模式，分别用 `pay-.*` 和 `pay-\p{L}+` 做整串匹配和子串搜索。下表列出每端四项、各两轮的配对用时比中位数范围。大于 1 表示本库更快。
 
 | 后端 | MoonJSON 0.8.0 ÷ 本库 0.3.3 | MoonJSON 0.8.0 ÷ Git | Git 用时更短的组数 |
@@ -247,7 +249,7 @@ let letters = re.full_match("हिन्दी") // false: vowel signs are mark
 | Wasm-GC | 0.522–0.562 | 2.178–3.015 | 80/80 |
 | Native | 0.286–0.340 | 5.416–8.541 | 80/80 |
 
-Git 版对短字面前缀和简单重复做了优化，4 项有同程序重复计时波动。完整表格同时列出绝对耗时和额外测试，结论仅适用于所测规则。[逐项复核与复跑](docs/iregexp-comparison.md) · [独立导入示例](iregexp/README.md)
+Git 版对短字面前缀和简单重复做了优化，4 项有同程序重复计时波动。完整表格同时列出绝对耗时和额外测试，结论仅适用于所测规则。[逐项复核与复跑](docs/iregexp-comparison.md)另附[扩展对照](docs/iregexp-results.md#哪些规则还值得优化)。数字和重复前缀两组领先，分支和限定长度两组落后。 [独立导入示例](iregexp/README.md)
 
 ### 三种调用方式，四端支付日志对照
 
