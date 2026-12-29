@@ -11,7 +11,7 @@ test "compiler can consume an already built deep AST without parser recursion" {
   let builder = Builder::new()
   let (start, _) = builder.compile_expr(expr)
   assert_eq(builder.states.length(), 2 * (depth + 1))
-  let compiled : Regex = { states: builder.states, start, }
+  let compiled : Automaton = { states: builder.states, start, }
   let input = StringBuilder()
   input.write_char('a')
   for _ in 0..<depth {
@@ -30,7 +30,7 @@ test "deep already built exact repetition uses the same two NFA states" {
   let builder = Builder::new()
   let (start, _) = builder.compile_expr(expr)
   assert_eq(builder.states.length(), 2)
-  let re : Regex = { states: builder.states, start, }
+  let re : Automaton = { states: builder.states, start, }
   assert_true(re.full_match("a"))
   assert_false(re.full_match("aa"))
 }

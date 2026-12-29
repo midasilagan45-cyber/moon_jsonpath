@@ -14,7 +14,7 @@ test "short literal and optional dot-star agree with the independent NFA" {
     ] {
     for suffix in ["", ".*"] {
       let pattern = prefix + suffix
-      let re = @iregexp.compile(pattern)
+      let re = @iregexp.compile("(" + pattern + ")")
       for tail in ["", "🙂", "\u2028\u2029", "a\nb", "\r", "\n", "尾"] {
         for input in [prefix + tail, tail + prefix, tail] {
           assert_eq(
@@ -55,7 +55,7 @@ test "each ASCII scalar in prefix position agrees with normal-char syntax" {
     if "\\|.[](){}?*+".contains(s[:]) {
       assert_true(literal_full_match(pattern, s) is None)
     } else {
-      let re = @iregexp.compile(pattern)
+      let re = @iregexp.compile("(" + pattern + ")")
       for text in ["", s, s + "🙂", s + "\n", "ab"] {
         assert_eq(literal_full_match(pattern, text), Some(re.full_match(text)))
       }
@@ -78,7 +78,7 @@ test "literal recognition falls back at the UTF-16 budget and on lone surrogates
     // Use the reference matcher for non-scalar host inputs instead of
     // imposing extra semantics beyond the interoperable JSON domain.
     for pattern in [".*", "a.*", "a"] {
-      let re = @iregexp.compile(pattern)
+      let re = @iregexp.compile("(" + pattern + ")")
       for
         text in [lone, "a" + lone, "a" + lone + "\r", "a\n" + lone, lone + "\n"] {
         assert_eq(literal_full_match(pattern, text), Some(re.full_match(text)))
