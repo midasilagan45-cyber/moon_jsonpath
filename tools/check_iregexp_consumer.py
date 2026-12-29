@@ -108,10 +108,14 @@ def main():
     source = parser.add_mutually_exclusive_group()
     source.add_argument("--registry", action="store_true", help="使用 Mooncakes 发行包，可能联网")
     source.add_argument("--distribution", type=Path, help="使用固定 SHA-256 的本地发行包 ZIP")
+    source.add_argument("--repacked", type=Path, help="按固定文件路径和内容校验本地重打包 ZIP")
     parser.add_argument("--target", choices=(*TARGETS, "all"), default="all")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory(prefix="only-iregexp-") as tmp:
-        library = install_distribution(Path(tmp), args.distribution) if args.distribution else ROOT
+        archive = args.distribution or args.repacked
+        library = ROOT
+        if archive:
+            library, _ = install_distribution(Path(tmp), archive, repacked=bool(args.repacked))
         app = Path(tmp) / "consumer"
         app.mkdir()
         exercise(app, TARGETS if args.target == "all" else [args.target], args.registry, library=library)

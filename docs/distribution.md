@@ -22,15 +22,18 @@
 python3 tools/check_distribution.py
 ```
 
-脚本从 Git 清单独立推算所需文件，再核对 SDK 生成的 ZIP 路径、文件名、大小和每个文件的字节。接着仅使用解包结果，按中文指南建立全新的调用项目并运行 CLI。四端均得到 `["pay-db"]` 和 `[]`，CLI 同时返回 `$['spans'][1]['service']` 及其值 `pay-db`。固定 SDK 与 LF 换行时，加 `--exact` 可要求 ZIP 本身的 SHA-256 也完全相同。
+脚本从 Git 清单独立推算所需文件，再核对 SDK 生成的 ZIP 路径、文件名、大小和每个文件的字节。接着仅使用解包结果，按中文指南建立全新的调用项目并运行 CLI。四端均得到 `["pay-db"]` 和 `[]`，CLI 同时返回 `$['spans'][1]['service']` 及其值 `pay-db`。如果要确认本机 SDK 输出的整个 ZIP 与上方记录逐字节相同，可加 `--exact`。即使使用同一版 SDK，文件系统也可能改变 ZIP 内的条目顺序和权限。
 
-以下命令会生成 ZIP 并检查独立正则调用。后两条复核命令会先检查固定的压缩包摘要。使用另一版 SDK 或不同换行会影响所生成的压缩包，此时应使用对应的原始 ZIP。
+## 选择验证方式
+
+- **自己从源码打包**，使用下列 `--repacked` 命令。它校验 0.4.0 的全部路径和文件内容，容许 ZIP 排列和普通文件权限位变化，压缩方式支持 Store 与 Deflate。必须使用保留原始 LF 换行的源码。若本机 Git 会转换换行，可在新目录用 `git -c core.autocrlf=false clone https://github.com/midasilagan45-cyber/moon_jsonpath.git` 克隆项目。
+- **拿到原始发行 ZIP**，把下列两条 Python 命令的 `--repacked` 改为 `--distribution`，并让 `pkg` 指向原始文件。它要求上方记录的整个 ZIP 摘要完全匹配。`--registry` 同样严格核验原始包。
 
 ```sh
 moon package --list --frozen
 pkg=_build/publish/midasilagan45-cyber-jsonpath-0.4.0.zip
-python3 tools/check_iregexp_consumer.py --distribution "$pkg"
-python3 tools/compare_releases.py --distribution "$pkg" --target all --match-archive --out ../compare-040
+python3 tools/check_iregexp_consumer.py --repacked "$pkg"
+python3 tools/compare_releases.py --repacked "$pkg" --target all --match-archive --out ../compare-040
 ```
 
 最后一条命令首次运行需联网获取固定的 MoonJSON 及其依赖。缓存齐备时可加 `--offline`。输出目录必须是仓库外尚不存在的目录。每次对照使用独立工作区，`moon.work` 指向本次 ZIP 解出的模块。
@@ -44,6 +47,12 @@ python3 tools/compare_releases.py --distribution "$pkg" --target all --match-arc
 | 5 个示例文档，两库各自通过 | 5/5 | 5/5 | 5/5 | 5/5 |
 
 `--match-archive` 核验每端原始输出的摘要与逐项判定。结果与 [0.3.3 对照归档](release-comparison.md) 一致，可以沿用其中的八个差异样例。上游 CTS 是选定版本的兼容性测试，结论只适用于所列输入和版本。
+
+## 为什么要保留两种摘要
+
+同一份提交、同一版 SDK，Linux ext4、内存文件系统和 Windows 挂载目录生成了三种 ZIP 摘要。三份各有 134 个文件、195,209 压缩字节和 595,887 解压字节。逐个比较，文件名和文件内容完全相同。上方 `--repacked` 使用的内容摘要为 `d7c660a4b60f443684c53d087b8b709e409cddd3fa11f14d7ed0606aa082821a`。
+
+按路径排序，每个文件依次写入 UTF-8 相对路径、一个零字节、该文件的 32 字节 SHA-256。对串联结果再求 SHA-256。完整归档与文件内容的摘要分别输出。对照报告 `report.json` 的 `versions` 保留所用 ZIP 的实际摘要。无论是哪种验证方式，都在校验成功后才将源码写入临时项目并构建。详情见[发行包验证脚本](../tools/check_distribution.py)。
 
 ## 复核包内常规测试
 

@@ -11,7 +11,7 @@ import subprocess
 import zipfile
 
 from bench_support import LOCK, OWN, PEER, ROOT, archives, build, dependency, fresh, install, verified
-from check_distribution import CHECKSUM, VERSION, install_distribution
+from check_distribution import VERSION, install_distribution
 from check_examples import cases
 from json_value_equal import json_value_equal, read_json
 from query_jsonl_smoke import parse_lines
@@ -174,16 +174,18 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--target", choices=(*TARGETS, "all"), help="Execution backend (default js)")
     parser.add_argument("--offline", action="store_true", help="Require existing verified Mooncakes cache")
-    parser.add_argument("--distribution", type=Path,
-                        help="Use the pinned current release ZIP in place of the historical own package")
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument("--distribution", type=Path, help="Use the exact pinned current release ZIP")
+    source.add_argument("--repacked", type=Path, help="Verify all pinned files in a local SDK rebuild")
     parser.add_argument("--match-archive", action="store_true",
                         help="Also require identical raw output and verdicts for the selected targets")
     mode = parser.add_mutually_exclusive_group(required=True)
     mode.add_argument("--out", type=Path, help="New report and build directory outside this repo")
     mode.add_argument("--replay", action="store_true", help="Re-score all saved results using Python alone")
     args = parser.parse_args()
+    archive = args.distribution or args.repacked
     if args.replay:
-        if args.target or args.offline or args.match_archive or args.distribution:
+        if args.target or args.offline or args.match_archive or archive:
             parser.error("--replay checks all stored targets without rebuilding")
         print("Re-scoring recorded output. No MoonBit process is started.")
         display(replay())
@@ -192,10 +194,10 @@ def main():
     cts = corpus()
     samples = scenarios()
     versions = dict(LOCK)
-    if args.distribution:
-        library = install_distribution(out, args.distribution)
+    if archive:
+        library, actual = install_distribution(out, archive, repacked=bool(args.repacked))
         packages = archives(out, args.offline)
-        versions[OWN] = (VERSION, CHECKSUM)
+        versions[OWN] = (VERSION, actual)
     else:
         packages = archives(out, args.offline, include_own=True)
     own = f"{OWN}@{versions[OWN][0]}"
@@ -211,7 +213,7 @@ def main():
         'pkgtype(kind: "executable")\n')
     (project / "main.mbt").write_bytes(runner())
     (project / "generated.mbt").write_bytes(generate(cts + samples).encode("utf-8"))
-    if args.distribution:
+    if archive:
         subprocess.run(["moon", "work", "init", ".", str(library)],
                        cwd=project, check=True, timeout=60)
     requested = TARGETS if args.target == "all" else [args.target or "js"]
