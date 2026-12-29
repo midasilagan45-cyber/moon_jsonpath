@@ -7,9 +7,15 @@
 [![Mooncakes 0.3.3](https://img.shields.io/badge/Mooncakes-0.3.3-blue)](https://mooncakes.io/docs/midasilagan45-cyber/jsonpath@0.3.3)
 [![MoonBit CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/workflows/ci.yml/badge.svg)](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/workflows/ci.yml)
 
-**用一条 JSONPath 查清哪笔请求出了错，再用返回的路径找到原始字段。** moon_jsonpath 是纯 MoonBit 查询库和 JSON / JSONL 命令行工具。零第三方包依赖，内置可[单独使用的 I-Regexp](iregexp/)。
+**用 JSONPath 查数据，用 I-Regexp 校验字符串。** 一套纯 MoonBit 实现，两个可分别导入的包。零第三方包依赖，支持 JS、Wasm、Wasm-GC 和 Native。
 
-[试一条支付查询](https://midasilagan45-cyber.github.io/moon_jsonpath/#example=payments) · [看同名商品的位置](https://midasilagan45-cyber.github.io/moon_jsonpath/#example=locations) · [检查 TLS 配置](https://midasilagan45-cyber.github.io/moon_jsonpath/#example=endpoints) · [库接口](pkg.generated.mbti) · [CLI](docs/query-cli.md) · [验收清单](SUBMISSION_CHECKLIST.md)
+| 从这里开始 | 能解决什么问题 | 看什么结果 |
+|---|---|---|
+| [直接查支付日志](https://midasilagan45-cyber.github.io/moon_jsonpath/#example=payments) | 在 JSONL 里找出支付服务的错误，再按路径回查 | 3 笔请求分别命中 **1、0、2** 条 |
+| [只用正则子库](iregexp/README.md) | 不处理 JSON，也能用 Unicode 规则校验服务名 | `pay-支付` 整串匹配，`repay-api` 仅子串匹配 |
+| [复核验收结果](SUBMISSION_CHECKLIST.md) | 查阅四端测试、性能原始记录、安装与许可 | 分开复核 Git 源码与 Mooncakes 发行包 |
+
+**只需要正则？** 在 `moon.pkg` 中单独导入 `midasilagan45-cyber/jsonpath/iregexp` 即可。和 JSONPath 共用一个发行模块，安装一次就能按需选包。我们用[独立应用](tools/check_iregexp_consumer.py)在四端实测，构建中本模块只生成 `iregexp.core`，无需编译 JSONPath 主包。
 
 **为什么第二笔请求没有命中？** 它的服务名是 `repay-api`。只找 `pay-` 子串会多报一条。把下面的 `match` 换成 `search`，观察三行命中数从 **1、0、2** 变成 **1、1、2**。[查看输入和输出](docs/worked-examples.md#2-从-json-lines-链路日志里找出支付错误)
 
@@ -95,7 +101,7 @@ moon add midasilagan45-cyber/jsonpath@0.3.3
 import { "midasilagan45-cyber/jsonpath@0.3.3", }
 ```
 
-在 `moon.pkg` 导入需要的包：
+下面列出 `moon.pkg` 中可选的导入。仅保留实际用到的项，以免严格检查时遇到未使用的导入。
 
 ```moonbit
 import {
@@ -151,7 +157,13 @@ fn main {
 
 ### 独立 I-Regexp / Standalone I-Regexp
 
-无需调用 JSONPath。仓库根目录运行 `moon run --frozen examples/iregexp`，可直接对照 `repay-api` 和 `pay-支付` 的匹配结果。[完整程序与解释](docs/worked-examples.md#只用-i-regexp)
+[只用正则子库](iregexp/README.md)给出了可直接复制的 `moon.mod`、`moon.pkg` 和 `main.mbt`。只想看匹配结果，在仓库根目录运行 `moon run --frozen examples/iregexp`。要验证子包能独立使用，运行下面的命令。它在临时外部项目中直接编译指南里的代码，检查构建产物、完整输出及错误处理。
+
+```sh
+python3 tools/check_iregexp_consumer.py --target js
+```
+
+去掉 `--target js` 可验证四端。加 `--registry` 可改用固定的 Mooncakes 0.3.3 公开包。默认使用 Git 源码，无需联网。
 
 以下片段展示日期、Unicode 分类和编译复用。
 
@@ -226,7 +238,7 @@ let letters = re.full_match("हिन्दी") // false: vowel signs are mark
 
 ```sh
 python3 tools/report_scenarios.py --once-study
-python3 tools/report_scenarios.py --once-study --check-source HEAD
+python3 tools/report_scenarios.py --once-study --check-source af22e95
 ```
 
 <details>

@@ -8,7 +8,7 @@
 | §2 RFC 9535 名称、通配、索引、切片、递归和过滤 | 已覆盖。[固定 CTS](tools/make_cts_tests.py) 753 项，核对值、位置及直接与预编译入口。另有独立生成测试 | 通过有限语料不能证明所有边界安全 | [0.3.3 与 0.8.0](docs/release-comparison.md) 已逐条比较值、位置与非法查询。上游版本变化后独立复测 |
 | §2 值、节点、规范化路径、首值、存在性 | 已实现。[公开接口](pkg.generated.mbti)区分空结果与 JSON null | [MoonJSON 0.8.0](https://mooncakes.io/docs/moonbitstack/moonjson@0.8.0/path) 也提供 `Path::select_located` | 用同名商品展示两个独立路径，核对重复顺序、转义和可回查性 |
 | §2 五个标准函数和强类型扩展 | 已实现。[注册表](functions.mbt)和[运行期类型测试](runtime_registry_value_type_test.mbt) | 宿主回调可改变公开数组，纯标准测试不覆盖 | 回调截短时检查直接与深层求值、调用次序和剩余选择器 |
-| §2、§3 独立 RFC 9485 子包、Unicode 和 Thompson NFA | [子包](iregexp/)可独立导入。量词上限 1,000，展开状态上限 200,000 | 使用者需要知道整串匹配、子串搜索和资源限制的区别 | [子包示例](examples/iregexp/main.mbt)覆盖 Unicode。继续复测资源上限与错误路径 |
+| §2、§3 独立 RFC 9485 子包、Unicode 和 Thompson NFA | [子包](iregexp/)可独立导入。量词上限 1,000，展开状态上限 200,000 | 共用发行模块，独立导入不等于独立下载 | [中文接入指南](iregexp/README.md)的外部应用仅导入子包。四端核对实际构建产物、完整输出、Unicode 与资源拒绝 |
 | §2 商品筛选 | [商品目录](examples/catalog.json)含多级分类，根数组中两件同名商品命中 | 项目书查询只访问根 products | 并列演示值与位置，嵌套数组另用递归查询 |
 | §2 支付日志 | [JSONL](examples/payment-traces.jsonl)每行一请求，按行命中 1、0、2 个 span。Git CLI 支持[每条错误单独一行](docs/worked-examples.md) | `matches` 不带行号，`values` 和 `nodes` 保留行号与空结果 | 跑同一表达式的两种模式，再将每条错误送入标准输入查服务名 |
 | §2 配置审计 | [配置](examples/environments.json)返回两个显式关闭 TLS 的节点。新增[递归成员过滤](field_filter.mbt)及 12,000 层深度验证 | 仅匹配布尔值 false，不能据此判断实际网络连接 | 保留缺失、字符串、null 与层间顺序对照，显示完整路径 |
