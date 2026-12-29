@@ -2,7 +2,7 @@
 
 **有一串服务名，哪些属于支付系统？** 规则是以 `pay-` 开头，后面只允许一个或多个 Unicode 字母。`pay-支付` 符合规则。`repay-api` 里也有 `pay-`，但整串不符合。下面的程序只处理字符串，无需准备 JSON。
 
-[直接看程序](#mainmbt) · [复核四端](#验证独立性) · [四端速度与内存](../docs/iregexp-comparison.md) · [公开接口](pkg.generated.mbti) · [回到 JSONPath](../README.md)
+[在线改规则](https://midasilagan45-cyber.github.io/moon_jsonpath/iregexp.html) · [直接看程序](#mainmbt) · [复核四端](#验证独立性) · [四端速度与内存](../docs/iregexp-comparison.md) · [公开接口](pkg.generated.mbti) · [回到 JSONPath](../README.md)
 
 ## 先运行，再接入
 

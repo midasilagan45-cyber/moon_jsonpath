@@ -50,5 +50,6 @@ __pycache__/
 
 # Browser demo engine is generated from the MoonBit JS backend
 /web/engine.mjs
+/web/iregexp-engine.mjs
 # Bundled from public examples during the browser build
 /web/samples.mjs
