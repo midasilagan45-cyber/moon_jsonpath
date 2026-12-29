@@ -10,12 +10,19 @@ fn compare_field_query(path : String, doc : Json) -> Unit raise Error {
     error => Err(error)
   }
   assert_eq(actual, expected, msg=path)
-  let prepared : Result[Array[Json], JsonPathError] = Ok(
-    prepare_values(path).eval_values(doc),
-  ) catch {
-    error => Err(error)
+  let prepared = Ok(prepare_values(path)) catch { error => Err(error) }
+  let result : Result[Array[Json], JsonPathError] = match prepared {
+    Ok(program) => {
+      // An override must see the same query tree as the general parser,
+      // even if this document has no eligible rows or short-circuits.
+      if program.plan is Fields(_, _, query) {
+        assert_eq(query, parse(path), msg=path)
+      }
+      Ok(program.eval_values(doc))
+    }
+    Err(error) => Err(error)
   }
-  assert_eq(prepared, expected, msg=path)
+  assert_eq(result, expected, msg=path)
 }
 
 ///|

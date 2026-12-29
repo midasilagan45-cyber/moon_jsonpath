@@ -164,3 +164,45 @@ test "prepared field filters only consume complete and bounded plans" {
     compare_field_query(path, Json::null())
   }
 }
+
+///|
+test "field plans retain the canonical query across syntactic variants" {
+  let paths = [
+    "$[?@.ok]", "$..rows[?@.n < -0]", "$.a..x[?@.b && @.c != null].d.e", "$.a[?@.ok && @.n == 1.25e2 && match(@.s, 'x')].t",
+    "$ .甲 ..乙 [ ? search( @ .名 , '🙂' ) && @.位 >= 0 ] .价", "$[?match(@.a, 'a') && search(@.b, 'b') && match(@.c,'c')]",
+  ]
+  for path in paths {
+    let prepared = prepare_values(path)
+    guard prepared.plan is Fields(_, _, query) else { fail(path) }
+    assert_eq(query, parse(path), msg=path)
+    let registry = FuncRegistry::default()
+    let explicit = prepare_values(path, registry~)
+    guard explicit.plan is Fallback(general, retained) else { fail(path) }
+    assert_true(physical_equal(retained.funcs, registry.funcs))
+    assert_eq(general, query, msg=path)
+  }
+}
+
+///|
+test "field projection preserves the exact spelling of selected numbers on registry overrides" {
+  let input =
+    #|[{"ok":true,"v":1.00e+0},{"ok":false,"v":-0},{"v":3},{"ok":null,"v":9007199254740993}]
+  let doc = @json.parse(input, preserve_number_repr=true)
+  let path = "$[?@.ok].v"
+  let prepared = prepare_values(path)
+  guard prepared.plan is Fields(_, _, _) else { fail("expected a field plan") }
+  let registry = FuncRegistry::default()
+  // A field exists even when its value is false or null. Json equality
+  // alone cannot detect changes to the original decimal spelling.
+  let expected = "[1.00e+0,-0,9007199254740993]"
+  for
+    values in [
+      query_values(path, doc),
+      prepared.eval_values(doc),
+      prepared.eval_values(doc, registry~),
+      prepare_values(path, registry~).eval_values(doc),
+      prepared.eval_values(doc),
+    ] {
+    assert_eq(Json::array(values).stringify(), expected)
+  }
+}

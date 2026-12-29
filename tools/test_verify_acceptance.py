@@ -24,8 +24,8 @@ class AcceptanceFloorsTest(unittest.TestCase):
             self.assertTrue(v.test_counts_ok(floor + 7, floor + 7, 0, full))
             self.assertFalse(v.test_counts_ok(floor - 1, floor - 1, 0, full))
             self.assertFalse(v.test_counts_ok(floor, floor - 1, 1, full))
-        self.assertFalse(v.test_counts_ok(300, 300, 0, False))
-        self.assertFalse(v.test_counts_ok(4727, 4727, 0, True))
+        self.assertFalse(v.test_counts_ok(301, 301, 0, False))
+        self.assertFalse(v.test_counts_ok(4728, 4728, 0, True))
 
     def test_aggregate_cannot_hide_a_missing_target(self):
         for minima in (v.CLI_MIN, v.JSONL_MIN, v.LEXER_MIN, v.NUMERIC_MIN, v.OUTPUT_FULL_MIN):
