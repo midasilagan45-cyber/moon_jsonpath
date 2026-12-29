@@ -1,6 +1,6 @@
 """Bundle the public examples and replayed timings, never their expected outputs."""
 from check_examples import ROOT, cases, q
-from report_scenarios import TARGETS, prepared_study
+from report_scenarios import TARGETS, once_study
 
 
 def samples():
@@ -23,7 +23,7 @@ def samples():
 def comparisons():
     # The report verifies the archive digest, fixture and logs, then grades
     # unrounded medians. Only display numbers are rounded for the UI.
-    primary, _, first, _ = prepared_study()
+    primary, _, first, _ = once_study()
     results = {}
     for row in primary[1] + first[1]:
         group = results.setdefault(row["case"], {})

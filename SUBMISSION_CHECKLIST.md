@@ -17,13 +17,17 @@
 
 ## 三分钟验收
 
-1. [打开实验台](https://midasilagan45-cyber.github.io/moon_jsonpath/)。检查两个同名商品的不同位置，点其中一个路径回查。切换到支付排障和配置审计，观察第二行的空结果与两个关闭 TLS 的节点。
+1. [打开支付排障](https://midasilagan45-cyber.github.io/moon_jsonpath/#example=payments)，点击「search 子串」看第二行从 0 变为 1，再切回「match 整串」。点击「商品筛选」下两个同名商品的路径回查。点击「配置审计」，比较布尔值 `false` 和字符串 `"false"`。
 2. 在完整克隆中运行 `python3 tools/compare_releases.py --replay`。只需 Python 3.10+，可重算已保存的四端发行包输出。核对从 0 开始的 [CTS 编号 543](docs/release-comparison.md#八个差异)，观察字面量 `^` 对匹配结果的影响。
 3. 在已准备好 MoonBit SDK、Node 和 Python 的环境中运行 `python3 tools/check_examples.py --demo`，现场验证三条查询及可独立使用的 I-Regexp。支付日志先看三条请求的 1、0、2 个命中，再看 `matches` 的三条原始 span。初次安装或编译时间取决于环境。
 
 运行 `python3 tools/report_scenarios.py --once-study`，离线复核[三个场景的 36 项对照和独立 OpenAPI 的 16 项对照](docs/prepare-once.md)。比较 `direct-payments`、`first-payments` 和 `prepared-payments`，分别对应直接查询、逐份编译后查询和预编译后复用。库调用计时不包含 JSON 解析和 CLI 输入输出。要与[优化前的版本](docs/prepared-field.md)比较，另跑 `python3 tools/report_scenarios.py --prepared-study`。
 
 [实际构建两个发行包](docs/release-comparison.md#从公开包重新执行)、[真实数据性能实验](docs/js-conjunction.md)与[三场景四端性能复核](docs/scenario-timings.md)可以单独运行。使用 `python3 tools/report_scenarios.py` 可从本地原始记录重算 24 项结果。加上 `--payment-study` 重算[短正则版本](docs/payment-match.md)的 24 项对照。
+
+## 用公开文件验证查询与回查
+
+[读取完整 Kubernetes 接口说明](docs/openapi-example.md)，按操作名选出 4 个 `PATCH /scale` 接口，逐条回查，再与按 HTTP 方法和路由独立筛选的结果核对。可选联网下载或离线复跑。这个演示使用支持文件输入的 JS、Wasm、Native 三端。
 
 ## 可复现的交付证据
 

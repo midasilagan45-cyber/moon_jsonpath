@@ -1,5 +1,9 @@
 # 维护与复现
 
+## 2026-12-29 · 场景复现
+
+先看[可切换的三条查询](docs/browser-playground.md)，再看[完整 OpenAPI 文件](docs/openapi-example.md)。实验台的对照表读取 `af22e95` 固定归档。切换查询时重新执行浏览器引擎，报告不跟随自定义查询。静态网站与 Git 仓库分别部署，更新后核对线上文件和本地构建结果。
+
 ## 2026-12-29 · 独立正则包
 
 [中文指南](iregexp/README.md)也是外部应用的源代码。改动指南后运行 `python3 tools/check_iregexp_consumer.py`。每次提交的四端 CI 走本地工作区，单独加 `--registry` 才使用公开发行包。只导入子包和只下载子包是两件事。支付日志性能记录见 [PR #26](https://github.com/midasilagan45-cyber/moon_jsonpath/pull/26)。

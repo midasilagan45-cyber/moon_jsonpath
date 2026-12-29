@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { evaluate } from "../web/evaluate.mjs";
 import { startPlayground } from "../web/app.mjs";
 import { comparisons, samples } from "../web/samples.mjs";
 
@@ -20,7 +21,15 @@ function launch(hash, expected, report = false) {
   element.stops = 0;
   startPlayground({
     document: { getElementById: element, createElement, addEventListener() {} },
-    location: Object.freeze({ hash }), Worker: class { terminate() { element.stops++; } },
+    location: Object.freeze({ hash }), Worker: class {
+      constructor() { element.worker = this; }
+      terminate() { element.stops++; }
+      postMessage(request) {
+        const result = evaluate(request);
+        assert.equal(result.ok, true, JSON.stringify(result.error));
+        this.onmessage({ data: { id: request.id, result, elapsed: 1 } });
+      }
+    },
     setTimeout() {}, clearTimeout() {},
   });
   const sample = samples[expected];
@@ -56,15 +65,15 @@ const select = (id, value) => {
   el(id).value = value;
   el(id).events.get("change")();
 };
-// Independent readings from the pinned 2972e2f report. A swap between
+// Independent readings from the pinned prepare-once report. A swap between
 // direct and prepared still has the same aggregate win and warning counts.
 const jsRatios = () => el("study-rows").children[0].children.slice(1, 3)
   .map(cell => cell.children[0].textContent);
-assert.deepEqual(jsRatios(), ["2.091×", "2.134×"]);
-assert.match(el("study-warning").textContent, /3cbf8d6.*JS（0\.994 \/ 1\.173）/);
+assert.deepEqual(jsRatios(), ["2.163×", "2.098×"]);
+assert.doesNotMatch(el("study-warning").textContent, /JS（/);
 select("study-mode", "prepared");
-assert.deepEqual(jsRatios(), ["4.646×", "4.806×"]);
-assert.equal(el("study-warning").hidden, true);
+assert.deepEqual(jsRatios(), ["4.901×", "5.212×"]);
+assert.match(el("study-warning").textContent, /6329212.*JS（1\.040 \/ 0\.884）/);
 el("query").value = "$.draft";
 let checked = 0, flagged = 0, undecided = 0;
 for (const [key, sample] of Object.entries(samples)) {
@@ -106,10 +115,127 @@ for (const [key, sample] of Object.entries(samples)) {
     flagged += warnings;
   }
 }
-assert.deepEqual([checked, flagged, undecided], [36, 4, 4]);
+assert.deepEqual([checked, flagged, undecided], [36, 15, 0]);
 assert.equal(el.stops, 0);
 el("locations").events.get("click")();
 assert.equal(el.stops, 1);
 assert.equal(el("study-sample").value, "locations");
 assert.equal(el("study-mode").value, "first");
-console.log("Browser launch: 6 preset links, 13 fallbacks, 36 comparison cells, 4 warnings, 4 undecided PASS");
+console.log("Browser launch: 6 preset links, 13 fallbacks, 36 comparison cells, 15 warnings, 0 undecided PASS");
+
+for (const name of ["locations", "payments", "endpoints"]) {
+  const ui = launch("#example=" + name, name);
+  const send = (id, event = "click") => ui(id).events.get(event)();
+  const done = () => ui.worker.onmessage({ data: { kind: "ready" } });
+  const rows = () => ui("output").textContent.trim().split("\n").map(line => JSON.parse(line));
+  const original = samples[name];
+  assert.equal(ui("compare").hidden, false);
+  assert.equal(ui("original")["aria-pressed"], "true");
+  send("alternate");
+  assert.equal(ui.stops, 1); // Supersede the original query before it finishes.
+  done();
+  // No completed original query yet, so no before/after value is valid.
+  assert.doesNotMatch(ui("metrics").textContent, /→/);
+  const variant = ui("query").value;
+  assert.notEqual(variant, original.query);
+  assert.equal(ui("alternate")["aria-pressed"], "true");
+  assert.equal(ui("study-query").textContent, original.query);
+  assert.equal(ui("document").value, original.document);
+  if (name === "payments") {
+    assert.deepEqual(rows().map(row => row.result.length), [1, 1, 2]);
+    assert.equal(rows()[1].result[0].service, "repay-api");
+    ui("mode").value = "nodes";
+    send("mode", "change");
+    done();
+    const node = rows()[1].result[0];
+    assert.equal(node.path, "$['spans'][0]");
+    const second = ui("items").children[1];
+    const hit = second.children.find(child => child.className === "hit");
+    hit.children.find(child => child.className === "path").events.get("click")();
+    done();
+    assert.equal(ui("compare").hidden, true);
+    assert.deepEqual(JSON.parse(ui("output").textContent), [node]);
+    send("back");
+    done();
+    assert.equal(ui("query").value, variant);
+    assert.equal(ui("document").value, original.document);
+    assert.equal(ui("mode").value, "nodes");
+    assert.equal(ui("compare").hidden, false);
+    assert.equal(ui("alternate")["aria-pressed"], "true");
+  } else if (name === "locations") {
+    const hits = JSON.parse(ui("output").textContent);
+    assert.deepEqual(hits.map(hit => hit.value), ["素描本", "橡皮", "素描本", "墨水"]);
+  } else {
+    assert.deepEqual(JSON.parse(ui("output").textContent), [
+      { path: "$['test']['edge']['endpoints'][2]", value: { url: "http://text.example", tls: "false" } },
+    ]);
+  }
+  send("original");
+  done();
+  assert.equal(ui("query").value, original.query);
+  assert.equal(ui("original")["aria-pressed"], "true");
+  const counts = { locations: [2, 4], payments: [3, 4], endpoints: [2, 1] };
+  const [start, end] = counts[name];
+  assert.ok(ui("metrics").textContent.includes(end + " → " + start + " 个匹配"));
+  send("alternate");
+  done();
+  assert.ok(ui("metrics").textContent.includes(start + " → " + end + " 个匹配"));
+  if (name === "payments") {
+    const changes = ui("items").children.filter(row => row.className === "record changed");
+    assert.equal(changes.length, 1);
+    assert.equal(changes[0].children[0].textContent, "第 2 行 · 0 → 1 个匹配");
+  }
+  send("go-study");
+  assert.equal(ui("study").open, true);
+  assert.equal(ui("study-heading").focused, true);
+  assert.equal(ui("query").value, variant);
+  ui("mode").value = "paths";
+  send("mode", "change");
+  done();
+  send("original");
+  done();
+  assert.ok(ui("metrics").textContent.includes(end + " → " + start + " 个匹配"));
+  if (name === "payments") assert.deepEqual(rows()[1].result, []);
+
+  // A second toggle cancels the first. Neither a late error nor a late
+  // result from the superseded Worker may overwrite the current query.
+  send("alternate");
+  const stale = ui.worker;
+  send("original");
+  stale.onerror();
+  assert.equal(ui("metrics").textContent, "加载中");
+  done();
+  const settled = ui("output").textContent;
+  assert.doesNotMatch(ui("metrics").textContent, /→/);
+  stale.onmessage({ data: { kind: "ready" } });
+  stale.onerror();
+  assert.equal(ui("output").textContent, settled);
+  assert.equal(ui("query").value, original.query);
+
+  for (const mode of ["first", "exists", "check"]) {
+    ui("mode").value = mode;
+    send("mode", "change");
+    done();
+    send("original");
+    done();
+    assert.doesNotMatch(ui("metrics").textContent, /→/);
+    send("alternate");
+    done();
+    assert.doesNotMatch(ui("metrics").textContent, /→/);
+  }
+  for (const key of ["document", "query", "format"]) {
+    send(name);
+    const draft = { document: "{}", query: "$.draft", format: original.format === "json" ? "jsonl" : "json" };
+    ui(key).value = draft[key];
+    send(key, key === "format" ? "change" : "input");
+    assert.equal(ui("compare").hidden, true);
+    const active = ui.worker;
+    send("alternate");
+    assert.equal(ui(key).value, draft[key]);
+    assert.equal(ui.worker, active);
+  }
+  ui("example").value = "store";
+  send("example", "change");
+  assert.equal(ui("compare").hidden, true);
+}
+console.log("Three contrast queries: worker execution, path replay, return, draft protection PASS");
