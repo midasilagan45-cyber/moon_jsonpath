@@ -221,6 +221,16 @@ select, #query { min-width: 0; border: 1px solid #cfd2e4; background: white; bor
 kbd { font: 12px var(--code); color: white; border: 1px solid #ffffff60; border-radius: 5px; padding: 3px 5px; }
 #notice { padding: 10px 24px 14px; gap: 14px; font-size: 13px; color: var(--muted); }
 #tip { flex: 1; }
+#match-toggle {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  min-height: 32px; min-width: 103px; padding: 3px 7px;
+  border: 1px solid #dcd7fa; border-radius: 8px; background: #f7f6ff;
+}
+#match-toggle::before {
+  content: ""; width: 16px; height: 16px; background: currentColor;
+  clip-path: path("M1 4H11L9 2L10 1L14 5L10 9L9 8L11 6H1Z M15 12H5L7 14L6 15L2 11L6 7L7 8L5 10H15Z");
+}
+#match-toggle:hover { background: #efedff; text-decoration: none; }
 #compare, #presets {
   display: inline-flex; gap: 3px; padding: 3px; flex: none;
   border-radius: 11px; background: #f0f1f9; color: var(--muted); font-size: 13px;
@@ -423,7 +433,8 @@ footer a { color: var(--accent); }
   #query { font-size: 14px; height: 92px; }
   #notice { padding: 10px 12px; }
   #tip { flex-basis: 65%; }
-  #notice:has(#back:not([hidden])) #tip { flex-basis: 100%; }
+  #notice:has(:is(#back, #match-toggle):not([hidden])) #tip { flex-basis: 100%; }
+  #match-toggle:not([hidden]) { margin-right: auto; }
   #back { margin-right: auto; }
   .pane-title { flex-wrap: wrap; gap: 7px; padding: 8px 11px; }
   .result-pane .pane-title { display: grid; grid-template-columns: auto 1fr auto auto; }

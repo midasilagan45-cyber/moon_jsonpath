@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import { evaluate } from "../web/evaluate.mjs";
 import { startPlayground } from "../web/app.mjs";
 import { comparisons, samples } from "../web/samples.mjs";
@@ -10,7 +11,7 @@ assert.match(html, /<section [^>]*id="workspace" inert\b/);
 assert.match(html, /id="payments" aria-pressed="true"/);
 assert.match(html, /id="locations" aria-pressed="false"/);
 
-function launch(hash, expected, report = false) {
+function launch(hash, expected, report = false, mode = samples[expected].mode) {
   const elements = new Map();
   const createElement = () => ({
     events: new Map(), children: [], textContent: "",
@@ -28,6 +29,7 @@ function launch(hash, expected, report = false) {
   };
   element.stops = 0;
   startPlayground({
+    navigator: { clipboard: { async writeText(text) { element.clipboard = text; } } },
     document: { getElementById: element, createElement, addEventListener() {} },
     ResizeObserver: class {
       constructor(sync) { this.sync = sync; }
@@ -58,7 +60,7 @@ function launch(hash, expected, report = false) {
   assert.equal(element("document").value, sample.document, hash);
   assert.equal(element("query").value, sample.query, hash);
   assert.equal(element("format").value, sample.format, hash);
-  assert.equal(element("mode").value, sample.mode, hash);
+  assert.equal(element("mode").value, mode, hash);
   for (const key of Object.keys(samples)) {
     assert.equal(element(key)["aria-pressed"], String(key === expected), hash);
   }
@@ -232,6 +234,94 @@ console.log("Payment landing: actual path difference, replay, restore, edits, ca
   assert.equal(ui("line-back").hidden, true);
 }
 console.log("JSONL source: exact text, visual fallback, selection, return, stale controls and raw numbers PASS");
+
+{
+  // The very same string copied from the UI can also be checked against
+  // actual CLI stdout. No shell interprets the test inputs.
+  const compare = process.argv.includes("--check-cli");
+  const ui = launch("#example=payments&view=matches", "payments", false, "matches");
+  const done = () => ui.worker.onmessage({ data: { kind: "ready" } });
+  const press = id => ui(id).events.get("click")();
+  const doc = ui("document"), query = ui("query"), output = ui("output");
+  const db = '{"level":"ERROR","service":"pay-db","code":"timeout"}';
+  const api = '{"level":"ERROR","service":"pay-api","code":"rejected"}';
+  const queue = '{"level":"ERROR","service":"pay-queue","code":"full"}';
+  const repay = '{"level":"ERROR","service":"repay-api","code":"refused"}';
+  let checks = 0, cli = 0;
+  async function checkLines(...lines) {
+    const expected = lines.map(line => line + "\n").join("");
+    assert.equal(output.textContent, expected);
+    assert.equal(ui("copy").disabled, lines.length === 0);
+    ui.clipboard = undefined;
+    await ui("copy").events.get("click")();
+    assert.equal(ui.clipboard, lines.length ? expected : undefined);
+    assert.equal(ui("mode").value, "matches");
+    checks++;
+    if (!compare) return;
+    for (const target of ["js", "wasm", "wasm-gc", "native"]) {
+      const actual = execFileSync(process.env.MOON_BIN || "moon", [
+        "run", "--frozen", "--target", target, "cmd/query", "--", "--jsonl",
+        "--query", query.value, "--mode", "matches", "--json", doc.value,
+      ], { cwd: new URL("../", import.meta.url), timeout: 120000 });
+      assert.deepEqual(actual, Buffer.from(expected), target + " CLI case " + checks);
+      cli++;
+    }
+  }
+
+  done();
+  await checkLines(db, api, queue);
+  assert.equal(ui.stops, 1);
+  assert.equal(ui("trace").hidden, false);
+  assert.equal(ui("items").children[1].children[0].children[0].textContent, "命中 2 · 来自第 3 行");
+  press("view");
+  assert.equal(ui("raw-unit").textContent, "条命中");
+  ui("raw-line").valueAsNumber = 2;
+  ui("lookup").events.get("submit")({ preventDefault() {} });
+  assert.equal(doc.value.slice(...doc.range), samples.payments.document.split("\n")[2]);
+  press("alternate");
+  done();
+  await checkLines(db, repay, api, queue);
+  assert.equal(ui("items").children[1].className, "record changed");
+  assert.match(ui("metrics").textContent, /3 → 4 个匹配/);
+  press("trace-open");
+  done();
+  assert.equal(ui("match-toggle").hidden, true);
+  press("back");
+  done();
+  assert.equal(ui("mode").value, "matches");
+  press("match-toggle");
+  done();
+  assert.equal(ui("mode").value, "values");
+  press("match-toggle");
+  done();
+  for (const [input, expr, ...want] of [
+    ["[null,1]\r\n[]\r\n[2]", "$[*]", "null", "1", "2"],
+    ["[[1,2],false]\n[]", "$[1,0,1]", "false", "[1,2]", "false"],
+    ['["a\\nb","🌙","<tag>"]', "$[*]", '"a\\nb"', '"🌙"', '"<tag>"'],
+    ["[9007199254740993,1e999,-9007199254740993]", "$[*]", "9007199254740993", "1e999", "-9007199254740993"],
+    ["[]\n[]", "$[*]"],
+    ['{"v":[]}\n{"v":null}\n{}', "$.v", "[]", "null"],
+    ['{"2":1,"1":0}', "$", '{"2":1,"1":0}'],
+  ]) {
+    doc.value = input;
+    query.value = expr;
+    doc.events.get("input")();
+    press("run");
+    done();
+    await checkLines(...want);
+  }
+  ui("format").value = "json";
+  ui("format").events.get("change")();
+  done();
+  assert.equal(ui("matches").disabled, true);
+  assert.equal(ui("mode").value, "values");
+  assert.equal(ui("match-toggle").hidden, true);
+  console.log("Per-match JSONL:", checks, "browser cases PASS");
+  if (compare) {
+    assert.equal(cli, 36);
+    console.log("Per-match JSONL:", cli, "CLI stdout comparisons PASS");
+  }
+}
 
 for (const key of Object.keys(samples)) {
   launch("#example=" + key, key);

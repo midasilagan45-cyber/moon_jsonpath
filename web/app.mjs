@@ -123,6 +123,9 @@ function installStudy(document, $, open) {
 function serialize(result) {
   if (result.exact !== undefined) return result.exact;
   if (result.jsonl) {
+    if (result.mode === "matches") {
+      return result.result.map(row => row.result.length ? row.result.join("\n") + "\n" : "").join("");
+    }
     return result.result.map(row => JSON.stringify(row) + "\n").join("");
   }
   return display(result.ok ? result.result : result.error);
@@ -194,6 +197,7 @@ export function startPlayground({ document, location, navigator, Worker, ResizeO
     output = "";
     clearLocation();
     $("lookup").hidden = true;
+    matchLines = null;
     $("raw-line").max = "";
     $("output").textContent = "";
     $("output").hidden = true;
@@ -385,6 +389,7 @@ export function startPlayground({ document, location, navigator, Worker, ResizeO
 
   // Keep a return path to the initiating control only while it is visible.
   let returnTo = null;
+  let matchLines = null;
   function clearLocation() {
     returnTo = null;
     $("filename").hidden = false;
@@ -400,7 +405,13 @@ export function startPlayground({ document, location, navigator, Worker, ResizeO
   });
   $("lookup").addEventListener("submit", e => {
     e.preventDefault();
-    if (!$("lookup").hidden) selectLine($("raw-line").valueAsNumber, $("raw-open"));
+    if ($("lookup").hidden) return;
+    const number = $("raw-line").valueAsNumber;
+    if (!Number.isInteger(number) || number < 1) return;
+    if (!matchLines) return selectLine(number, $("raw-open"));
+    // Output lines count hits. Multiple hits can come from one request.
+    const row = matchLines.find(item => item.end >= number);
+    if (row) selectLine(row.line, $("raw-open"));
   });
 
   function selectLine(line, origin = null) {
@@ -421,21 +432,45 @@ export function startPlayground({ document, location, navigator, Worker, ResizeO
     editor.scrollIntoView({ block: "center" });
   }
 
+  function recordHeading(label, line, ordinal = 0) {
+    const block = append($("items"), "div", "", "record");
+    const heading = append(block, "div", "", "record-heading");
+    append(heading, "strong", label);
+    const jump = append(heading, "button", "定位原文", "source-jump");
+    jump.type = "button";
+    jump.setAttribute("aria-label", "定位原文第 " + line + " 行" + (ordinal ? "，命中 " + ordinal : ""));
+    const version = resultVersion;
+    jump.addEventListener("click", () => {
+      if (version === resultVersion && !$("items").hidden) selectLine(line, jump);
+    });
+    return block;
+  }
+
   function draw(result, before) {
     output = serialize(result);
     $("output").textContent = output;
-    $("copy").disabled = output.length === 0;
+    $("copy").disabled = !result.ok || !output;
     const nodes = result.mode === "nodes" || result.mode === "paths";
+    const perHit = result.mode === "matches";
     const canPreview = result.ok && result.exact === undefined && (nodes || result.jsonl) && result.count <= 100 &&
-      output.length <= 32768 && (!result.jsonl || result.result.length <= 100);
+      output.length <= 32768 && (!result.jsonl || perHit || result.result.length <= 100);
     $("output").hidden = canPreview;
     $("items").hidden = !canPreview;
-    $("view").disabled = !canPreview;
-    $("view").hidden = !canPreview;
+    $("view").disabled = !canPreview || !output;
+    $("view").hidden = !canPreview || !output;
     // The original JSONL output can contain exact values that must never
     // be converted through JavaScript numbers. Index lines independently.
-    if (result.ok && result.jsonl && result.result.length) {
-      $("raw-line").max = String(result.result.length);
+    if (result.ok && result.jsonl && output) {
+      if (perHit) {
+        let end = 0;
+        matchLines = result.result.map(row => {
+          end += row.result.length;
+          return { line: row.line, end };
+        });
+      }
+      $("raw-line").setAttribute("aria-label", perHit ? "命中序号" : "原文行号");
+      $("raw-unit").textContent = perHit ? "条命中" : "行";
+      $("raw-line").max = String(perHit ? result.count : result.result.length);
       $("raw-line").value = "1";
       $("lookup").hidden = canPreview;
     }
@@ -446,25 +481,28 @@ export function startPlayground({ document, location, navigator, Worker, ResizeO
       return;
     }
     if (!result.result.length) append($("items"), "p", "输入为空，没有记录", "empty");
-    const version = resultVersion;
+    else if (perHit && !result.count) append($("items"), "p", "没有匹配的值，逐条输出为空", "empty");
+    let ordinal = 0;
     for (const row of result.result) {
-      const block = append($("items"), "div", "", "record");
+      const prev = before?.lines?.get(row.line);
+      const count = nodes || perHit || result.mode === "values" ? row.result.length : null;
+      const changed = prev !== undefined && prev !== count;
+      if (perHit) {
+        for (const text of row.result) {
+          ordinal++;
+          const label = "命中 " + ordinal + " · 来自第 " + row.line + " 行";
+          const block = recordHeading(label, row.line, ordinal);
+          if (changed) block.className = "record changed";
+          drawValue(block, text);
+        }
+        continue;
+      }
       let label = "第 " + row.line + " 行";
-      if (nodes || result.mode === "values") {
-        const prev = before?.lines?.get(row.line);
-        const count = row.result.length;
-        const changed = prev !== undefined && prev !== count;
-        if (changed) block.className = "record changed";
+      if (count !== null) {
         label += " · " + (changed ? prev + " → " : "") + count + " 个匹配";
       }
-      const heading = append(block, "div", "", "record-heading");
-      append(heading, "strong", label);
-      const jump = append(heading, "button", "定位原文", "source-jump");
-      jump.type = "button";
-      jump.setAttribute("aria-label", "定位原文第 " + row.line + " 行");
-      jump.addEventListener("click", () => {
-        if (version === resultVersion && !$("items").hidden) selectLine(row.line, jump);
-      });
+      const block = recordHeading(label, row.line);
+      if (changed) block.className = "record changed";
       if (nodes) {
         drawMatches(block, row.result, result.mode, row.line);
       } else if (result.mode === "values") {
@@ -510,13 +548,13 @@ export function startPlayground({ document, location, navigator, Worker, ResizeO
         $("scene-copy").textContent = "pay- 前面多了 " + service.slice(0, service.indexOf("pay-")) +
           "，只有 search 会命中。";
       }
-      const rows = result.jsonl ? result.result.length + " 行 · " : "";
+      const rows = result.jsonl ? (result.mode === "matches" ? "输入 " : "") + result.result.length + " 行 · " : "";
       let matches = result.count + " 个匹配";
       if (result.mode === "check") matches = "语法有效";
       if (result.mode === "first" || result.mode === "exists") {
         matches = result.jsonl ? result.count + " 行有匹配" : result.count ? "有匹配" : "无匹配";
       }
-      if (!$("compare").hidden && ["nodes", "paths", "values"].includes(result.mode)) {
+      if (!$("compare").hidden && ["nodes", "paths", "values", "matches"].includes(result.mode)) {
         if (current === "payments" && review) drawTrace(review);
         // Only keep counts for a completed preset. "first" and "exists"
         // count matching lines, not matching nodes.
@@ -564,7 +602,19 @@ export function startPlayground({ document, location, navigator, Worker, ResizeO
     });
   }
 
+  $("match-toggle").addEventListener("click", () => {
+    if ($("match-toggle").hidden) return;
+    $("mode").value = $("mode").value === "matches" ? "values" : "matches";
+    run();
+  });
+
   function run(compare = false, replay = null) {
+    const batch = $("format").value === "jsonl";
+    $("matches").hidden = $("matches").disabled = !batch;
+    if (!batch && $("mode").value === "matches") $("mode").value = "values";
+    const perHit = $("mode").value === "matches";
+    $("match-toggle").hidden = !batch || !(perHit || $("mode").value === "values");
+    $("match-toggle").textContent = perHit ? "按请求分组" : "只看命中";
     const before = compare === true ? lastCounts : null;
     lastCounts = null;
     updateContrast();
@@ -572,7 +622,7 @@ export function startPlayground({ document, location, navigator, Worker, ResizeO
     clearResult();
     const request = input();
     if (current === "payments" && !$("compare").hidden &&
-        ["nodes", "paths", "values"].includes(request.mode)) {
+        ["nodes", "paths", "values", "matches"].includes(request.mode)) {
       request.review = [samples.payments.query, contrasts.payments.query];
     }
     if (request.query.length > 1024 || request.document.length > 65536) {
@@ -615,7 +665,7 @@ export function startPlayground({ document, location, navigator, Worker, ResizeO
     worker.onerror = () => fail("engine_load", "引擎初始化或运行失败。" + (offlineHelp || "请使用 HTTP(S) 打开页面。"));
   }
 
-  function load(name) {
+  function load(name, mode = null) {
     const item = examples[name];
     current = name;
     updateStudy(name);
@@ -626,7 +676,7 @@ export function startPlayground({ document, location, navigator, Worker, ResizeO
     $("filename").textContent = item.file || "示例文档";
     $("tip").textContent = tips[name];
     fill({ ...item, document: typeof item.document === "string" ? item.document : JSON.stringify(item.document, null, 2),
-      format: item.format || "json", mode: item.mode || "nodes" });
+      format: item.format || "json", mode: mode ?? item.mode ?? "nodes" });
     run();
   }
 
@@ -677,6 +727,7 @@ export function startPlayground({ document, location, navigator, Worker, ResizeO
     $("view").textContent = raw ? "查看卡片" : "原始输出";
   });
   $("copy").addEventListener("click", async () => {
+    if ($("copy").disabled) return;
     const version = resultVersion;
     try {
       await navigator.clipboard.writeText(output);
@@ -700,7 +751,8 @@ export function startPlayground({ document, location, navigator, Worker, ResizeO
   const report = named.find(key => location?.hash === `#example=${key}&view=bench`);
   const initial = report ?? named.find(key => location?.hash === `#example=${key}`);
   const updateStudy = installStudy(document, $, Boolean(report));
-  load(initial ?? (location?.hash ? "locations" : "payments"));
+  if (location?.hash === "#example=payments&view=matches") load("payments", "matches");
+  else load(initial ?? (location?.hash ? "locations" : "payments"));
   function showStudy() {
     $("study").open = true;
     $("study-heading").focus({ preventScroll: true });

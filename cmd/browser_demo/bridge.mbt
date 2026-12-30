@@ -20,7 +20,10 @@ fn success(
     "ok": Json::boolean(true),
     "mode": Json::string(mode),
     "count": Json::number(count.to_double()),
-    "result": if as_text {
+    "result": if as_text && mode == "matches" && result is Json::Array(values) {
+      // One compact JSON fragment per output line, before JS can round numbers.
+      Json::array(values.map(value => Json::string(value.stringify())))
+    } else if as_text {
       Json::string(result.stringify())
     } else {
       result
@@ -176,7 +179,7 @@ fn run_query(
       let paths = q.eval_paths(root)
       (Json::array(paths.map(fn(p) { Json::string(p) })), paths.length())
     }
-    "values" => {
+    "values" | "matches" => {
       let values = q.eval_values(root)
       (Json::array(values), values.length())
     }

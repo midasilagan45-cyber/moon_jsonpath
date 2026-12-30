@@ -275,6 +275,64 @@ try {
   assert.ok(await page.locator("#source-view").isHidden());
   await page.locator("#payments").click();
   await ready();
+  // The output ordinal is independent of the physical input line.
+  await page.goto("about:blank");
+  await page.goto(url + "#example=payments&view=matches");
+  await ready();
+  const hits = page.locator("#match-toggle"), rawNumber = page.locator("#raw-line");
+  const matched = (await page.locator("#output").textContent()).trimEnd().split("\n").map(JSON.parse);
+  assert.deepEqual(matched.map(x => x.service), ["pay-db", "pay-api", "pay-queue"]);
+  const oldQuery = await query.inputValue();
+  for (const width of [320, 390, 480, 541, 760, 851, 920, 1366]) {
+    await size(width);
+    assert.equal(await page.locator("#mode").inputValue(), "matches");
+    const notice = page.locator("#notice");
+    const before = await notice.boundingBox();
+    await hits.tap();
+    await ready();
+    const after = await notice.boundingBox();
+    assert.ok(Math.abs(after.height - before.height) <= 1, "toggle reflow at " + width);
+    assert.deepEqual((await page.locator("#output").textContent()).trimEnd().split("\n")
+      .map(s => JSON.parse(s).result.length), [1, 0, 2]);
+    await hits.focus();
+    await page.keyboard.press("Enter");
+    await ready();
+    assert.equal(await input.inputValue(), original);
+    assert.equal(await query.inputValue(), oldQuery);
+    assert.equal(await page.locator("#items .record").count(), 3);
+    assert.equal(await page.locator(".record-heading").evaluateAll(els =>
+      els.every(el => el.scrollWidth <= el.clientWidth + 1)), true);
+    const jump = page.getByRole("button", { name: "定位原文第 3 行，命中 2", exact: true });
+    await jump.tap();
+    assert.equal(await input.evaluate(el => el.value.slice(el.selectionStart, el.selectionEnd)), original.split("\n")[2]);
+    await page.locator("#line-back").click();
+    assert.ok(await jump.evaluate(el => document.activeElement === el));
+  }
+  await size(320);
+  await query.fill("$[*]");
+  const many = "[" + Array(110).fill("1").join(",") + "]";
+  await run("[]\n" + many + "\n[]\n[9007199254740993]");
+  assert.match(await page.locator("#metrics").textContent(), /输入 4 行 · 111 个匹配/);
+  assert.equal(await page.locator("#items .record").count(), 0);
+  assert.equal(await rawNumber.getAttribute("max"), "111");
+  assert.equal(await page.locator("#output").textContent(), "1\n".repeat(110) + "9007199254740993\n");
+  for (const [ordinal, expected] of [[110, many], [111, "[9007199254740993]"]]) {
+    await rawNumber.fill(String(ordinal));
+    await rawNumber.press("Enter");
+    assert.equal(await input.evaluate(el => el.value.slice(el.selectionStart, el.selectionEnd)), expected);
+    await page.locator("#line-back").click();
+  }
+  await run("[]\n[]");
+  assert.equal(await page.locator("#output").textContent(), "");
+  assert.ok(await page.locator("#copy").isDisabled());
+  assert.ok(await page.locator("#lookup").isHidden());
+  await input.fill("[1]\n{");
+  await page.locator("#run").click();
+  await page.locator("#locate").waitFor();
+  assert.ok(await page.locator("#copy").isDisabled());
+  assert.ok(await page.locator("#lookup").isHidden());
+  await page.locator("#payments").click();
+  await ready();
   // The scrollable card list must also be usable without a pointer.
   await size(390);
   await input.fill(Array(24).fill(original.split("\n")[0]).join("\n"));
@@ -289,7 +347,7 @@ try {
   assert.deepEqual(errors, []);
   console.log("PASS Chromium", browser.version(), offline ? "offline" : "local",
     layouts, "layouts,", returns, "replays with return,", mirrors, "aligned previews,", edits, "stable edits,",
-    jumps, "source jumps, keyboard scroll, no external HTTP(S) requests or errors observed on tested pages");
+    jumps, "source jumps, 8 match-mode switches with return, 111-hit lookup, keyboard scroll, no external HTTP(S) requests or errors observed on tested pages");
 } finally {
   await browser.close();
 }

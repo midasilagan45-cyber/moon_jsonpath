@@ -59,6 +59,11 @@ for (const sample of Object.values(samples)) {
   }
 }
 const payment = samples.payments;
+const hits = { ...payment, mode: "matches", id: ++id };
+const batch = query(hits);
+assert.deepEqual(batch.result, evaluate(hits));
+assert.equal(batch.result.ok, true);
+assert.equal(batch.result.result[2].result.length, 2);
 const review = [payment.query, payment.query.replace("match(", "search(")];
 const response = query({ ...payment, review });
 assert.deepEqual(response.result, evaluate(payment));
@@ -83,4 +88,4 @@ for (const pattern of ["𠮷", "吉", "."]) {
     pattern === "." ? [Array.from(line).length === 1, true] : [line === pattern, line.includes(pattern)]));
 }
 assert.doesNotMatch(regex, /run__jsonpath|payment-traces\.jsonl/);
-console.log("Offline ZIP: 18 query modes, payment comparison, JSONL diagnostics, 7 regex cases, online and offline Worker equality and CSP hashes PASS");
+console.log("Offline ZIP: 19 query cases, payment comparison, JSONL diagnostics, 7 regex cases, online and offline Worker equality and CSP hashes PASS");
