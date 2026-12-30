@@ -27,7 +27,7 @@
 * { box-sizing: border-box; }
 body, h1, h2, p, pre { margin: 0; }
 body { isolation: isolate; position: relative; --head: 66px; --hero: 284px; }
-body.regex, body:has(#intro:not([hidden])) { --hero: 170px; }
+body.regex, body:has(#intro.intro:not([hidden])) { --hero: 170px; }
 button, textarea, select, input { font: inherit; color: inherit; }
 button, select { cursor: pointer; }
 button { border: 0; background: none; padding: 0; }
@@ -96,7 +96,15 @@ header :focus-visible, .intro :focus-visible, #trace :focus-visible { outline-co
 .local i { width: 6px; height: 6px; border-radius: 50%; background: var(--highlight); box-shadow: 0 0 0 4px #71ebc81a; }
 .intro, .trace-panel { min-height: var(--hero); padding: 12px 0 26px; }
 #scene-title { scroll-margin-top: 45px; }
-.intro { display: grid; align-content: center; justify-items: start; gap: 9px; }
+.intro, .intro-text { display: grid; align-content: center; justify-items: start; gap: 9px; }
+.intro .syntax-sheet { display: none; }
+.with-guide .intro-text h1 { margin: 0; }
+.syntax-sheet dl {
+  display: grid; grid-template-columns: auto 1fr; gap: 12px 18px;
+  margin: 14px 8px 4px; font-size: 14px; align-items: baseline;
+}
+.syntax-sheet dt { font-family: var(--code); color: var(--highlight); }
+.syntax-sheet dd { margin: 0; color: var(--sky-text); }
 h1 { font-size: clamp(28px, 2.9vw, 41px); line-height: 1.34; letter-spacing: -.032em; font-weight: 730; }
 .intro p, .trace-panel p { font-size: 15px; line-height: 1.7; color: var(--sky-text); }
 .spec, .trace-label { color: var(--sky-text); font: 13px var(--code); }
@@ -229,18 +237,52 @@ kbd { font: 12px var(--code); color: white; border: 1px solid #ffffff60; border-
 #filename, #metrics { font: 13px var(--code); color: var(--muted); margin-right: auto; }
 .secondary, #format { padding: 5px 10px; font-size: 13px; border: 1px solid var(--line); border-radius: 7px; font-weight: 550; }
 #format { font-family: var(--code); }
+#line-back { margin-right: auto; min-height: 32px; }
+#lookup {
+  display: flex; gap: 12px; align-items: center; padding: 0 16px 10px;
+  color: var(--muted); font-size: 13px;
+}
+#raw-line {
+  width: 72px; border: 1px solid var(--line); border-radius: 7px;
+  padding: 6px; color: var(--ink); font-family: var(--code);
+}
+#raw-open { min-height: 32px; }
 .secondary:hover:enabled { color: var(--accent); border-color: #9389eb; }
-#document, .result-body { font: 14px/1.65 var(--code); overflow: auto; tab-size: 2; scrollbar-gutter: stable; }
+#document, #source-view, .result-body { font: 14px/1.65 var(--code); overflow: auto; tab-size: 2; scrollbar-gutter: stable; }
+.source-frame { position: relative; margin: 0 12px 12px; border-radius: 11px; background: var(--editor); }
+#document, #source-view {
+  display: block; width: 100%; padding: 17px 13px 17px 46px; border: none;
+  border-radius: inherit; white-space: pre-wrap; overflow-wrap: break-word;
+  color: #ececff; font-size: 15px; line-height: 1.55; font-variant-ligatures: none;
+}
 #document {
-  margin: 0 12px 12px;
-  padding: 17px 18px;
-  background: var(--editor);
-  color: #ececff;
-  border: none;
-  border-radius: 11px;
-  resize: vertical;
-  height: clamp(310px, 43vh, 540px);
-  min-height: 220px;
+  position: relative; background: var(--editor);
+  resize: vertical; height: clamp(310px, 43vh, 540px); min-height: 220px;
+  transition: none;
+}
+#source-view {
+  position: absolute; inset: 0; overflow: hidden; pointer-events: none; user-select: none;
+  background: linear-gradient(to right, #11132b 35px, #313456 35px 36px, transparent 36px);
+}
+/* A trailing LF creates an empty final row in the textarea, but not in pre. */
+#source-view[data-final-lf="true"]::after { content: "\200b"; }
+#source-view .line::before {
+  content: attr(data-line); position: absolute; left: 6px; width: 22px;
+  color: #a7abd1; font-size: 12px; line-height: inherit; text-align: center;
+}
+#source-view .marked::before { color: #ffcb91; font-weight: 700; background: #543d44; border-radius: 6px; }
+#source-view .json-key { color: #c3b9ff; }
+#source-view .json-string { color: #8ce6d5; }
+#source-view .json-scalar { color: #ffbd91; }
+#source-view .json-focus {
+  color: #ffcb91; background: #543d44; border-radius: 3px;
+  text-decoration: underline dotted; text-underline-offset: 3px;
+}
+#source-view { visibility: hidden; }
+/* The editable control remains native, including selection and IME. */
+@media screen and (forced-colors: none) {
+  #source-view[data-fit="true"] { visibility: visible; }
+  #source-view[data-fit="true"]:not([hidden]) + #document:not(:focus) { background: transparent; color: transparent; }
 }
 #document::selection { color: white; background: #5c44c9; }
 .result-body { flex: 1 1 0; min-height: 220px; margin: 0 6px 0 18px; padding-right: 3px; }
@@ -266,7 +308,14 @@ pre { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
 .json-key { color: #5140b8; }
 .json-string { color: #006d60; }
 .json-scalar { color: #a2354d; }
-.record > strong { font-size: 13px; }
+.record-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.record-heading strong { font-size: 13px; }
+.source-jump {
+  flex-shrink: 0; min-height: 26px; color: var(--accent);
+  font: 550 12px/1.5 system-ui, sans-serif;
+}
+.source-jump::after { content: " ↗"; }
+.source-jump:hover { text-decoration: underline; text-underline-offset: 3px; }
 #metrics { color: var(--accent); }
 #status:not(.error)::before {
   content: ""; display: inline-block; width: 6px; height: 6px; margin: 0 7px 2px 0;
@@ -355,6 +404,7 @@ footer a { color: var(--accent); }
   nav .glyph { display: none; }
   .trace-panel { padding: 9px 0 16px; gap: 13px; }
   .trace-panel p, .intro p { font-size: 13px; }
+  .syntax-sheet dl { font-size: 12px; gap: 10px; }
   .trace-label, .trace-label b, #trace thead, #trace table { font-size: 12px; }
   .trace-label b { padding: 4px 7px; }
   .satellite { left: 87%; }
@@ -379,7 +429,8 @@ footer a { color: var(--accent); }
   .result-pane .pane-title { display: grid; grid-template-columns: auto 1fr auto auto; }
   .secondary { padding: 5px 7px; font-size: 12px; }
   #metrics, #filename { font-size: 12px; }
-  #document { margin-inline: 8px; padding: 12px; font-size: 13px; }
+  .source-frame { margin-inline: 8px; }
+  #document, #source-view { padding: 12px 9px 12px 42px; }
   footer { flex-wrap: wrap; gap: 4px; }
 }
 #study { margin-top: 15px; border: 1px solid var(--line); border-radius: 13px; background: #fff; }

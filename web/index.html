@@ -35,9 +35,20 @@
   </header>
   <main class="wrap">
     <div class="intro" id="intro" hidden>
-      <h1 id="scene-title"></h1>
-      <p id="scene-copy"></p>
-      <span class="spec">MoonBit · RFC 9535 / 9485</span>
+      <div class="intro-text">
+        <h1 id="scene-title"></h1>
+        <p id="scene-copy"></p>
+        <span class="spec">MoonBit · RFC 9535 / 9485</span>
+      </div>
+      <div class="trace-sheet syntax-sheet">
+        <div class="trace-file">查询速查</div>
+        <dl>
+          <dt>$.spans[*]</dt><dd>取 spans 数组中的每一项</dd>
+          <dt>@.level</dt><dd>读取当前项的日志级别</dd>
+          <dt>match()</dt><dd>校验整个字符串</dd>
+          <dt>search()</dt><dd>在字符串中找一段匹配</dd>
+        </dl>
+      </div>
     </div>
     <section class="trace-panel" id="trace-wait">
       <div>
@@ -133,9 +144,13 @@
             <div class="pane-title">
               <label for="document">输入</label>
               <span id="filename"></span>
+              <button id="line-back" class="link" type="button" hidden></button>
               <select id="format" aria-label="输入格式"><option value="json">JSON</option><option value="jsonl">JSONL</option></select>
             </div>
-            <textarea id="document" spellcheck="false" autocapitalize="none" autocomplete="off" aria-label="JSON 或 JSON Lines 文档"></textarea>
+            <div class="source-frame">
+              <pre id="source-view" aria-hidden="true" inert hidden></pre>
+              <textarea id="document" spellcheck="false" autocapitalize="none" autocomplete="off" aria-label="JSON 或 JSON Lines 文档"></textarea>
+            </div>
           </section>
           <section class="pane result-pane" aria-label="查询结果">
             <div class="pane-title">
@@ -144,6 +159,10 @@
               <button type="button" class="secondary" id="view" disabled>原始输出</button>
               <button type="button" class="secondary" id="copy" disabled>复制</button>
             </div>
+            <form id="lookup" hidden>
+              <label>第 <input id="raw-line" type="number" min="1" required value="1" aria-label="原文行号"> 行</label>
+              <button class="link" id="raw-open" type="submit">定位原文</button>
+            </form>
             <div class="result-body" role="region" aria-label="查询明细，可上下滚动" tabindex="0">
               <div id="items"></div>
               <pre id="output" aria-label="原始结果" hidden></pre>
