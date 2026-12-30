@@ -131,9 +131,8 @@ For invalid documents as well as invalid queries, the order is argument/host inp
 ## 2.1 JSON Lines batch queries (optional)
 
 With `--jsonl`, choose `nodes`, `paths`, `values`, `first` or `exists` to
-keep one output record per input. Choose `matches` in a Git checkout to
-send one output line per selected value. The published 0.3.3 CLI accepts
-the first five JSON Lines modes.
+keep one output record per input. In 0.4.0, choose `matches` to send one output line
+per selected value. Version 0.3.3 supports only the first five JSON Lines modes.
 Each physical source line must contain exactly one UTF-8 JSON value, including
 scalar values. LF and CRLF are accepted, and the final line may omit its LF.
 A completely empty source succeeds with no output; blank or whitespace-only

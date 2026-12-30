@@ -1,5 +1,35 @@
 # Registry release / 包发布与独立安装验证
 
+## 0.4.0 · 逐条提取 JSONL 命中与独立正则加速
+
+[Mooncakes 0.4.0](https://mooncakes.io/docs/midasilagan45-cyber/jsonpath@0.4.0) 于 2026-12-30 12:32:07（北京时间）发布。官方 CLI 返回 `200 OK`，[公共清单](https://mooncakes.io/api/v0/manifest/midasilagan45-cyber/jsonpath)当时列出的最新版为 0.4.0。索引中该版未撤回。发布包对应 [1a4e577](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/1a4e5777746185fb57a63d5da0991b11a1f2c6aa)。[常规 CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52677057052) 四端各 322/322，[完整验收](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52677105222) 各 4,749/4,749。
+
+发行 ZIP 为 **201,380 字节，共 136 个文件**，SHA-256 为 `be3bead56c024c93f063c135a2ae5fd5aeac9124ae82da6eacc6231f0a704776`。独立空目录、全新 HOME 和 Mooncakes 缓存中，`moon whoami` 显示 `Not logged in`。执行 `moon add` 后，注册表索引、下载缓存和上传包的摘要相同，安装文件与发行源码逐字节一致。包内指南保留同步延迟时的 0.3.3 备用命令。
+
+| 匿名安装后核对 | JS | Wasm | Wasm-GC | Native |
+|---|---:|---:|---:|---:|
+| [外部程序](../tools/consumer_smoke.mbt.txt)检查、构建、运行，输出 `CONSUMER_SMOKE_OK` | 通过 | 通过 | 通过 | 通过 |
+| [公开指南](../MOONCAKES.md)的两笔请求分别得到 `["pay-db"]`、`[]` | 通过 | 通过 | 通过 | 通过 |
+| 只导入 `/iregexp`，本模块仅生成 `iregexp.core` | 4/4 | 4/4 | 4/4 | 4/4 |
+| 0.4.0 下载包，固定上游 JSONPath CTS | 753/753 | 753/753 | 753/753 | 753/753 |
+| MoonJSON 0.8.0，同一组 CTS | 745/753 | 745/753 | 745/753 | 745/753 |
+
+另测五份示例文档，两库每端各通过 5/5。[八个差异](release-comparison.md#八个差异)与历史归档相同。结果只覆盖这些用例和版本。速度表沿用各自标明的源码、样本和计时方法。
+
+[直接运行 CLI](registry-cli-install.md)时，`moonx` 标准输入、`moonx` 受限文件读取与 Native 文件输入对支付示例均输出相同的三行，含末尾 LF 共 164 字节，SHA-256 为 `2fec52df5d561ff76d0fc62b7fa7c2d43982dd7fc19e79070a569cd34a2e1e2e`。环境为 Linux x86-64、MoonBit CLI 0.1.20261218、`moonc v1.0.0-rc3+59b6157b9`、Node.js 26.12.1。
+
+### 从下载包复跑四端对照
+
+在本仓库根目录用 Bash 执行。需要 Python 3.10+、MoonBit SDK、Node.js、Native 工具链与网络。第一条命令安装并核对公开包。第二个脚本用同一 ZIP 与锁定版本的 MoonJSON 对照。输出目录须尚不存在。
+
+```sh
+python3 tools/check_iregexp_consumer.py --registry
+pkg="${MOON_HOME:-$HOME/.moon}/registry/cache/midasilagan45-cyber/jsonpath/0.4.0.zip"
+python3 tools/compare_releases.py --distribution "$pkg" --target all --match-archive --out ../compare-public-040
+```
+
+`--match-archive` 要求逐项判定和原始输出摘要均与 [0.3.3 归档](release-comparison.md)相同。省略 `--distribution` 会使用历史锁定的 0.3.3。另见[从源码重打包的差异](distribution.md)。
+
 ## 0.2.3
 
 - 包：`midasilagan45-cyber/jsonpath@0.2.3`，2026-12-25 16:53:41（北京时间）正式公开发布（HTTP 200），包括0.2.2及全部历史版本均未撤回。
@@ -55,7 +85,7 @@
 
 ```sh
 moon view midasilagan45-cyber/jsonpath --json
-moon add midasilagan45-cyber/jsonpath@0.3.3
+moon add midasilagan45-cyber/jsonpath@0.4.0
 ```
 
 在 `moon.pkg` 导入：

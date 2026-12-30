@@ -1,6 +1,6 @@
 # 用 JSONPath 处理目录、日志和配置
 
-下列输入都是合成数据。装好 [MoonBit SDK](https://www.moonbitlang.com/download/) 和 Native 编译工具后，在仓库根目录用 Bash 运行。除 Git 源码新增的 `--mode matches` 之外，也可以把查询命令开头的 `moon run --target native --frozen cmd/query --` 换成 `moonx midasilagan45-cyber/jsonpath/cmd/query@0.3.3`。
+下列输入都是合成数据。装好 [MoonBit SDK](https://www.moonbitlang.com/download/) 和 Native 编译工具后，在仓库根目录用 Bash 运行。也可直接安装 [0.4.0 Native CLI](registry-cli-install.md)，把命令开头的 `moon run --target native --frozen cmd/query --` 换成 `./jsonpath-bin/query`。使用 `moonx` 时，读取文件需要配置权限，或按 [README](../README.md#直接提取每条支付错误) 使用标准输入。
 
 ## 一条命令核对完整输出
 
@@ -38,7 +38,7 @@ moon run --target native --frozen cmd/query -- \
 
 [支付链路](../examples/payment-traces.jsonl)的每一行是一条请求。只保留 ERROR 级别且服务名完整匹配 `pay-.*` 的 span。`repay-api` 不符合前缀条件。
 
-**每个错误独占一行**。在当前 Git 源码中选择 `--mode matches`，得到可直接交给下游程序的 JSON Lines。空结果不占行，数组作为一个值保留，`null` 和重复命中照常输出。
+**每个错误独占一行**。从 0.4.0 起选择 `--mode matches`，得到可直接交给下游程序的 JSON Lines。空结果不占行，数组作为一个值保留，`null` 和重复命中照常输出。
 
 ```sh
 moon run --target native --frozen cmd/query -- \
