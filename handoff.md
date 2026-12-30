@@ -1,10 +1,14 @@
 # 维护与复现
 
+## 2026-12-30 · Mooncakes 0.4.0 已发布
+
+[发行源码 1a4e577](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/1a4e5777746185fb57a63d5da0991b11a1f2c6aa) 与[公开下载](docs/registry-release.md)的 136 个文件一致。使用 `moon add midasilagan45-cyber/jsonpath@0.4.0` 安装。下方旧记录中的版本状态按各自日期保留。复跑 CTS 时指定 0.4.0 下载包，离线 `--replay` 仍指向 0.3.3 历史对照。
+
 ## 2026-12-30 · 复核交付版
 
 [支付逐条输出](https://midasilagan45-cyber.github.io/moon_jsonpath/#example=payments&view=matches)与[独立正则](https://midasilagan45-cyber.github.io/moon_jsonpath/iregexp.html#example=unicode)使用 [14ad0da](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/14ad0da0da969133356e94676827dd10bf9cbc43) 的代码。[四端完整验收](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52674604693)各 4,749 项通过。[部署记录](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52674602518)对应的 12 个文件逐字节复核一致。下载包完整解压后可直接打开 `index.html`。离线包共 206,411 字节，SHA-256 为 `0eacd0d3c66498364cee5691bd231705ccca8c0bac83467104e65926af3ac6a9`。
 
-只需 Python 3.10+ 即可执行 `python3 tools/compare_iregexp.py --extended --replay`。对照中的 `E` 表示接口返回错误。原始九组和[速度记录](docs/iregexp-runs.md)保留原口径。Git 版、[公开安装记录](docs/registry-release.md)与 [0.4.0 候选包](docs/distribution.md)分别核对。
+只需 Python 3.10+ 即可执行 `python3 tools/compare_iregexp.py --extended --replay`。对照中的 `E` 表示接口返回错误。原始九组和[速度记录](docs/iregexp-runs.md)保留原口径。Git 版、[公开安装记录](docs/registry-release.md)与 [0.4.0 发行包](docs/distribution.md)分别核对。
 
 ## 2026-12-30 · 逐条输出与命中序号
 
@@ -16,7 +20,7 @@
 
 ## 2026-12-30 · 复核短模式扫描与退回通用引擎的开销
 
-见[独立子包四端复测](docs/iregexp-runs.md)。首要回归点是 Wasm-GC 上复用带中间无上界重复的规则，首次两轮旧版较快，另一次相同产物的结果有波动。核对两边构建输入、实际运行的计时对象、90% 至 110% 之外的重复对照及原始观测。检查新规则时同时覆盖重叠、跨代理对、无效量词与状态预算。若改动发行文件，要同步重建包、摘要和四端外部项目。0.4.0 是 Git 候选包，注册表版仍单列。
+见[独立子包四端复测](docs/iregexp-runs.md)。首要回归点是 Wasm-GC 上复用带中间无上界重复的规则，首次两轮旧版较快，另一次相同产物的结果有波动。核对两边构建输入、实际运行的计时对象、90% 至 110% 之外的重复对照及原始观测。检查新规则时同时覆盖重叠、跨代理对、无效量词与状态预算。若改动发行文件，要同步重建包、摘要和四端外部项目。0.4.0 的注册表下载与候选包已核对一致。
 
 ## 2026-12-29 · 站点首屏
 

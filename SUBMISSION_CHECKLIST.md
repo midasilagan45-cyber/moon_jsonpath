@@ -13,14 +13,14 @@
 | 开源合规性 | [提交历史](https://github.com/midasilagan45-cyber/moon_jsonpath/commits/main/) · [Apache-2.0](LICENSE) · [项目声明](NOTICE) · [测试集及 Unicode 许可](third_party/) |
 | MoonBit 生态相关性 | [Mooncakes 匿名安装](docs/registry-release.md) · [单独导入 I-Regexp](iregexp/README.md) · [八组独立正则四端实测](docs/iregexp-runs.md) · [外部项目接入](docs/consumer-parser.md) |
 
-**正则子库独立性可直接验证。** 在仓库根目录运行 `python3 tools/check_iregexp_consumer.py --target js`，应用只导入 `/iregexp`。应看到 `iregexp.core`、外部测试 4/4 和四个服务名的匹配结果。去掉 `--target js` 可复核四端。[使用本地 ZIP](docs/distribution.md) 可验证 0.4.0 包内的独立程序。只有当注册表提供 0.4.0 时，才加 `--registry` 验证公开安装。需要 Python 3.10+、MoonBit SDK 及对应后端环境。
+**正则子库独立性可直接验证。** 在仓库根目录运行 `python3 tools/check_iregexp_consumer.py --target js`，应用只导入 `/iregexp`。应看到 `iregexp.core`、外部测试 4/4 和四个服务名的匹配结果。去掉 `--target js` 可复核四端。[使用本地 ZIP](docs/distribution.md) 可验证 0.4.0 包内的独立程序。加 `--registry` 从 Mooncakes 安装 0.4.0，并逐个校验全部 136 个文件。需要 Python 3.10+、MoonBit SDK 及对应后端环境。
 
 ## 三分钟验收
 
 网络受限时，提前[下载同版离线包](https://midasilagan45-cyber.github.io/moon_jsonpath/moon-jsonpath-offline.zip)，完整解压后打开 `index.html`。两页可直接互相跳转，源码和文档的外部链接需要联网。
 
 1. [打开支付排障](https://midasilagan45-cyber.github.io/moon_jsonpath/#example=payments)，点击 `repay-api` 或「回查第 2 行原文」，核对 `$['spans'][0]` 和错误码 `refused`。返回后点击「search 子串」看第二行从 0 变为 1，再切回「match 整串」。点击「商品筛选」下两个同名商品的路径回查。点击「配置审计」，比较布尔值 `false` 和字符串 `"false"`。
-2. 在完整克隆中运行 `python3 tools/compare_releases.py --replay`。只需 Python 3.10+，可重算已保存的四端发行包输出。核对从 0 开始的 [CTS 编号 543](docs/release-comparison.md#八个差异)，观察字面量 `^` 对匹配结果的影响。
+2. 在完整克隆中运行 `python3 tools/compare_releases.py --replay`。只需 Python 3.10+，可重算 0.3.3 与 MoonJSON 0.8.0 的四端归档。[0.4.0 公开包复测](docs/registry-release.md)得到相同的逐项判定和原始输出摘要。核对从 0 开始的 [CTS 编号 543](docs/release-comparison.md#八个差异)，观察字面量 `^` 对匹配结果的影响。
 3. 在已准备好 MoonBit SDK、Node 和 Python 的环境中运行 `python3 tools/check_examples.py --demo`，现场验证三条查询及可独立使用的 I-Regexp。支付日志先看三条请求的 1、0、2 个命中，再看 `matches` 的三条原始 span。初次安装或编译时间取决于环境。
 
 [点开扩展汉字演示](https://midasilagan45-cyber.github.io/moon_jsonpath/iregexp.html#example=unicode)。比较 `𠮷` 和 `吉` 的整串匹配，再选「单个字符」。`python3 tools/compare_iregexp.py --extended --replay` 离线复核[独立正则的四端对照](docs/iregexp-results.md#工单编号的最少位数)，检查工单编号规则被拒绝和编号不合格的区别。
@@ -29,7 +29,7 @@
 
 运行 `python3 tools/report_scenarios.py --once-study`，离线复核[三个场景的 36 项对照和独立 OpenAPI 的 16 项对照](docs/prepare-once.md)。比较 `direct-payments`、`first-payments` 和 `prepared-payments`，分别对应直接查询、逐份编译后查询和预编译后复用。库调用计时不包含 JSON 解析和 CLI 输入输出。要与[优化前的版本](docs/prepared-field.md)比较，另跑 `python3 tools/report_scenarios.py --prepared-study`。
 
-[实际构建两个发行包](docs/release-comparison.md#从公开包重新执行)、[真实数据性能实验](docs/js-conjunction.md)与[三场景四端性能复核](docs/scenario-timings.md)可以单独运行。使用 `python3 tools/report_scenarios.py` 可从本地原始记录重算 24 项结果。加上 `--payment-study` 重算[短正则版本](docs/payment-match.md)的 24 项对照。
+[用公开 0.4.0 复跑对照](docs/registry-release.md)、[真实数据性能实验](docs/js-conjunction.md)与[三场景四端性能复核](docs/scenario-timings.md)可以单独运行。使用 `python3 tools/report_scenarios.py` 可从本地原始记录重算 24 项结果。加上 `--payment-study` 重算[短正则版本](docs/payment-match.md)的 24 项对照。
 
 ## 用公开文件验证查询与回查
 
@@ -42,13 +42,13 @@
 | 验收项 | 评委可查看或复现的证据 |
 | --- | --- |
 | 1. MoonBit 为主，SDK ≥ rc3 | [模块 manifest](moon.mod)、[四端验证记录](README.md#验证--verification)及以下实际命令 |
-| 2. 公开仓库和提交历史 | [仓库提交记录](https://github.com/midasilagan45-cyber/moon_jsonpath/commits/main/)、[发行源码 6e4f769](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/6e4f769f430f8dec44132e98d2622825195039ae) |
+| 2. 公开仓库和提交历史 | [仓库提交记录](https://github.com/midasilagan45-cyber/moon_jsonpath/commits/main/) · [发行源码 1a4e577](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/1a4e5777746185fb57a63d5da0991b11a1f2c6aa) |
 | 3. 核心功能与源码结构 | [实现结构](README.md#实现结构--source-layout)、[完整 RFC 9535 CTS 对照](docs/release-comparison.md) |
 | 4. README、安装、使用与复现 | [快速开始](README.md#快速开始--quick-start)、[注册表安装](docs/registry-release.md)、[外部 consumer](docs/consumer-parser.md) |
-| 5. CI 核对/构建/测试 | [工作流](.github/workflows/ci.yml)、[2026-12-28 已验证发行 CI #125](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52211286030) 对应 [6e4f769](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/6e4f769f430f8dec44132e98d2622825195039ae)；[当前 CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/workflows/ci.yml) |
-| 6. 可运行示例 | [`python3 tools/check_examples.py --demo`](docs/worked-examples.md) 运行三组查询和独立正则示例。README 的 `moonx` 0.3.3 命令和 Native 0.3.3 安装示例、[浏览器体验](https://midasilagan45-cyber.github.io/moon_jsonpath/)、`moon run --frozen cmd/main` |
-| 7. 核心测试 | [0.3.3 完整合规 CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52211400254)，每端 4,688/4,688，含 CTS 753/753；[一键验收](docs/acceptance-runner.md) |
-| 8. Mooncakes | [公开 0.3.3](https://mooncakes.io/docs/midasilagan45-cyber/jsonpath@0.3.3)、[匿名安装及 SHA-256](docs/registry-release.md) · [0.4.0 压缩包实测和复现命令](docs/distribution.md) |
+| 5. CI 核对/构建/测试 | [工作流](.github/workflows/ci.yml) · [0.4.0 发行 CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52677057052) 四端各 322/322 · [当前 CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/workflows/ci.yml) |
+| 6. 可运行示例 | [`python3 tools/check_examples.py --demo`](docs/worked-examples.md) 运行三组查询和独立正则示例。README 的 `moonx` 0.4.0 命令和 Native 0.4.0 安装示例、[浏览器体验](https://midasilagan45-cyber.github.io/moon_jsonpath/)、`moon run --frozen cmd/main` |
+| 7. 核心测试 | [0.4.0 完整合规 CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52677105222)，每端 4,749/4,749，含 CTS 753/753 · [一键验收](docs/acceptance-runner.md) |
+| 8. Mooncakes | [公开 0.4.0](https://mooncakes.io/docs/midasilagan45-cyber/jsonpath@0.4.0)、[匿名安装及 SHA-256](docs/registry-release.md) · [0.4.0 压缩包实测和复现命令](docs/distribution.md) |
 | 9. 开源许可与来源 | [Apache-2.0](LICENSE)、[NOTICE](NOTICE)、[第三方许可目录](third_party/) |
 
 当前 Git 版本的[各端验收下限](docs/acceptance-runner.md#每个目标独立门槛--per-target-floors)包括常规 322 项和完整 4,749 项。Linux 具备 `/dev/full` 时，四端 JSON Lines 和输出检查分别要求合计 194 项、69 项，且每端单独计数。`python3 tools/check_examples.py` 另行核对 58 个示例。

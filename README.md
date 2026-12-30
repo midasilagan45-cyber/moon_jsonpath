@@ -4,7 +4,7 @@
 [![RFC 9535](https://img.shields.io/badge/RFC-9535%20JSONPath-blue)](https://www.rfc-editor.org/rfc/rfc9535)
 [![RFC 9485](https://img.shields.io/badge/RFC-9485%20I--Regexp-teal)](https://www.rfc-editor.org/rfc/rfc9485)
 [![License](https://img.shields.io/badge/License-Apache--2.0-green)](LICENSE)
-[![Mooncakes 0.3.3](https://img.shields.io/badge/Mooncakes-0.3.3-blue)](https://mooncakes.io/docs/midasilagan45-cyber/jsonpath@0.3.3)
+[![Mooncakes 0.4.0](https://img.shields.io/badge/Mooncakes-0.4.0-blue)](https://mooncakes.io/docs/midasilagan45-cyber/jsonpath@0.4.0)
 [![MoonBit CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/workflows/ci.yml/badge.svg)](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/workflows/ci.yml)
 
 **给写 MoonBit 工具、查日志和检查配置的开发者。** 用 JSONPath 替代手写的逐层遍历，筛出错误并返回原始位置。只处理字符串时，可以单独导入 I-Regexp 校验中文服务名。两个包均为纯 MoonBit 实现，零第三方包依赖，支持 JS、Wasm、Wasm-GC 和 Native。
@@ -21,9 +21,9 @@
 
 **能少写多少代码？** [同一条支付筛选的三种写法](docs/developer-workflow.md)在四端逐项核对。整串匹配时，示例手写函数 8 行，两个查询库各 4 行。两个查询库都只需把 `match` 换成 `search` 就能改为子串搜索。这里只统计筛选函数，不估算开发工时。
 
-**安装哪个版本？** 公开安装命令固定到已验证的 0.3.3。下文介绍的 `--mode matches` 和短模式加速可从 Git 运行。[0.4.0 本地打包实测](docs/distribution.md)列出 136 个文件、约 201 KB，含两个库、命令行、示例、常规单测和许可。注册表验收另见[发行记录](docs/registry-release.md)。
+**[Mooncakes 0.4.0](https://mooncakes.io/docs/midasilagan45-cyber/jsonpath@0.4.0) 已发布。** 现在可以直接安装逐条输出支付错误的 CLI 和支持短模式加速的独立正则子包。公开 ZIP 共 136 个文件、201,380 字节，比 0.3.3 小 **86.7%**。[匿名安装与四端验收](docs/registry-release.md) · [发行包内容和复核方法](docs/distribution.md)
 
-**只需要正则？** 在 `moon.pkg` 中单独导入 `midasilagan45-cyber/jsonpath/iregexp` 即可。[中文接入指南](iregexp/README.md)给出可运行的独立项目。[四端构建检查](tools/check_iregexp_consumer.py)确认本模块只编译了正则子包。在[结果一致的 8 组字符串任务](docs/iregexp-runs.md)上，双方逐条传入模式，Git 版在四端 **32/32 项**均快于 MoonJSON 0.8.0。已发布的 0.3.3 在[服务名对照](docs/iregexp-comparison.md)中仍较慢。
+**只需要正则？** 在 `moon.pkg` 中单独导入 `midasilagan45-cyber/jsonpath/iregexp` 即可。[中文接入指南](iregexp/README.md)给出可运行的独立项目。[四端构建检查](tools/check_iregexp_consumer.py)确认本模块只编译了正则子包。在[结果一致的 8 组字符串任务](docs/iregexp-runs.md)上，双方逐条传入模式，Git 版在四端 **32/32 项**均快于 MoonJSON 0.8.0。旧版 0.3.3 在[服务名对照](docs/iregexp-comparison.md)中仍较慢。
 
 **值班时，哪条报错该交给支付团队？** 假设该团队只负责名称以 `pay-` 开头的服务。在[支付排障](https://midasilagan45-cyber.github.io/moon_jsonpath/#example=payments)里点击「回查第 2 行原文」，可以看到 `repay-api` 的 `refused`。它的名称中间也有 `pay-`。返回后点「search 子串」，三行命中数就从 **1、0、2** 变成 **1、1、2**。在任一行结果上点「定位原文」，可以选中整笔请求，再返回同一条结果。[查看输入和输出](docs/worked-examples.md#2-从-json-lines-链路日志里找出支付错误)
 
@@ -35,7 +35,7 @@ $.spans[?@.level == "ERROR" && match(@.service, "pay-.*")]
 
 [切换查看三种调用方式的四端实测](https://midasilagan45-cyber.github.io/moon_jsonpath/#example=payments&view=bench) · [下载原始计时记录](docs/prepare-once-evidence.zip)
 
-**正确性也能复核。** 在同一份上游合规测试集上，四端各自复现 [753/753 对 745/753](docs/release-comparison.md)。此处比较两个已发布包。上图比较 `af22e95` 与 MoonJSON 0.8.0 的固定样本，未计 CLI 输入输出或 JSON 解析。[查阅该轮的局限](docs/prepare-once.md)。
+**正确性也能复核。** 在同一份上游合规测试集上，四端各自复现 [753/753 对 745/753](docs/registry-release.md)。此处使用 Mooncakes 下载的本库 0.4.0 和 MoonJSON 0.8.0。上图比较 `af22e95` 与 MoonJSON 0.8.0 的固定样本，未计 CLI 输入输出或 JSON 解析。[查阅该轮的局限](docs/prepare-once.md)。
 
 **新一轮四端复测。** [Kubernetes 取字段](docs/selector-performance.md) 60 项、商品和日志等原有场景 36 项，均达到对 MoonJSON 0.8.0 的领先门槛。两组各有 5 项同版波动提示。执行 `python3 tools/bench_singular.py --reference` 可离线复算。
 
@@ -52,7 +52,7 @@ A pure MoonBit JSONPath library and JSON Lines CLI. Locate matching values, rese
 安装 [MoonBit SDK](https://www.moonbitlang.com/download/) 后，在 Bash 中运行已发布的 CLI。首次运行可能需要联网下载公开包，无需账号。
 
 ```sh
-moonx midasilagan45-cyber/jsonpath/cmd/query@0.3.3 \
+moonx midasilagan45-cyber/jsonpath/cmd/query@0.4.0 \
   --query '$[?@.level=="ERROR"].message' \
   --json '[{"level":"INFO","message":"ready"},{"level":"ERROR","message":"failed"}]' --mode nodes
 ```
@@ -89,12 +89,12 @@ python3 tools/demo_openapi.py --download
 
 [免安装，直接看三条错误](https://midasilagan45-cyber.github.io/moon_jsonpath/#example=payments&view=matches)。第 2、3 条都来自第 3 笔请求。点「定位原文」可以复查，点「复制」只取 JSONL，每条错误一行。想知道哪些请求没有命中这条规则，点「按请求分组」。
 
-在 Git 源码目录用 Bash 执行。`matches` 是当前源码新增的 JSONL 输出方式，Mooncakes 0.3.3 使用 `--mode values` 查看逐行结果。
+把[示例日志](https://raw.githubusercontent.com/midasilagan45-cyber/moon_jsonpath/1a4e5777746185fb57a63d5da0991b11a1f2c6aa/examples/payment-traces.jsonl)保存为 `payment-traces.jsonl`，在同一目录用 Bash 运行。标准输入由 shell 传入，无需给 `moonx` 开放目录读取权限。
 
 ```sh
-moon run --target native --frozen cmd/query -- \
-  --jsonl --file examples/payment-traces.jsonl --mode matches \
-  --query '$.spans[?@.level == "ERROR" && match(@.service, "pay-.*")]'
+moonx midasilagan45-cyber/jsonpath/cmd/query@0.4.0 \
+  --jsonl --stdin --mode matches \
+  --query '$.spans[?@.level == "ERROR" && match(@.service, "pay-.*")]' < payment-traces.jsonl
 ```
 
 输出三行 JSON，分别是 `pay-db` 超时、`pay-api` 拒绝请求、`pay-queue` 队列已满。想回查每条记录的输入行号和路径，可把 `matches` 换成 `nodes`。[查看完整输出](docs/worked-examples.md#2-从-json-lines-链路日志里找出支付错误)
@@ -102,7 +102,7 @@ moon run --target native --frozen cmd/query -- \
 <details>
 <summary>其他运行方式、真实数据和 CLI 边界</summary>
 
-- [无仓库安装与文件权限](docs/registry-cli-install.md)和[各发行版验证记录](docs/registry-release.md)。Linux 上可执行 `mkdir -p ./jsonpath-bin && moon install --bin "$PWD/jsonpath-bin" midasilagan45-cyber/jsonpath/cmd/query@0.3.3` 安装 Native CLI。
+- [无仓库安装与文件权限](docs/registry-cli-install.md)和[各发行版验证记录](docs/registry-release.md)。Linux 上可执行 `mkdir -p ./jsonpath-bin && moon install --bin "$PWD/jsonpath-bin" midasilagan45-cyber/jsonpath/cmd/query@0.4.0` 安装 Native CLI。
 - [Kubernetes OpenAPI](docs/real-openapi-workflow.md)使用 3.8 MB 的真实文档，核对 6 条查询的 1,736 个位置与值。[TypeScript 依赖锁文件](docs/real-lockfile-workflow.md)演示版本、可选依赖和引擎约束查询。
 - 单份文档支持 `nodes`、`paths`、`values`、`first`、`exists`。可单独用 `check` 校验查询。`first` 区分缺值与 JSON `null`。`--jsonl` 可选每条命中一行的 `matches`，其他结果模式保留输入行号。遇到错误时停止，接收程序应检查退出码。输入上限为 16 MiB。[数字处理](docs/cli-document-numbers.md)和[真实输出错误](docs/cli-output-delivery.md)分别有专项测试。
 - [浏览器示例](docs/browser-playground.md)由 MoonBit 编译，文档在本机处理。需要查看库调用、切片及注册函数时可运行 `moon run --frozen cmd/main`。
@@ -111,16 +111,16 @@ moon run --target native --frozen cmd/query -- \
 
 ## 作为库使用 / Library API
 
-通过 [Mooncakes 0.3.3](https://mooncakes.io/docs/midasilagan45-cyber/jsonpath@0.3.3) 匿名安装。在独立项目中运行下列命令。版本查询、安装实测及源码对应关系见[发行记录](docs/registry-release.md)。
+通过 [Mooncakes 0.4.0](https://mooncakes.io/docs/midasilagan45-cyber/jsonpath@0.4.0) 匿名安装。在独立项目中运行下列命令。版本查询、安装实测及源码对应关系见[发行记录](docs/registry-release.md)。
 
 ```sh
-moon add midasilagan45-cyber/jsonpath@0.3.3
+moon add midasilagan45-cyber/jsonpath@0.4.0
 ```
 
 也可手动在 `moon.mod` 写入：
 
 ```moonbit
-import { "midasilagan45-cyber/jsonpath@0.3.3", }
+import { "midasilagan45-cyber/jsonpath@0.4.0", }
 ```
 
 下面列出 `moon.pkg` 中可选的导入。仅保留实际用到的项，以免严格检查时遇到未使用的导入。
@@ -185,7 +185,7 @@ fn main {
 python3 tools/check_iregexp_consumer.py --target js
 ```
 
-去掉 `--target js` 可验证四端。默认使用 Git 源码，无需联网。[复核 0.4.0](docs/distribution.md) 时，从源码打包用 `--repacked`，验证固定发行 ZIP 用 `--distribution`。指南中的 `--registry` 和 `moon add` 需要 Mooncakes 中存在对应版本。
+去掉 `--target js` 可验证四端。默认使用 Git 源码，无需联网。[复核 0.4.0](docs/distribution.md) 时，从源码打包用 `--repacked`，验证固定发行 ZIP 用 `--distribution`。加 `--registry` 可从 Mooncakes 安装并校验 0.4.0 的全部文件。
 
 以下片段展示日期、Unicode 分类和编译复用。
 
@@ -232,14 +232,14 @@ let letters = re.full_match("हिन्दी") // false: vowel signs are mark
 
 两边都返回值与规范化路径。下面的结果在 JS、Wasm、Wasm-GC、Native 各自复现，按单端计数。使用同一份上游 CTS，另外对照商品、三条支付记录及环境配置。
 
-| 实测项目 | moon_jsonpath 0.3.3 | MoonJSON 0.8.0 |
+| 实测项目 | moon_jsonpath 0.4.0 | MoonJSON 0.8.0 |
 |---|---:|---:|
 | 合法查询的值和路径 | 483/483 | 477/483 |
 | 非法查询在解析时拒绝 | 270/270 | 268/270 |
 | CTS 合计 | **753/753** | **745/753** |
 | 三场景的五份文档，单独统计 | 5/5 | 5/5 |
 
-差异来自正则里的 `^`、`$` 和单值查询中的空白。运行 `python3 tools/compare_releases.py --replay` 可离线重算已保存的结果。运行 `python3 tools/compare_releases.py --target all --match-archive --out ../release-check` 可从公开包重新构建。[逐项结果、数据版本和执行说明](docs/release-comparison.md)
+差异来自正则里的 `^`、`$` 和单值查询中的空白。[用 0.4.0 公开包复跑](docs/registry-release.md)时，四端的原始输出摘要和逐项判定都与 [0.3.3 对照归档](docs/release-comparison.md)一致。`python3 tools/compare_releases.py --replay` 离线重算的是该历史归档。
 
 ### 只校验字符串，四端独立正则对照
 
@@ -307,7 +307,7 @@ python3 tools/report_scenarios.py --prepared-study --check-source 2972e2f
 
 ### 主线 JS 已编译查询
 
-提取公开锁文件和 OpenAPI 中被查询的字段。三个实现都使用相同的字段投影和 SDK，核对输出后再计时。下表为四轮配对耗时比的范围，取对照耗时除以本次主线候选耗时，大于 1 表示本库更快。比较对象为改动前的 `9e67a23` 和 MoonJSON 0.8.0。此项优化尚未进入 Mooncakes 0.3.3。
+提取公开锁文件和 OpenAPI 中被查询的字段。三个实现都使用相同的字段投影和 SDK，核对输出后再计时。下表为四轮配对耗时比的范围，取对照耗时除以本次主线候选耗时，大于 1 表示本库更快。比较对象为改动前的 `9e67a23` 和 MoonJSON 0.8.0。0.3.3 尚未包含此项优化。
 
 | 实际任务 | 结果数 | 改动前 ÷ 主线 | MoonJSON ÷ 主线 |
 |---|---:|---:|---:|
@@ -338,6 +338,8 @@ JS 最小普通消费者增加 3,561 字节。反转判断后没有稳定提速�
 </details>
 
 ## 验证 / Verification
+
+[0.4.0 发行源码](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/1a4e5777746185fb57a63d5da0991b11a1f2c6aa)的 [CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52677057052) 在四端各通过 322 项常规测试。[完整验收](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52677105222)各通过 4,749 项，含 753 项上游 CTS。
 
 当前源码支持按请求和按命中输出 JSONL。`python3 tools/check_examples.py` 会启动实际 CLI，四端共核对 58 项。另有 [194 项 JSONL 检查](tools/query_jsonl_smoke.py)和 [69 项输出与故障检查](docs/cli-output-delivery.md)，后者包括 Linux 管道与 `/dev/full`。Wasm-GC 只接受内联数据，写失败时宿主可能直接终止。
 

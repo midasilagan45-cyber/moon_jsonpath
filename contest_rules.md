@@ -5,7 +5,7 @@
 | 项目书承诺 | 当前完成度与证据 | 对照同类方案还差什么 | 下一步验证 |
 |---|---|---|---|
 | §1 纯 MoonBit、零第三方包依赖 | 已实现。[模块声明](moon.mod)与[包声明](moon.pkg)使用当前 SDK 格式 | 使用者需要分清运行时依赖和开发工具 | 让对照程序留在独立临时模块，核查消费端依赖树 |
-| §2 RFC 9535 名称、通配、索引、切片、递归和过滤 | 已覆盖。[固定 CTS](tools/make_cts_tests.py) 753 项，核对值、位置及直接与预编译入口。另有独立生成测试 | 通过有限语料不能证明所有边界安全 | [0.3.3 与 0.8.0](docs/release-comparison.md) 已逐条比较值、位置与非法查询。上游版本变化后独立复测 |
+| §2 RFC 9535 名称、通配、索引、切片、递归和过滤 | 已覆盖。[固定 CTS](tools/make_cts_tests.py) 753 项，核对值、位置及直接与预编译入口。另有独立生成测试 | 通过有限语料不能证明所有边界安全 | [0.4.0 与 0.8.0](docs/registry-release.md) 已逐条比较值、位置与非法查询。上游版本变化后独立复测 |
 | §2 值、节点、规范化路径、首值、存在性 | 已实现。[公开接口](pkg.generated.mbti)区分空结果与 JSON null | [MoonJSON 0.8.0](https://mooncakes.io/docs/moonbitstack/moonjson@0.8.0/path) 也提供 `Path::select_located` | 从同名商品回查各自位置。[完整 OpenAPI 示例](docs/openapi-example.md)另外核对带斜线和花括号的路径 |
 | §2 五个标准函数和强类型扩展 | 已实现。[注册表](functions.mbt)和[运行期类型测试](runtime_registry_value_type_test.mbt) | 宿主回调可改变公开数组，纯标准测试不覆盖 | 回调截短时检查直接与深层求值、调用次序和剩余选择器 |
 | §2、§3 独立 RFC 9485 子包、Unicode 和 Thompson NFA | [子包](iregexp/)可独立导入。[中文实验台](https://midasilagan45-cyber.github.io/moon_jsonpath/iregexp.html)直接对比整串校验与搜索。量词上限 1,000，展开状态上限 200,000 | 共用发行模块，独立导入不等于独立下载 | [中文接入指南](iregexp/README.md)的外部应用仅导入子包。四端核对实际构建产物、完整输出、Unicode 与资源拒绝 |
@@ -20,7 +20,7 @@
 | §2、§4 支付筛选与规则修改 | [三种写法](docs/developer-workflow.md)四端共 504 次结果核对，Git CLI 另做 8 次 | 两库示例行数相同，行数无法预测开发时间 | 用真实需求变更复核结果、位置和改动范围，单独列明适用场景 |
 | §4 CLI、JSONL、Unicode、长数字、输出故障 | [验收脚本](tools/verify_acceptance.py)和[场景测试](tools/check_examples.py)可复跑 | Wasm-GC 只接收内联输入，另三端实测文件和标准输入 | 单独列出各端覆盖和进程退出结果 |
 | §4 示例在受限网络下演示 | [在线版每页用两个请求启动](docs/browser-playground.md#从打开页面到首个结果)。[离线 ZIP](docs/browser-playground.md)包含两页、两份编译引擎和许可 | 部分浏览器策略会禁用本地 Worker | [浏览器检查](tools/check_browser_layout.mjs)覆盖 32 种宽度。在新会话断网打开，复核触控、键盘、行号、路径和返回 |
-| §4 Mooncakes 匿名消费、许可证和复现 | [已发布 0.3.3](docs/registry-release.md)，[Apache-2.0](LICENSE)与[第三方声明](NOTICE) | [0.4.0 解包验证](docs/distribution.md)覆盖四端，已区分本机重打包与注册表原始 ZIP | 逐文件核对匿名下载、源码和清单，再记录 CI 和公开回执 |
+| §4 Mooncakes 匿名消费、许可证和复现 | [已发布 0.4.0](docs/registry-release.md)，匿名下载的 136 个文件与源码逐字节一致，四端独立应用通过。[Apache-2.0](LICENSE) 与[第三方声明](NOTICE) | [压缩包验证](docs/distribution.md)区分原始 ZIP 与本机重打包。Native 安装实测环境为 Linux x86-64 | 用 `--registry` 复核独立正则导入，用公开 ZIP 复跑 CTS |
 | §4、§5 文档、示例和公开仓库 | [三场景命令](docs/worked-examples.md)、[源码](https://github.com/midasilagan45-cyber/moon_jsonpath)和[浏览器入口](https://midasilagan45-cyber.github.io/moon_jsonpath/)已提供 | 在线对照限定历史版本和固定样本，不能代表编辑后的查询 | [支付报告](https://midasilagan45-cyber.github.io/moon_jsonpath/#example=payments&view=bench)保留逐份编译的未决项和测量波动。后续换版时逐项复算归档并重新核对网页 |
 
 ## 规则与边界
