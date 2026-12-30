@@ -13,11 +13,12 @@ assert.match(html, /id="locations" aria-pressed="false"/);
 function launch(hash, expected, report = false) {
   const elements = new Map();
   const createElement = () => ({
-    events: new Map(), children: [],
+    events: new Map(), children: [], textContent: "",
     addEventListener(name, fn) { this.events.set(name, fn); },
     append(...nodes) { this.children.push(...nodes); },
     replaceChildren() { this.children = []; },
-    focus({ preventScroll }) { this.focused = preventScroll; },
+    focus({ preventScroll } = {}) { this.focused = preventScroll; },
+    setSelectionRange(start, end) { this.range = [start, end]; },
     scrollIntoView() { this.scrolled = true; },
     setAttribute(key, value) { this[key] = value; },
   });
@@ -28,6 +29,11 @@ function launch(hash, expected, report = false) {
   element.stops = 0;
   startPlayground({
     document: { getElementById: element, createElement, addEventListener() {} },
+    ResizeObserver: class {
+      constructor(sync) { this.sync = sync; }
+      observe() { this.sync(); }
+      disconnect() {}
+    },
     location: Object.freeze({ hash }), Worker: class {
       constructor() {
         if (element.denyWorker) throw new Error("Worker disabled");
@@ -181,6 +187,52 @@ for (const choice of ["original", "alternate"]) {
 }
 console.log("Payment landing: actual path difference, replay, restore, edits, cancellation and failure PASS");
 
+{
+  const ui = launch("", "payments");
+  const doc = ui("document"), mirror = ui("source-view");
+  const done = () => ui.worker.onmessage({ data: { kind: "ready" } });
+  const press = id => ui(id).events.get("click")();
+  const text = node => typeof node === "string" ? node : node.textContent + node.children.map(text).join("");
+  doc.clientWidth = mirror.clientWidth = 300;
+  doc.scrollHeight = mirror.scrollHeight = 600;
+  done();
+  assert.equal(text(mirror), doc.value);
+  const marked = mirror.children.find(child => child.className === "line marked");
+  assert.equal(marked["data-line"], "02");
+  assert.equal(marked.children.find(child => child.className === "json-focus").textContent, '"repay-api"');
+  assert.equal(mirror["data-fit"], "true");
+  mirror.scrollHeight += 20;
+  doc.events.get("scroll")();
+  assert.equal(mirror["data-fit"], "false");
+  const jump = ui("items").children[1].children[0].children[1];
+  jump.events.get("click")();
+  assert.equal(doc.value.slice(...doc.range), doc.value.split("\n")[1]);
+  press("line-back");
+  assert.equal(jump.scrolled, true);
+  const exact = "[9007199254740993]";
+  ui("query").value = "$[*]";
+  doc.value = exact + "\n[]";
+  doc.events.get("input")();
+  assert.equal(mirror.hidden, true);
+  assert.equal(mirror.children.length, 0);
+  const previous = doc.range;
+  jump.events.get("click")();
+  assert.equal(doc.range, previous);
+  press("run");
+  done();
+  assert.equal(ui("lookup").hidden, false);
+  assert.equal(ui("raw-line").max, "2");
+  ui("raw-line").valueAsNumber = 1;
+  ui("lookup").events.get("submit")({ preventDefault() {} });
+  assert.equal(doc.value.slice(...doc.range), exact);
+  assert.equal(ui("output").textContent, '{"line":1,"result":' + exact + '}\n{"line":2,"result":[]}\n');
+  assert.equal(text(mirror), doc.value);
+  press("load");
+  assert.equal(ui("lookup").hidden, true);
+  assert.equal(ui("line-back").hidden, true);
+}
+console.log("JSONL source: exact text, visual fallback, selection, return, stale controls and raw numbers PASS");
+
 for (const key of Object.keys(samples)) {
   launch("#example=" + key, key);
   launch("#example=" + key + "&view=bench", key, true);
@@ -315,7 +367,9 @@ for (const name of ["locations", "payments", "endpoints"]) {
   if (name === "payments") {
     const changes = ui("items").children.filter(row => row.className === "record changed");
     assert.equal(changes.length, 1);
-    assert.equal(changes[0].children[0].textContent, "第 2 行 · 0 → 1 个匹配");
+    const [count, jump] = changes[0].children[0].children;
+    assert.equal(count.textContent, "第 2 行 · 0 → 1 个匹配");
+    assert.equal(jump["aria-label"], "定位原文第 2 行");
   }
   send("go-study");
   assert.equal(ui("study").open, true);

@@ -25,7 +25,7 @@
 
 **只需要正则？** 在 `moon.pkg` 中单独导入 `midasilagan45-cyber/jsonpath/iregexp` 即可。[中文接入指南](iregexp/README.md)给出可运行的独立项目。[四端构建检查](tools/check_iregexp_consumer.py)确认本模块只编译了正则子包。在[结果一致的 8 组字符串任务](docs/iregexp-runs.md)上，双方逐条传入模式，Git 版在四端 **32/32 项**均快于 MoonJSON 0.8.0。已发布的 0.3.3 在[服务名对照](docs/iregexp-comparison.md)中仍较慢。
 
-**值班时，哪条报错该交给支付团队？** 假设该团队只负责名称以 `pay-` 开头的服务。在[支付排障](https://midasilagan45-cyber.github.io/moon_jsonpath/#example=payments)里点击「回查第 2 行原文」，可以看到 `repay-api` 的 `refused`。它的名称中间也有 `pay-`。返回后点「search 子串」，三行命中数就从 **1、0、2** 变成 **1、1、2**。[查看输入和输出](docs/worked-examples.md#2-从-json-lines-链路日志里找出支付错误)
+**值班时，哪条报错该交给支付团队？** 假设该团队只负责名称以 `pay-` 开头的服务。在[支付排障](https://midasilagan45-cyber.github.io/moon_jsonpath/#example=payments)里点击「回查第 2 行原文」，可以看到 `repay-api` 的 `refused`。它的名称中间也有 `pay-`。返回后点「search 子串」，三行命中数就从 **1、0、2** 变成 **1、1、2**。在任一行结果上点「定位原文」，可以选中整笔请求，再返回同一条结果。[查看输入和输出](docs/worked-examples.md#2-从-json-lines-链路日志里找出支付错误)
 
 ```text
 $.spans[?@.level == "ERROR" && match(@.service, "pay-.*")]

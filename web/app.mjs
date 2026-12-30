@@ -140,7 +140,7 @@ function display(value, card = false) {
   return JSON.stringify(value, null, 2);
 }
 
-export function startPlayground({ document, location, navigator, Worker, setTimeout, clearTimeout }) {
+export function startPlayground({ document, location, navigator, Worker, ResizeObserver, setTimeout, clearTimeout }) {
   const $ = id => document.getElementById(id);
   let active = null;
   let serial = 0;
@@ -182,10 +182,19 @@ export function startPlayground({ document, location, navigator, Worker, setTime
     $("trace-title").textContent = "";
     $("trace-open").textContent = "";
     $("trace-rows").replaceChildren();
+    sourceSize?.disconnect();
+    $("source-view").hidden = true;
+    $("source-view").replaceChildren();
+    // Keep the query editor in place when the comparison disappears.
+    // A selected row still uses the shorter replay view.
+    $("intro").className = current === "payments" && !previous ? "trace-panel with-guide" : "intro";
     $("intro").hidden = false;
     $("scene-title").textContent = "JSONPath 实验台";
     $("scene-copy").textContent = "选择场景，修改查询，直接查看匹配的值与位置。";
     output = "";
+    clearLocation();
+    $("lookup").hidden = true;
+    $("raw-line").max = "";
     $("output").textContent = "";
     $("output").hidden = true;
     $("items").replaceChildren();
@@ -297,17 +306,62 @@ export function startPlayground({ document, location, navigator, Worker, setTime
       append(parent, "pre", text);
       return;
     }
-    const pre = append(parent, "pre", "");
-    const tokens = /"(?:[^"\\]|\\.)*"|true|false|null|-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/g;
+    highlightBudget = highlight(append(parent, "pre", ""), text, highlightBudget);
+  }
+
+  function highlight(pre, text, budget, focus = null) {
+    const tokens = /"(?:[^"\\]|\\.)*"|true|false|null|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g;
     let start = 0;
     for (const { 0: token, index } of text.matchAll(tokens)) {
       if (index > start) pre.append(text.slice(start, index));
       start = index + token.length;
-      const kind = text[start] === ":" ? "key" : token[0] === '"' ? "string" : "scalar";
-      append(pre, "span", token, "json-" + kind);
-      if (--highlightBudget === 0) break;
+      let end = start;
+      while (text[end] === " " || text[end] === "\t") end++;
+      const kind = text[end] === ":" ? "key" : token[0] === '"' ? "string" : "scalar";
+      append(pre, "span", token, token === focus ? "json-focus" : "json-" + kind);
+      if (--budget === 0) break;
     }
     if (start < text.length) pre.append(text.slice(start));
+    return budget;
+  }
+
+  // Mirror short, validated inputs only. Never round-trip through JSON.parse.
+  const editor = $("document"), view = $("source-view");
+  function syncSource() {
+    if (view.hidden) return;
+    // A resize can change line wrapping. Restore the native preview until
+    // the gutter, text and scrollable area fit again.
+    const fits = view.clientWidth > 0 && view.clientWidth === editor.clientWidth &&
+      Math.abs(view.scrollHeight - editor.scrollHeight) <= 1;
+    view.setAttribute("data-fit", String(fits));
+    if (!fits) return;
+    view.scrollTop = editor.scrollTop;
+    view.scrollLeft = editor.scrollLeft;
+  }
+  editor.addEventListener("scroll", syncSource);
+  const sourceSize = typeof ResizeObserver === "function" ? new ResizeObserver(syncSource) : null;
+
+  function drawSource() {
+    const text = editor.value;
+    if (!sourceSize || !text || text.length > 8192) return;
+    const lines = text.split("\n");
+    if (lines.length > 99) return;
+    let budget = 512;
+    for (const [i, line] of lines.entries()) {
+      if (i) view.append("\n");
+      if (!line && i === lines.length - 1) break;
+      const marked = traceHit?.line === i + 1;
+      const row = append(view, "span", "", marked ? "line marked" : "line");
+      row.setAttribute("data-line", String(i + 1).padStart(2, "0"));
+      budget = highlight(row, line, budget, marked ? JSON.stringify(traceHit.service) : null);
+      if (!budget) return;
+    }
+    view.setAttribute("data-final-lf", String(text.endsWith("\n")));
+    // Check geometry after layout and before paint. A synchronous read here
+    // would force a second layout while the result is still being built.
+    view.setAttribute("data-fit", "false");
+    view.hidden = false;
+    sourceSize.observe(editor);
   }
 
   function drawMatches(parent, nodes, mode, line) {
@@ -329,6 +383,44 @@ export function startPlayground({ document, location, navigator, Worker, setTime
     }
   }
 
+  // Keep a return path to the initiating control only while it is visible.
+  let returnTo = null;
+  function clearLocation() {
+    returnTo = null;
+    $("filename").hidden = false;
+    $("line-back").hidden = true;
+    $("line-back").textContent = "";
+  }
+  $("line-back").addEventListener("click", () => {
+    const target = returnTo;
+    clearLocation();
+    if (!target) return;
+    target.focus();
+    target.scrollIntoView({ block: "nearest" });
+  });
+  $("lookup").addEventListener("submit", e => {
+    e.preventDefault();
+    if (!$("lookup").hidden) selectLine($("raw-line").valueAsNumber, $("raw-open"));
+  });
+
+  function selectLine(line, origin = null) {
+    const lines = editor.value.split("\n");
+    if (!Number.isInteger(line) || line < 1 || line > lines.length) return;
+    if (origin) {
+      returnTo = origin;
+      $("filename").hidden = true;
+      $("line-back").textContent = "第 " + line + " 行 · 返回结果";
+      $("line-back").hidden = false;
+    }
+    const from = lines.slice(0, line - 1).reduce((sum, text) => sum + text.length + 1, 0);
+    // Focusing a collapsed caret reveals the start even when the whole
+    // range is longer than the viewport. Keep that end active.
+    editor.setSelectionRange(from, from);
+    editor.focus();
+    editor.setSelectionRange(from, from + lines[line - 1].length, "backward");
+    editor.scrollIntoView({ block: "center" });
+  }
+
   function draw(result, before) {
     output = serialize(result);
     $("output").textContent = output;
@@ -340,6 +432,13 @@ export function startPlayground({ document, location, navigator, Worker, setTime
     $("items").hidden = !canPreview;
     $("view").disabled = !canPreview;
     $("view").hidden = !canPreview;
+    // The original JSONL output can contain exact values that must never
+    // be converted through JavaScript numbers. Index lines independently.
+    if (result.ok && result.jsonl && result.result.length) {
+      $("raw-line").max = String(result.result.length);
+      $("raw-line").value = "1";
+      $("lookup").hidden = canPreview;
+    }
     if (!canPreview) return;
     highlightBudget = 512;
     if (!result.jsonl) {
@@ -347,6 +446,7 @@ export function startPlayground({ document, location, navigator, Worker, setTime
       return;
     }
     if (!result.result.length) append($("items"), "p", "输入为空，没有记录", "empty");
+    const version = resultVersion;
     for (const row of result.result) {
       const block = append($("items"), "div", "", "record");
       let label = "第 " + row.line + " 行";
@@ -357,7 +457,14 @@ export function startPlayground({ document, location, navigator, Worker, setTime
         if (changed) block.className = "record changed";
         label += " · " + (changed ? prev + " → " : "") + count + " 个匹配";
       }
-      append(block, "strong", label);
+      const heading = append(block, "div", "", "record-heading");
+      append(heading, "strong", label);
+      const jump = append(heading, "button", "定位原文", "source-jump");
+      jump.type = "button";
+      jump.setAttribute("aria-label", "定位原文第 " + row.line + " 行");
+      jump.addEventListener("click", () => {
+        if (version === resultVersion && !$("items").hidden) selectLine(row.line, jump);
+      });
       if (nodes) {
         drawMatches(block, row.result, result.mode, row.line);
       } else if (result.mode === "values") {
@@ -377,19 +484,13 @@ export function startPlayground({ document, location, navigator, Worker, setTime
     if (!row && !position) return;
     $("locate").hidden = false;
     $("locate").onclick = () => {
-      const target = row ? $("document") : $("query");
-      let from, to;
-      if (row) {
-        const lines = target.value.split("\n");
-        from = lines.slice(0, row - 1).reduce((sum, text) => sum + text.length + 1, 0);
-        to = from + lines[row - 1].length;
-      } else {
-        // Engine offsets count Unicode scalars. DOM offsets count UTF-16 units.
-        const chars = Array.from(target.value);
-        const offset = Number(position[1]);
-        from = chars.slice(0, offset).join("").length;
-        to = from + (chars[offset]?.length ?? 0);
-      }
+      if (row) return selectLine(row);
+      // Engine offsets count Unicode scalars. DOM offsets count UTF-16 units.
+      const target = $("query");
+      const chars = Array.from(target.value);
+      const offset = Number(position[1]);
+      const from = chars.slice(0, offset).join("").length;
+      const to = from + (chars[offset]?.length ?? 0);
       target.focus();
       target.setSelectionRange(from, to);
     };
@@ -425,6 +526,7 @@ export function startPlayground({ document, location, navigator, Worker, setTime
         };
         if (before && before.count !== result.count) matches = before.count + " → " + matches;
       }
+      if (result.mode !== "check") drawSource();
       $("metrics").textContent = rows + matches + " · " + elapsed.toFixed(2) + " ms";
       status(result.exact === undefined ? "查询完成" : "查询完成，已保留引擎输出原文");
     } else {
@@ -568,6 +670,8 @@ export function startPlayground({ document, location, navigator, Worker, setTime
   $("run").addEventListener("click", run);
   $("view").addEventListener("click", () => {
     const raw = $("output").hidden;
+    clearLocation();
+    $("lookup").hidden = !raw || !$("raw-line").max;
     $("items").hidden = raw;
     $("output").hidden = !raw;
     $("view").textContent = raw ? "查看卡片" : "原始输出";
