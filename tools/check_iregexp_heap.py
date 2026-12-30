@@ -31,12 +31,13 @@ def build(directory):
     return module
 
 
-def measure(module, mode):
+def measure(module, mode, family):
     raw = subprocess.check_output(
-        ["node", "--expose-gc", str(TOOLS / "iregexp_heap.mjs"), str(module), mode],
+        ["node", "--expose-gc", str(TOOLS / "iregexp_heap.mjs"), str(module), mode, family],
         timeout=90, text=True)
     row = json.loads(raw)
-    if row["mode"] != mode or row["documents"] != DOCUMENT_BYTES or type(row["growth"]) is not int:
+    if (row["mode"] != mode or row["family"] != family or row["documents"] != DOCUMENT_BYTES
+            or type(row["growth"]) is not int):
         raise ValueError("Invalid probe response")
     return row["growth"]
 
@@ -55,10 +56,11 @@ def main():
     print("Node", subprocess.check_output(["node", "--version"], text=True).strip())
     with TemporaryDirectory(prefix="iregexp-heap-") as tmp:
         module = build(Path(tmp))
-        for run in range(3):
-            row = {mode: measure(module, mode) for mode in ("raw", "copy", "regex", "cache")}
-            print(f"第 {run + 1} 轮，GC 后堆增量（字节）", row)
-            verify(row)
+        for family in ("prefix", "runs"):
+            for run in range(3):
+                row = {mode: measure(module, mode, family) for mode in ("raw", "copy", "regex", "cache")}
+                print(f"{family} round {run + 1} heap growth after GC (bytes)", row)
+                verify(row)
 
 
 if __name__ == "__main__":

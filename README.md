@@ -21,9 +21,9 @@
 
 **能少写多少代码？** [同一条支付筛选的三种写法](docs/developer-workflow.md)在四端逐项核对。整串匹配时，示例手写函数 8 行，两个查询库各 4 行。两个查询库都只需把 `match` 换成 `search` 就能改为子串搜索。这里只统计筛选函数，不估算开发工时。
 
-**安装哪个版本？** 公开安装命令固定到已验证的 0.3.3。下文介绍的 `--mode matches` 和短模式加速可从 Git 运行。[0.4.0 本地打包实测](docs/distribution.md)列出 134 个文件、约 195 KB，含两个库、命令行、示例、常规单测和许可。注册表验收另见[发行记录](docs/registry-release.md)。
+**安装哪个版本？** 公开安装命令固定到已验证的 0.3.3。下文介绍的 `--mode matches` 和短模式加速可从 Git 运行。[0.4.0 本地打包实测](docs/distribution.md)列出 136 个文件、约 201 KB，含两个库、命令行、示例、常规单测和许可。注册表验收另见[发行记录](docs/registry-release.md)。
 
-**只需要正则？** 在 `moon.pkg` 中单独导入 `midasilagan45-cyber/jsonpath/iregexp` 即可。[中文接入指南](iregexp/README.md)给出可运行的独立项目。[四端构建检查](tools/check_iregexp_consumer.py)确认本模块只编译了正则子包。在[20 个服务名的两条规则](docs/iregexp-comparison.md)上，Git 版逐次传入模式，四端 16 项均快于 MoonJSON 0.8.0。已发布的 0.3.3 在同一组对照中均较慢。
+**只需要正则？** 在 `moon.pkg` 中单独导入 `midasilagan45-cyber/jsonpath/iregexp` 即可。[中文接入指南](iregexp/README.md)给出可运行的独立项目。[四端构建检查](tools/check_iregexp_consumer.py)确认本模块只编译了正则子包。在[结果一致的 8 组字符串任务](docs/iregexp-runs.md)上，双方逐条传入模式，Git 版在四端 **32/32 项**均快于 MoonJSON 0.8.0。已发布的 0.3.3 在[服务名对照](docs/iregexp-comparison.md)中仍较慢。
 
 **值班时，哪条报错该交给支付团队？** 假设该团队只负责名称以 `pay-` 开头的服务。在[支付排障](https://midasilagan45-cyber.github.io/moon_jsonpath/#example=payments)里点击「回查第 2 行原文」，可以看到 `repay-api` 的 `refused`。它的名称中间也有 `pay-`。返回后点「search 子串」，三行命中数就从 **1、0、2** 变成 **1、1、2**。[查看输入和输出](docs/worked-examples.md#2-从-json-lines-链路日志里找出支付错误)
 
@@ -242,16 +242,17 @@ let letters = re.full_match("हिन्दी") // false: vowel signs are mark
 ### 只校验字符串，四端独立正则对照
 
 **先核对结果。** 在[九组固定规则和文本](docs/iregexp-results.md)上，每端本库 0.3.3 与所测 Git 版均符合 **180/180** 项独立预期，MoonJSON 0.8.0 为 **169/180**。11 条差异都来自 `🌐.+` 这一组。另用单个 `𠮷` 匹配自身即可复现。这里是独立子包自测，与上方 JSONPath CTS 分开。
-输入为 20 个服务名。两边都每次传入模式，分别用 `pay-.*` 和 `pay-\p{L}+` 做整串匹配和子串搜索。下表列出每端四项、各两轮的配对用时比中位数范围。大于 1 表示本库更快。
 
-| 后端 | MoonJSON 0.8.0 ÷ 本库 0.3.3 | MoonJSON 0.8.0 ÷ Git | Git 用时更短的组数 |
+**再测双方结果一致的八组。** 每次都传入模式。20 个服务名分别用 `pay-.*` 和 `pay-\p{L}+` 做整串匹配与子串搜索。另外四组覆盖 Unicode 数字、重叠前缀、分支和限定长度。下表列出每个后端、每类四组任务、各两轮的配对用时比中位数范围。大于 1 表示本库更快。
+
+| 后端 | 服务名 · MoonJSON 0.8.0 ÷ Git | 其余四组 · MoonJSON 0.8.0 ÷ Git | Git 用时更短的配对 |
 |---|---:|---:|---:|
-| JS | 0.323–0.453 | 2.206–3.169 | 80/80 |
-| Wasm | 0.328–0.399 | 2.618–3.748 | 80/80 |
-| Wasm-GC | 0.522–0.562 | 2.178–3.015 | 80/80 |
-| Native | 0.286–0.340 | 5.416–8.541 | 80/80 |
+| JS | 2.231–3.483 | 1.960–2.436 | 160/160 |
+| Wasm | 2.687–3.948 | 2.039–3.376 | 160/160 |
+| Wasm-GC | 2.380–2.771 | 2.209–2.898 | 160/160 |
+| Native | 5.414–9.092 | 2.983–5.919 | 160/160 |
 
-Git 版对短字面前缀和简单重复做了优化，4 项有同程序重复计时波动。完整表格同时列出绝对耗时和额外测试，结论仅适用于所测规则。[逐项复核与复跑](docs/iregexp-comparison.md)另附[扩展对照](docs/iregexp-results.md#哪些规则还值得优化)。数字和重复前缀两组领先，分支和限定长度两组落后。 [独立导入示例](iregexp/README.md)
+**分支与限定长度曾在四端全部落后。** 新版本只在边界明确时用短模式扫描。以 Native 搜索颜色标签为例，每批 20 条的中位耗时为本库 5.829 µs、MoonJSON 22.739 µs。全部 32 项中有 9 项同程序重复计时波动超过 10%。[逐项数据、波动标记和复跑命令](docs/iregexp-runs.md) · [之前落后的 8 项](docs/iregexp-results.md#哪些规则还值得优化) · [独立导入示例](iregexp/README.md)
 
 ### 三种调用方式，四端支付日志对照
 

@@ -12,7 +12,7 @@ from tempfile import TemporaryDirectory
 import zipfile
 
 from bench_filters import sha
-from bench_iregexp import OWN_ADAPTER, REPS, fixture, program
+from bench_iregexp import OWN_ADAPTER, REPS, native_objects, program, validated, workloads
 from bench_support import artifact
 from report_scenarios import ONCE_STUDY
 
@@ -55,10 +55,22 @@ def read(exe, case, hits, reuse):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("run", type=Path, help="Your own completed Native benchmark folder, default or --local")
+    parser.add_argument("run", type=Path, help="Your own completed Native benchmark folder")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--extra", action="store_true", help="Use the four --extra workloads")
+    group.add_argument("--controls", choices=("old", "new"), help="Select one side of a --controls run")
     args = parser.parse_args()
-    project = args.run.resolve() / "own"
-    cases = fixture()
+    out = args.run.resolve()
+    archive = out / "timings.json.gz"
+    record, _ = validated(archive)
+    kind = 4 if args.controls else 3 if args.extra else 1
+    if record["format"] != kind or "native" not in record["targets"]:
+        raise ValueError("Select the correct workload and include the Native target")
+    side = args.controls or "own"
+    project = out / side
+    cases = workloads(kind)
+    if record.get("native_objects") != native_objects(out, bool(args.controls)):
+        raise ValueError("Native object mismatch. Rebuild with the current benchmark first.")
     for name, text in [("main.mbt", program(cases)), ("adapter.mbt", OWN_ADAPTER)]:
         if (project / name).read_text(encoding="utf-8") != text:
             raise ValueError("Run the standalone I-Regexp benchmark first")
@@ -66,17 +78,21 @@ def main():
         exe = Path(tmp) / "probe"
         counts = {}
         obj = link(project, exe)
+        if obj != record["native_objects"][side]:
+            raise ValueError("Relinked a different Native object")
         for case, _, _, _, flags in cases:
             for reuse in (False, True):
                 rows = [read(exe, case, sum(flags), reuse) for _ in range(3)]
                 if not rows[0] == rows[1] == rows[2]:
                     raise ValueError(f"Allocation totals varied for {case}")
                 counts[case + ("-reuse" if reuse else "-direct")] = rows
-        print(json.dumps({"object": obj, "counts": counts}, indent=2))
+        library = record["versions"][side] if args.controls else record["library"]
+        print(json.dumps({"timings_sha256": sha(archive), "side": side, "library": library,
+                          "object": obj, "counts": counts}, indent=2))
 
 
 if __name__ == "__main__":
     try:
         main()
-    except (ValueError, KeyError, OSError, RuntimeError, subprocess.SubprocessError, zipfile.BadZipFile) as error:
+    except (TypeError, ValueError, KeyError, OSError, RuntimeError, subprocess.SubprocessError, zipfile.BadZipFile) as error:
         sys.exit(f"Allocation probe failed: {error}")

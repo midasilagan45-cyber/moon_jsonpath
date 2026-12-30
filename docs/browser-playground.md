@@ -102,7 +102,7 @@ node tools/check_browser_layout.mjs ../preview-offline --offline
 
 在线页把样式、示例和界面脚本放进 HTML。浏览器随后只需请求一个同源 Worker。支付页的首次请求数从 7 个减到 2 个，正则页从 6 个减到 2 个。两页分别使用各自的 MoonBit 引擎。每次查询仍启动独立 Worker，运行超时可以终止。离线包保留同一份 Worker 代码，把它放在本地文件里。
 
-要复测，先在同一份源码上按上节构建并生成 `../preview`，避免混用其他版本的站点。然后运行 `node tools/bench_browser_startup.mjs ../preview`。需要与布局检查相同的 Playwright 环境。下表为[本地配对记录](browser-startup.json)的中位数，单位为毫秒。
+要复测，先在同一份源码上按上节构建并生成 `../preview`，避免混用其他版本的站点。然后运行 `node tools/bench_browser_startup.mjs ../preview`。需要与布局检查相同的 Playwright 环境。下表为 [Git `a2f8c2f`](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/a2f8c2f73c1c39fbf867a0ddced6025f46028aa6) 的[本地配对记录](browser-startup.json)中位数，单位为毫秒。更换引擎或界面后，构建文件摘要及实测耗时会改变。
 
 | 页面 | 每次响应额外延迟 | 模块化预览出结果 | 打包站点出结果 | 打包更快 | 首次内容绘制，预览 → 打包 |
 |---|---:|---:|---:|---:|---:|

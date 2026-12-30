@@ -13,16 +13,19 @@ from statistics import median
 import subprocess
 import sys
 
-from bench_filters import ARMS, committed, consumer, measure, order, source as export_source
+from bench_filters import ARMS, committed, consumer, measure, order, sha, source as export_source
 from json_value_equal import read_json
 from report_scenarios import compare, source_hashes
-from bench_support import ROOT, OWN, LOCK, archives, build, fresh
+from bench_support import ROOT, OWN, LOCK, archives, artifact, build, fresh
 
 TARGETS = ("js", "wasm", "wasm-gc", "native")
 MODES = ("direct", "twin", "reuse", "peer")
 CHANGES = ("old", "old-reuse", "new", "new-reuse")
 REPS = 4000
 ARCHIVES = {
+    "iregexp-runs.json.gz": "b1170522592a8e8cab256a5ae1f037fb0868ac6db3d2ecf3f929fcc4c80f011e",
+    "iregexp-services.json.gz": "3e0269d99c11ccff72f6382cddfa1b6cd3d0f56780f6d03feb9ff11134be1b9b",
+    "iregexp-controls.json.gz": "bb9595b14fbf2c172245db91dcf572c53fcdf7e16a0cc6571f64ac4b63b53603",
     "iregexp-extra.json.gz": "2d209f90afb6c3e9bf90b822ddb4ba4e7bc7c09895b30bf0863ece3ad371165f",
     "iregexp-changes.json.gz": "42d5562166963593bc59ef222972e11aa99652cedff700c6660b7e6452d6132d",
     "iregexp-git.json.gz": "3cf4f377ed784cdac4d8e2fd836ed932e527fdf3b6466f8e078e4a8b6e065736",
@@ -76,7 +79,7 @@ def fixture():
 
 
 def additional_cases():
-    """Five disjoint workloads. The last two require the general NFA."""
+    """Five historical IDs. The two fallback labels describe the original implementation."""
     def case(name, pattern, search, texts, check):
         return [name, pattern, search, texts, [check(text) for text in texts]]
 
@@ -112,6 +115,52 @@ def timed_extra():
     for that entire workload are excluded on every backend.
     """
     return [case for case in additional_cases() if case[0] != "dot-full"]
+
+
+def controls():
+    """Two historical workloads, four different inputs, then three general-engine controls."""
+    def case(name, pattern, search, texts):
+        # These particular rules use the same ASCII subset in I-Regexp and Python.
+        expr = re.compile(pattern, re.ASCII)
+        check = expr.search if search else expr.fullmatch
+        return [name, pattern, search, texts, [bool(check(text)) for text in texts]]
+
+    return [row for row in timed_extra() if row[0].startswith("fallback-")] + [
+        case("edge-code", "[A-Z][0-9]{2,5}/[a-z]+", False, [
+            "", "X", "Z01/id", "Z1234/ok", "Z3/ok", "AZ123/name", "A12/", "X34/a", "A1/name", "C00000/path",
+            "D00/tmp\n", "X001/汉", "B1/端", "A98/a-b", "Z000000/more", "B87/X", "c12/test", "E55/abc",
+            "Q36/abc77", "Y9999/end"]),
+        case("verb", "(GET|PATCH|PUT)/v[0-9]{1,3}", True, [
+            "", "GET", "POST/v4", "GET/v123", "PATCH/v1", "PUT/v0", "PUT/v11", "🌐PATCH/v54", "POST/v77",
+            "PUT/v3333", "GET/v-3", "GET/v2/", "GETGET/v2", "GET1", "PATCH/v", "xGET/v3", "PUT/v９９",
+            "PUT/v2\n", "PUT/v+2", "GET/a"]),
+        case("tag", "(a|aa|ab|abb)b[0-9]+", True, [
+            "", "a", "aaa", "aab", "ab1", "abb1", "abbb1", "aaaaab5", "b5", "abc123", "😀abb3", "aabX", "aabb1",
+            "aab０", "aabc1", "aaaa1", "xxab1/2", "abab42", "baab7", "zab2"]),
+        case("deep", "(request|response)-[0-9]+", True, [
+            "", "request-12", "request-0", "response-99", "request-3A", "reply-9", "Xrequest-55", "Request-11",
+            "response-", "retry", "resp" * 40, "request-" * 16 + "1", "re" * 80, "response" * 10, "x" * 128,
+            "request-A" * 8, "request-3" * 12, "a" * 80 + "response-99", "resp" * 25 + "request-0", "request-" + "3" * 72]),
+        case("late", "service-number-prefix-[a-z]{1,3}a", False, ["service-number-prefix-" + suffix for suffix in (
+            "", "a", "abc", "def", "dda", "xa", "aabc", "abcda", "a-a", "aa", "000", "~aa", "x", "Y",
+            "aaaa", "aba", "cxa", "xyza", "zzzz", "字a")]),
+        case("split", "(red|blue)-[0-9]+x", True, [
+            "", "red", "blue", "blue-1x", "foo-blue-6", "red-32x", "red-３x", "RED-4", "ref", "red-", "blue-x",
+            "blue-33", "xxx", "red-42x", "red-00", "red-xblue-1x", "blue🙂", "some red-2x issue", "yellow", "blue-599x"]),
+        case("wrong-class", "[A-Za-z][A-Za-z0-9_]*", False, [
+            "", "aa", "ABC", "9x", "Z", "T2", "_q", "a_b", "char-5", "z_y0", "a1b2", "A1", "🌐", "姓名", "name",
+            "Name23", "SERVER", "$", "a a", "name\n"]),
+    ]
+
+
+def workloads(kind):
+    if type(kind) is not int or kind not in (1, 2, 3, 4):
+        raise ValueError("Invalid benchmark format")
+    if kind == 4:
+        return controls()
+    if kind == 3:
+        return timed_extra()
+    return fixture() + (additional_cases() if kind == 2 else [])
 
 
 def program(cases, reps=REPS):
@@ -228,22 +277,33 @@ def library_id(revision):
     return "sha256:" + digest(json.dumps(inputs, sort_keys=True, separators=(",", ":")))
 
 
-def versions(revision, delta=False):
+def versions(revision, delta=False, baseline=None):
     if revision == LOCK[OWN][0] and not delta:
         return {key: list(v) for key, v in LOCK.items()}
     if not re.fullmatch(r"sha256:[0-9a-f]{64}", revision):
         raise ValueError("Invalid source revision")
+    if baseline is not None:
+        if not delta or not re.fullmatch(r"sha256:[0-9a-f]{64}", baseline):
+            raise ValueError("Invalid baseline revision")
+        if baseline == revision:
+            raise ValueError("Baseline and candidate have identical I-Regexp inputs")
+        return {"old": baseline, "new": revision}
     # In the release-vs-source comparison both consumers import only /iregexp.
     if delta:
         return {OWN: list(LOCK[OWN])}
     return {key: list(v) for key, v in LOCK.items() if key != OWN}
 
 
-def replay(path, revision=None):
+def native_objects(out, delta):
+    sides = ("old", "new") if delta else ("own", "peer")
+    return {side: sha(artifact(out / side / "_build/native/release/build", "four-target-warm.o"))
+            for side in sides}
+
+
+def validated(path, revision=None, check_baseline=None):
     if path.name in ARCHIVES:
         if path.stat().st_size > 2_000_000 or hashlib.sha256(path.read_bytes()).hexdigest() != ARCHIVES[path.name]:
             raise ValueError(f"Changed reference archive: {path.name}")
-        print("Verified SHA-256", path.name, ARCHIVES[path.name])
     with gzip.open(path, "rb") as f:
         raw = f.read(2_000_001)
     if len(raw) > 2_000_000:
@@ -251,17 +311,38 @@ def replay(path, revision=None):
     data = read_json(raw)
     if revision is not None and data["library"] != library_id(revision):
         raise ValueError("Different standalone I-Regexp build inputs")
-    delta = data["format"] == 2
-    extra = data["format"] == 3
-    cases = timed_extra() if extra else fixture() + (additional_cases() if delta else [])
-    if (type(data["format"]) is not int or data["format"] not in (1, 2, 3)
-            or (extra and data["library"] == LOCK[OWN][0])
+    kind = data["format"]
+    cases = workloads(kind)
+    delta = kind in (2, 4)
+    baseline = data["versions"]["old"] if kind == 4 else None
+    if check_baseline is not None and baseline != library_id(check_baseline):
+        raise ValueError("Different standalone I-Regexp baseline inputs")
+    if ((kind == 4 and not isinstance(baseline, str))
+            or (kind == 3 and data["library"] == LOCK[OWN][0])
             or data["fingerprint"] != fingerprint(cases)
-            or data["versions"] != versions(data["library"], delta)):
+            or data["versions"] != versions(data["library"], delta, baseline)):
         raise ValueError("Changed benchmark sources or packages")
     table = evaluate(data["groups"], cases, data["targets"], delta)
+    # Earlier formats predate the Native object probe. New controls need
+    # both hashes even for a local replay before the archive is published.
+    if "native_objects" in data or (kind == 4 and "native" in data["targets"]):
+        objects = data.get("native_objects")
+        if ("native" not in data["targets"] or not isinstance(objects, dict)
+                or set(objects) != ({"old", "new"} if delta else {"own", "peer"})
+                or any(not re.fullmatch(r"[0-9a-f]{64}", h) for h in objects.values())):
+            raise ValueError("Missing or invalid Native object digests")
+    return data, table
+
+
+def replay(path, revision=None, check_baseline=None):
+    data, table = validated(path, revision, check_baseline)
+    delta = data["format"] in (2, 4)
+    if path.name in ARCHIVES:
+        print("Verified SHA-256", path.name, ARCHIVES[path.name])
     print("I-Regexp", data["library"], data["sdk"], data["node"], data["machine"], "CPU", data["cpu"])
-    print("列 A/B 表示用时比。括号内为每轮 B 严格更快的组数，末列给出两轮判定。")
+    if data["format"] == 4:
+        print("Baseline", data["versions"]["old"])
+    print("A/B = time ratio (groups where B was strictly faster). Winner requires both rounds.")
     for (target, case), cell in table.items():
         def render(key):
             item = cell[key]
@@ -283,35 +364,49 @@ def run(args):
     if cpu not in cpus:
         raise ValueError("Select an available CPU with --cpu")
     out = fresh(args.out)
-    cases = timed_extra() if args.extra else fixture() + (additional_cases() if args.delta else [])
+    kind = 4 if args.controls else 3 if args.extra else 2 if args.delta else 1
+    cases = workloads(kind)
     targets = list(TARGETS) if args.target == "all" else [args.target]
-    packages = archives(out, args.offline, include_own=not args.local, include_peer=not args.delta)
+    delta = kind in (2, 4)
+    baseline, before = None, None
+    if args.controls:
+        baseline = library_id(args.controls)
+        before = out / "baseline"
+        export_source(args.controls, before)
+        packages = {}
+    else:
+        packages = archives(out, args.offline, include_own=not args.local, include_peer=not delta)
     revision, library = LOCK[OWN][0], None
-    if args.local or args.delta:
+    if args.local or delta:
         revision, library = committed(), out / "source"
         export_source(revision, library)
         revision = library_id(revision)
+    dependencies = versions(revision, delta, baseline)
     source = program(cases)
-    if args.delta:
-        project(out / "old", packages, source, False)
+    if delta:
+        project(out / "old", packages, source, False, before)
         project(out / "new", packages, source, False, library)
     else:
         project(out / "own", packages, source, False, library)
         project(out / "peer", packages, source, True)
-    data = dict(format=3 if args.extra else 2 if args.delta else 1, fingerprint=fingerprint(cases),
-                versions=versions(revision, args.delta), library=revision,
+    data = dict(format=kind, fingerprint=fingerprint(cases),
+                versions=dependencies, library=revision,
                 sdk=subprocess.check_output(["moon", "version"], text=True).strip(),
                 node=subprocess.check_output(["node", "--version"], text=True).strip(),
                 machine=platform.machine(), cpu=cpu, targets=targets, groups=[])
     for target in targets:
-        cmd = commands(out, target, args.delta)
+        cmd = commands(out, target, delta)
+        if target == "native":
+            data["native_objects"] = native_objects(out, delta)
         for phase in range(2):
             for name, _, _, _, expected in cases:
                 for group in range(10):
                     row = {arm: measure(cmd[arm], name, REPS, sum(expected), cpu)
-                           for arm in positions(phase, group, args.delta)}
+                           for arm in positions(phase, group, delta)}
                     data["groups"].append([target, name, phase, group, row])
                 print("measured", target, phase + 1, name, flush=True)
+        if target == "native" and data["native_objects"] != native_objects(out, delta):
+            raise ValueError("Native object changed during measurement")
     path = out / "timings.json.gz"
     with path.open("xb") as f:
         f.write(gzip.compress(json.dumps(data, separators=(",", ":")).encode(), mtime=0))
@@ -327,19 +422,23 @@ def main():
     mode.add_argument("--local", action="store_true", help="Compare committed HEAD with MoonJSON")
     mode.add_argument("--delta", action="store_true", help="Compare HEAD with 0.3.3 on nine workloads")
     mode.add_argument("--extra", action="store_true", help="Compare HEAD with MoonJSON on four additional workloads")
+    mode.add_argument("--controls", metavar="COMMIT", help="Compare HEAD with a prior Git revision on nine controls")
     parser.add_argument("--offline", action="store_true", help="Use cached packages")
     parser.add_argument("--target", choices=(*TARGETS, "all"), default="js")
     parser.add_argument("--cpu", type=int, help="An allowed CPU, default to the first available")
     parser.add_argument("--check-source", metavar="COMMIT", help="Compare replay inputs with a Git revision")
+    parser.add_argument("--check-baseline", metavar="COMMIT", help="Verify the old Git inputs on a controls replay")
     args = parser.parse_args()
-    if args.check_source and not args.replay:
-        parser.error("--check-source requires --replay")
+    if (args.check_source or args.check_baseline) and not args.replay:
+        parser.error("Source checks require --replay")
+    if args.controls is not None and not args.controls:
+        parser.error("--controls requires a Git revision")
     if args.extra:
         args.local = True
-    if args.replay and (args.delta or args.local):
+    if args.replay and (args.delta or args.local or args.controls):
         parser.error("The replay file determines the comparison")
     if args.replay:
-        replay(args.replay, args.check_source)
+        replay(args.replay, args.check_source, args.check_baseline)
     else:
         run(args)
 

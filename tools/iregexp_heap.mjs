@@ -3,6 +3,8 @@ import { pathToFileURL } from 'node:url'
 import assert from 'node:assert/strict'
 const { store_regex, check_regex, store_cache, check_cache } = await import(pathToFileURL(process.argv[2]))
 const mode = process.argv[3]
+const family = process.argv[4]
+assert.ok(['prefix', 'runs'].includes(family))
 assert.ok(['raw', 'copy', 'regex', 'cache'].includes(mode))
 const count = 24
 const bytes = 2 * 1024 * 1024
@@ -10,13 +12,20 @@ const bytes = 2 * 1024 * 1024
 const keep = []
 const name = i => 'policyScopeLongLiteral' + String(i).padStart(3, '0')
 const tail = i => ['', '.+', '\\p{L}+', '.*'][i % 4]
-const sample = i => name(i) + (tail(i) ? '汉' : '')
+function pattern (i) {
+  if (family === 'prefix') return name(i) + tail(i)
+  return i % 2 ? '(' + name(i) + '|alt)-[0-9]+' : name(i) + '[0-9]{2,4}:[a-z]+'
+}
+function sample (i) {
+  if (family === 'prefix') return name(i) + (tail(i) ? '汉' : '')
+  return name(i) + (i % 2 ? '-23' : '23:ok')
+}
 function measure () {
   for (let i = 0; i < 4; i++) global.gc()
   return process.memoryUsage().heapUsed
 }
 function insert (i) {
-  const needle = name(i) + tail(i)
+  const needle = pattern(i)
   // The short key is a slice of a different, freshly flattened document.
   const doc = String.fromCharCode(65 + i).repeat(bytes) + needle + 'xxx'
   const key = doc.slice(bytes, bytes + needle.length)
@@ -29,7 +38,7 @@ for (let i = 0; i < count; i++) insert(i)
 const growth = measure() - baseline
 for (let i = 0; i < count; i++) {
   if (mode === 'regex') assert.ok(check_regex(i, sample(i)))
-  else if (mode === 'cache') assert.ok(check_cache(i, name(i) + tail(i), sample(i)))
-  else assert.equal(keep[i], name(i) + tail(i))
+  else if (mode === 'cache') assert.ok(check_cache(i, pattern(i), sample(i)))
+  else assert.equal(keep[i], pattern(i))
 }
-console.log(JSON.stringify({ mode, growth, documents: count * bytes }))
+console.log(JSON.stringify({ mode, family, growth, documents: count * bytes }))

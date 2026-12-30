@@ -83,6 +83,12 @@ python3 tools/check_iregexp_consumer.py --registry
 
 ## 原理与边界
 
-0.4.0 对 64 个 UTF-16 码元以内的字面量和一部分简单重复使用[专门的匹配逻辑](literal_tail.mbt)。其他模式由[解析器](parser.mbt)检查，再由 [Thompson NFA](nfa.mbt)维护当前可达状态，避免在多个备选分支间递归回溯。0.3.3 直接使用通用引擎。模式规模仍会影响耗时。单个范围量词的数值上限为 **1,000**，展开的自动机最多 **200,000 个状态**。例如 `a{1001}` 在解析时被拒绝，`(a{500}){500}` 能通过解析，但编译时超过状态预算。宿主仍需限制输入和运行资源。
+0.4.0 对长度不超过 64 个 UTF-16 码元的部分模式做专门处理。
+
+- [字面前缀](literal_tail.mbt)可带重复的点号或 Unicode 类别，例如 `pay-\p{L}+`。
+- [短 ASCII 序列](run_plan.mbt)可包含单个范围和次数限制。例如 `[a-z]{1,3}:[a-z]+` 的冒号能明确分隔两段。`(red|blue)-[0-9]+` 这样的起始备选词最多 8 个。共享前缀时逐个尝试，搜索每个起点的每次后缀尝试最多消耗 64 个码元。无上限重复只能放在末尾，整串校验会继续检查到文本末尾。
+- 碰到 `[a-z]{1,3}a` 这种边界重叠的模式，仍须保留不同的可行切分。未识别模式由[解析器](parser.mbt)检查，再用 [Thompson NFA](nfa.mbt)维护当前可达状态，避免递归回溯。公开的 `parse` 始终使用完整语法。
+
+0.3.3 直接使用通用引擎。模式规模仍会影响耗时。单个范围量词的数值上限为 **1,000**，展开的自动机最多 **200,000 个状态**。例如 `a{1001}` 在解析时被拒绝，`(a{500}){500}` 能通过解析，但编译时超过状态预算。宿主仍需限制输入和运行资源。
 
 进一步阅读 [RFC 9485 语法](https://www.rfc-editor.org/rfc/rfc9485.html#section-3)、[资源限制](https://www.rfc-editor.org/rfc/rfc9485.html#section-8)、[JSONPath 整串匹配](https://www.rfc-editor.org/rfc/rfc9535.html#section-2.4.6)和[子串搜索](https://www.rfc-editor.org/rfc/rfc9535.html#section-2.4.7)。Unicode 分类数据的版本与验证见[完整性记录](https://github.com/midasilagan45-cyber/moon_jsonpath/blob/main/docs/iregexp-unicode-integrity.md)和[许可证](../third_party/unicode/LICENSE.txt)。

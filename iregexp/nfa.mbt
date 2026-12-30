@@ -14,6 +14,7 @@ priv enum Transition {
 enum Regex {
   General(Automaton)
   Simple(LiteralTail)
+  Runs(RunPlan)
 }
 
 ///|
@@ -307,6 +308,9 @@ fn compile_for_use(pattern : String, retain~ : Bool) -> Regex raise RegexError {
   if literal_tail(pattern) is Some(plan) {
     return Simple(if retain { plan.retained() } else { plan })
   }
+  if run_plan(pattern) is Some(plan) {
+    return Runs(plan)
+  }
   General(compile_automaton(pattern))
 }
 
@@ -450,6 +454,7 @@ fn Automaton::step(
 pub fn Regex::full_match(self : Regex, input : String) -> Bool {
   match self {
     Simple(plan) => plan.full_match(input)
+    Runs(plan) => plan.matches(input, 0, full=true)
     General(nfa) => nfa.full_match(input)
   }
 }
@@ -477,6 +482,7 @@ fn Automaton::full_match(self : Automaton, input : String) -> Bool {
 pub fn Regex::search(self : Regex, input : String) -> Bool {
   match self {
     Simple(plan) => plan.search(input)
+    Runs(plan) => plan.search(input)
     General(nfa) => nfa.search(input)
   }
 }
