@@ -1,4 +1,5 @@
 import { samples, comparisons } from "./samples.mjs";
+import { makeRecipe, recipeProject } from "./recipes.mjs";
 
 const examples = {
   ...samples,
@@ -153,6 +154,72 @@ export function startPlayground({ document, location, navigator, Worker, ResizeO
   let output = "";
   let lastCounts = null;
   let resultVersion = 0;
+  let completed = null;
+  let recipeKind = "";
+  let previewId = 0;
+  const recipes = {
+    code: ["MoonBit 代码", "main.mbt", "按开头注释安装依赖并设置 moon.pkg。保存为 main.mbt，运行 moon run --target js ."],
+    cli: ["终端命令", "query.sh", "需 MoonBit SDK，首次运行需联网。粘贴到 Bash 可能留下命令历史，请先脱敏。"],
+    test: ["回归测试", "query_wbtest.mbt", "按开头注释配置依赖。保存为 query_wbtest.mbt，运行 moon test --target js。期望值取自本次运行，请先核对。"],
+  };
+
+  function renderRecipe(kind) {
+    if (!completed) return;
+    const { request, result } = completed;
+    const [name, file, help] = recipes[kind];
+    recipeKind = kind;
+    previewId++;
+    $("recipe-title").textContent = file + " · " + request.mode;
+    $("recipe-help").textContent = help;
+    $("recipe-status").textContent = "";
+    $("recipe-copy").textContent = "复制" + name;
+    $("recipe-source").value = makeRecipe(kind, request, result);
+    $("recipe-source").scrollTop = $("recipe-source").scrollLeft = 0;
+    for (const key of Object.keys(recipes)) $("pick-" + key).setAttribute("aria-pressed", String(key === kind));
+    if (!$("recipe").open) $("recipe").showModal();
+  }
+
+  function discardRecipe() {
+    previewId++;
+    $("recipe-source").value = "";
+    $("recipe-status").textContent = "";
+    if ($("recipe").open) $("recipe").close();
+  }
+
+  for (const key of Object.keys(recipes)) {
+    $("emit-" + key).addEventListener("click", () => renderRecipe(key));
+    $("pick-" + key).addEventListener("click", () => renderRecipe(key));
+  }
+  $("trace-export").addEventListener("click", () => renderRecipe("code"));
+  $("recipe-close").addEventListener("click", discardRecipe);
+  $("recipe").addEventListener("cancel", discardRecipe);
+  $("recipe-copy").addEventListener("click", async () => {
+    const id = previewId, field = $("recipe-source");
+    try {
+      await navigator.clipboard.writeText(field.value);
+      if (id === previewId) $("recipe-status").textContent = "已复制";
+    } catch {
+      if (id !== previewId) return;
+      field.focus();
+      field.select();
+      $("recipe-status").textContent = "已全选，请手动复制";
+    }
+  });
+  function downloadRecipe(name, blob) {
+    const link = document.createElement("a");
+    link.download = name;
+    link.href = URL.createObjectURL(blob);
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  }
+  $("recipe-download").addEventListener("click", () => {
+    const text = $("recipe-source").value;
+    downloadRecipe(recipes[recipeKind][1], new Blob([text + (text.endsWith("\n") ? "" : "\n")],
+      { type: "text/plain;charset=utf-8" }));
+  });
+  $("recipe-project").addEventListener("click", () => {
+    if (completed) downloadRecipe("jsonpath-check.zip", recipeProject(completed.request, completed.result));
+  });
 
   const offlineHelp = location?.protocol === "file:"
     ? "请完整解压并用支持本地 Worker 的浏览器打开，或改用在线版。" : "";
@@ -179,6 +246,10 @@ export function startPlayground({ document, location, navigator, Worker, ResizeO
 
   function clearResult() {
     resultVersion++;
+    completed = null;
+    discardRecipe();
+    for (const key of Object.keys(recipes)) $("emit-" + key).disabled = true;
+    $("recipe-hint").textContent = "成功执行后即可生成";
     traceHit = null;
     $("trace").hidden = true;
     $("trace-name").textContent = "";
@@ -536,10 +607,13 @@ export function startPlayground({ document, location, navigator, Worker, ResizeO
 
   function finish(ticket, result, elapsed, review) {
     if (active?.ticket !== ticket) return;
-    const { before, replay } = active;
+    const { before, replay, request } = active;
     stop();
     draw(result, before);
     if (result.ok) {
+      completed = { request, result };
+      for (const key of Object.keys(recipes)) $("emit-" + key).disabled = false;
+      $("recipe-hint").textContent = "使用本次查询 · 仅在本地生成";
       // Tie the explanation to this successful replay. A failed or
       // cancelled Worker must never restore a stale sample conclusion.
       if (replay) {
@@ -644,7 +718,7 @@ export function startPlayground({ document, location, navigator, Worker, ResizeO
     }
     const ticket = ++serial;
     const fail = (kind, message) => finish(ticket, { ok: false, error: { kind, message } }, 0);
-    active = { worker, ticket, before, replay, phase: "loading",
+    active = { worker, ticket, before, replay, request, phase: "loading",
       timer: setTimeout(() => fail("engine_load_timeout", "引擎资源加载超时。" + (offlineHelp || "请检查网络并重试。")), 20000) };
     $("run").disabled = true;
     $("metrics").textContent = "加载中";
@@ -740,7 +814,7 @@ export function startPlayground({ document, location, navigator, Worker, ResizeO
     }
   });
   document.addEventListener("keydown", e => {
-    if (!e.isComposing && (e.ctrlKey || e.metaKey) && e.key === "Enter") {
+    if (!$("recipe").open && !e.isComposing && (e.ctrlKey || e.metaKey) && e.key === "Enter") {
       e.preventDefault();
       run();
     }
@@ -759,6 +833,12 @@ export function startPlayground({ document, location, navigator, Worker, ResizeO
     $("study").scrollIntoView({ block: "start" });
   }
   $("go-study").addEventListener("click", showStudy);
+  $("payment-study").addEventListener("click", () => {
+    $("study-mode").value = "direct";
+    updateStudy("payments");
+    showStudy();
+  });
+  $("payment-study").disabled = false;
   // Until the preset and event handlers exist, an early edit would be lost.
   // The editor is usable immediately, including while its Worker is loading.
   for (const id of ["scenarios", "workspace", "study"]) $(id).inert = false;

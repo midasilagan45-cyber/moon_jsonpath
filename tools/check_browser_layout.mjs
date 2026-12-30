@@ -107,6 +107,17 @@ try {
   await ready();
   const input = page.locator("#document");
   const original = await input.inputValue();
+  for (const width of [320, 390, 1366]) {
+    await size(width);
+    await page.locator("#trace-export").click();
+    for (const [kind, marker] of [["code", "fn main"], ["cli", "moonx "], ["test", "assert_eq"]]) {
+      await page.locator("#pick-" + kind).click();
+      assert.ok((await page.locator("#recipe-source").inputValue()).includes(marker));
+      assert.ok(await page.locator("#recipe").evaluate(el => el.open && el.scrollWidth <= el.clientWidth + 1));
+    }
+    await page.keyboard.press("Escape");
+    await page.locator("#recipe").waitFor({ state: "hidden" });
+  }
   for (const width of [320, 360, 390, 541, 760, 761, 851, 1024, 1280, 1366, 1920]) {
     await size(width);
     for (const keyboard of [false, true]) {
@@ -114,6 +125,8 @@ try {
       assert.equal(await link.textContent(), "repay-api");
       if (keyboard) {
         await page.locator("#trace-open").focus();
+        await page.keyboard.press("Tab");
+        assert.ok(await page.locator("#trace-export").evaluate(el => document.activeElement === el));
         await page.keyboard.press("Tab");
         assert.ok(await link.evaluate(el => document.activeElement === el));
         await page.keyboard.press("Enter");

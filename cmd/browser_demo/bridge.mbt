@@ -149,7 +149,11 @@ fn run_query(
   if mode == "check" {
     return success(mode, Json::boolean(true), 1, as_text)
   }
-  let root = @json.parse(document) catch {
+  let root = @json.parse(
+    document,
+    reject_duplicate_keys=true,
+    preserve_number_repr=true,
+  ) catch {
     e => return failure("json", Show::to_string(e))
   }
   guard document_shape(root) is Some((nodes, width)) else {

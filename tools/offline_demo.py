@@ -92,6 +92,8 @@ def render(root, regex, *, offline):
     else:
         script = replace_one(script, 'import { samples, comparisons } from "./samples.mjs";',
                              source(root, "samples.mjs"))
+        script = replace_one(script, 'import { makeRecipe, recipeProject } from "./recipes.mjs";',
+                             source(root, "recipes.mjs"))
     worker = execution_module(root, regex)
     if any(re.search(r"^\s*import\b", part, re.M) for part in (script, worker)):
         raise ValueError("Unexpected import in bundled page")

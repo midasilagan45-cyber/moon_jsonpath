@@ -1,5 +1,9 @@
 # 维护与复现
 
+## 2026-12-30 · 从网页生成代码、命令和回归测试
+
+[支付排障](https://midasilagan45-cyber.github.io/moon_jsonpath/#example=payments)的「生成代码与测试」可一次下载完整项目。在线和离线共用生成器，依赖已发布的 0.4.0，无需更新库。[复现步骤](docs/browser-playground.md#把查询带回项目)与[同场景三种写法](docs/developer-workflow.md)分别覆盖导出和筛选函数。付款样本的加速比仍引用原始 Git 版本，勿外推为发行包或开发工时提升。
+
 ## 2026-12-30 · Mooncakes 0.4.0 已发布
 
 [发行源码 1a4e577](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/1a4e5777746185fb57a63d5da0991b11a1f2c6aa) 与[公开下载](docs/registry-release.md)的 136 个文件一致。使用 `moon add midasilagan45-cyber/jsonpath@0.4.0` 安装。下方旧记录中的版本状态按各自日期保留。复跑 CTS 时指定 0.4.0 下载包，离线 `--replay` 仍指向 0.3.3 历史对照。

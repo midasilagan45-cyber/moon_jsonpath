@@ -7,7 +7,28 @@
 [![Mooncakes 0.4.0](https://img.shields.io/badge/Mooncakes-0.4.0-blue)](https://mooncakes.io/docs/midasilagan45-cyber/jsonpath@0.4.0)
 [![MoonBit CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/workflows/ci.yml/badge.svg)](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/workflows/ci.yml)
 
-**给写 MoonBit 工具、查日志和检查配置的开发者。** 用 JSONPath 替代手写的逐层遍历，筛出错误并返回原始位置。只处理字符串时，可以单独导入 I-Regexp 校验中文服务名。两个包均为纯 MoonBit 实现，零第三方包依赖，支持 JS、Wasm、Wasm-GC 和 Native。
+**用一条 JSONPath 从日志中找到错误，点回原文，再把这条规则带进 MoonBit 项目。** 支持 JSON、JSON Lines 和可单独导入的 I-Regexp，纯 MoonBit 实现。
+
+**[在线试用，生成代码与测试 →](https://midasilagan45-cyber.github.io/moon_jsonpath/#example=payments)**　·　[下载离线演示](https://midasilagan45-cyber.github.io/moon_jsonpath/moon-jsonpath-offline.zip)　·　[安装 0.4.0](https://mooncakes.io/docs/midasilagan45-cyber/jsonpath@0.4.0)　·　[验收清单](SUBMISSION_CHECKLIST.md)
+
+### 为什么选 moon_jsonpath？
+
+| 开发任务 | moon_jsonpath 0.4.0 | moonbitstack/moonjson 0.8.0 |
+|---|---|---|
+| [通过同一版 JSONPath 标准用例](docs/registry-release.md) | **753 / 753** | 745 / 753 |
+| [引入第三方包](docs/developer-workflow.md#选用更直接的接口) | **0 个** | 3 个 |
+| [判断有无结果、取首值、只取路径](docs/developer-workflow.md#选用更直接的接口) | **直接调用** `exists`、`query_first`、`query_paths` | 查询后判空、取首项或提取路径 |
+| [普通支付筛选函数](docs/developer-workflow.md) | 4 行 | 4 行 |
+
+以上标准用例在 JS、Wasm、Wasm-GC 和 Native **每端分别核对**。八处差异集中在正则字面量和特定查询的空格规则。[查看差异](docs/release-comparison.md#八个差异) · [两库都能返回值与路径](docs/release-comparison.md)
+
+**支付样本直接查值，MoonJSON 耗时为本库的 1.78–2.33 倍。** [两轮四端原始记录](docs/prepare-once.md)比较 Git `af22e95` 与 MoonJSON 0.8.0，输入为已解析的三笔模拟请求，不含文件读取和 JSON 解析。此处只比较 JSONPath，MoonJSON 另有多种格式和编辑工具。
+
+### 试一次，带走一个可运行项目
+
+1. [打开支付排障](https://midasilagan45-cyber.github.io/moon_jsonpath/#example=payments)。切换 `search` 和 `match`，确认为什么 `repay-api` 应排除。两种匹配规则都由本库运行。
+2. 选 **MoonBit 代码**、**终端命令** 或 **回归测试**。可复制当前内容，或点 **下载项目 ZIP**，同时拿到三个文件和依赖配置。
+3. 解压后在目录运行 `moon run --target js .` 和 `moon test --target js`。需要 MoonBit SDK、Node.js 和首次安装依赖的网络。样本在浏览器本地处理，分享文件前请脱敏。[使用说明](docs/browser-playground.md#把查询带回项目)
 
 [![在浏览器里回查支付误报。三笔模拟请求中，第二行的 repay-api 仅被子串搜索命中](docs/browser-preview.png)](https://midasilagan45-cyber.github.io/moon_jsonpath/#example=payments)
 

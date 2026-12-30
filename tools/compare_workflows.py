@@ -8,7 +8,7 @@ import re
 import subprocess
 import sys
 
-from bench_support import OWN, PEER, ROOT, archives, build, dependency, fresh, install
+from bench_support import LOCK, OWN, PEER, ROOT, archives, build, dependency, fresh, install
 from check_examples import PAYMENTS
 from json_value_equal import json_value_equal, read_json
 from query_cli_smoke import Suite, TARGETS, check
@@ -169,6 +169,9 @@ def main():
 
 
 if __name__ == "__main__":
+    # Only this standalone comparison tracks the 0.4.0 examples. Older
+    # benchmark replays retain the original 0.3.3 lock.
+    LOCK[OWN] = ("0.4.0", "be3bead56c024c93f063c135a2ae5fd5aeac9124ae82da6eacc6231f0a704776")
     try:
         main()
     except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as error:

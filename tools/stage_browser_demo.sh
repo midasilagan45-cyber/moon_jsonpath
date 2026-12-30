@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 output="$1"
 core_dir="${MOONBIT_CORE_DIR:-${MOON_HOME:-$HOME/.moon}/lib/core}"
 pages=(
-  web/index.html web/style.css web/app.mjs web/worker.mjs web/evaluate.mjs web/samples.mjs web/engine.mjs
+  web/index.html web/style.css web/app.mjs web/recipes.mjs web/worker.mjs web/evaluate.mjs web/samples.mjs web/engine.mjs
   web/iregexp.html web/iregexp.css web/iregexp.mjs web/iregexp-worker.mjs web/iregexp-engine.mjs
 )
 for p in "${pages[@]}" LICENSE NOTICE third_party/unicode/LICENSE.txt third_party/jsonpath-cts/LICENSE third_party/jsonpath-cts/NOTICE "$core_dir/LICENSE" "$core_dir/NOTICE"; do
