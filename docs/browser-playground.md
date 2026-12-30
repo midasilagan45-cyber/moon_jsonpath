@@ -4,6 +4,28 @@
 
 浏览器在独立 Web Worker 中执行由 MoonBit 编译的 JS 引擎。编辑的文档和查询保留在本页，不经服务器执行。切换示例、重置或重新载入页面会丢弃当前编辑。请用合成数据演示。
 
+## 把查询带回项目
+
+打开[支付排障](https://midasilagan45-cyber.github.io/moon_jsonpath/#example=payments)，确认第 2 行的 `repay-api` 应排除，点 **生成代码与测试**。改用自己的脱敏数据时，请先执行查询。改动输入、切换模式或运行失败后，旧结果不能再导出。
+
+| 选择 | 生成文件 | 用途 |
+|---|---|---|
+| MoonBit 代码 | `main.mbt` | 复用当前查询和输入，JSONL 模式只解析一次查询表达式 |
+| 终端命令 | `query.sh` | 在 Bash 里用 `moonx` 执行同一条规则，数据通过标准输入传入 |
+| 回归测试 | `query_wbtest.mbt` | 独立重跑导出时的规则，对比当时的输出。先人工核对预期，测试不会追踪后来单独改写的 `main.mbt` |
+
+**下载项目 ZIP** 会同时生成这三份文件、`moon.mod`、`moon.pkg` 和使用说明。解压后进入目录，装有 MoonBit SDK 和 Node.js 即可运行。首次获取 0.4.0 需要联网。
+
+```sh
+moon run --target js .
+moon test --target js
+bash query.sh
+```
+
+网页与生成的程序均拒绝同一对象内的重复键，并保留数字的原始写法。导出在浏览器本地完成。除语法检查外，文件包含当前输入，测试还包含预期结果，分享前请脱敏。命令使用 Bash 语法，在 Windows 可用 WSL 或 Git Bash。`check` 只验证查询，程序和命令输出 `{"valid":true}`。单份 JSON 的 `first` 未命中时，命令输出 `{"found":false}`，示例程序与页面还包含 `"value":null`。判断是否命中应看 `found`。`matches` 仅用于逐行 JSON。
+
+开发者可在 Linux 的仓库根目录运行 `bash tools/build_browser_demo.sh`，再运行 `python3 tools/check_browser_recipes.py`。第二步需要在 Moon 的默认缓存中已有 0.4.0 发行包，并可使用 `moonx`。脚本只运行内置合成样本，在临时目录解压、运行项目并核对输出，还会故意改错一个预期值来检验断言。
+
 ## 无需安装的离线演示
 
 [下载离线 ZIP](https://midasilagan45-cyber.github.io/moon_jsonpath/moon-jsonpath-offline.zip)，先完整解压，再用现代浏览器打开 `index.html` 或 `iregexp.html`。两页带有各自的 MoonBit 引擎，断开网络也能修改规则、查询数据、切换示例和回查路径。页内标明的 GitHub 文档、源码等外部链接需要联网。

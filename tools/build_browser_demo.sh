@@ -10,6 +10,7 @@ cp _build/iregexp-web/js/release/build/cmd/iregexp_demo/iregexp_demo.js web/ireg
 python3 tools/browser_examples.py
 node tools/test_browser_demo.mjs
 node tools/test_browser_examples.mjs
+node tools/test_browser_recipes.mjs
 node tools/test_browser_launch.mjs
 node tools/test_browser_worker_lifecycle.mjs
 node --check web/app.mjs

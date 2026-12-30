@@ -19,7 +19,7 @@ class OfflineDemoTest(unittest.TestCase):
         self.root = Path(temp.name)
         web = Path(__file__).resolve().parents[1] / "web"
         for name in ("index.html", "iregexp.html", "style.css", "iregexp.css", "app.mjs",
-                     "evaluate.mjs", "worker.mjs", "iregexp-worker.mjs", "iregexp.mjs"):
+                     "evaluate.mjs", "recipes.mjs", "worker.mjs", "iregexp-worker.mjs", "iregexp.mjs"):
             (self.root / name).write_bytes((web / name).read_bytes())
         # Small test modules only. Staging tests the real compiled engines in Node.
         for prefix, name in (("", "run_jsonpath_text"), ("iregexp-", "run_iregexp")):

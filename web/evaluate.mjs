@@ -23,6 +23,10 @@ export function evaluate({ document, query, mode, format = "json" }) {
   if (document.length > 65536 || query.length > 1024) {
     return failure("demo_limit", "超过演示输入限制");
   }
+  // UTF-8 exports cannot preserve unpaired UTF-16 code units.
+  const unpaired = /[\uD800-\uDFFF]/u;
+  if (unpaired.test(query)) return failure("query", "查询含有不完整的 Unicode 字符");
+  if (mode !== "check" && unpaired.test(document)) return failure("json", "输入含有不完整的 Unicode 字符");
   if (mode === "matches" && format !== "jsonl") return failure("mode", "逐条输出只适用于 JSONL");
   if (format === "json" || mode === "check") {
     return single(document.replace(/^\uFEFF/, ""), query, mode);
