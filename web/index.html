@@ -119,6 +119,7 @@
             <select id="mode">
               <option value="nodes">节点 · Nodes</option>
               <option value="values">值 · Values</option>
+              <option value="matches" id="matches" hidden disabled>逐条 · Matches</option>
               <option value="paths">路径 · Paths</option>
               <option value="first">首值 · First</option>
               <option value="exists">存在 · Exists</option>
@@ -136,6 +137,7 @@
             <button type="button" id="alternate" aria-pressed="false"></button>
           </div>
           <span id="tip"></span>
+          <button type="button" id="match-toggle" class="link" hidden></button>
           <button type="button" id="back" class="link" hidden>← 返回上次查询</button>
           <button type="button" id="load" class="link">重置示例</button>
         </div>
@@ -160,7 +162,7 @@
               <button type="button" class="secondary" id="copy" disabled>复制</button>
             </div>
             <form id="lookup" hidden>
-              <label>第 <input id="raw-line" type="number" min="1" required value="1" aria-label="原文行号"> 行</label>
+              <label>第 <input id="raw-line" type="number" min="1" required value="1" aria-label="原文行号"> <span id="raw-unit">行</span></label>
               <button class="link" id="raw-open" type="submit">定位原文</button>
             </form>
             <div class="result-body" role="region" aria-label="查询明细，可上下滚动" tabindex="0">

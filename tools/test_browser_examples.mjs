@@ -54,6 +54,19 @@ function rows(mode, count, first, second) {
 rows("nodes", 1, [{ path: "$['x']", value: null }], []);
 rows("paths", 1, ["$['x']"], []);
 rows("values", 1, [null], []);
+rows("matches", 1, ["null"], []);
+const hits = { ...batch, query: "$[*]", mode: "matches" };
+reject({ ...locations, mode: "matches" }, "mode");
+reject({ ...hits, document: "[1]\n\n[2]" }, "json", 2);
+reject({ ...hits, document: "[1]\n{" }, "json", 2);
+reject({ ...hits, query: "$[" }, "query");
+match({ ...hits, document: "" }, 0, []);
+const wide = JSON.stringify(["x".repeat(1021)]) + "\n";
+const repeated = { ...hits, query: "$[" + Array(64).fill("0").join(",") + "]" };
+// Each encoded output value occupies 1024 UTF-16 units including the LF.
+match({ ...repeated, document: wide.repeat(4) }, 256,
+  Array.from({ length: 4 }, (_, i) => ({ line: i + 1, result: Array(64).fill('"' + "x".repeat(1021) + '"') })));
+reject({ ...repeated, document: wide.repeat(5) }, "demo_limit", 5);
 rows("first", 1, { found: true, value: null }, { found: false });
 rows("exists", 1, true, false);
 match({ ...batch, document: "bad", mode: "check" }, 1, true);

@@ -7,7 +7,8 @@ const failure = (kind, message, line) => ({
 
 function single(document, query, mode) {
   const response = JSON.parse(run_jsonpath_text(document, query, mode));
-  if (!response.ok) return response;
+  // "matches" gives us individual JSON fragments. Do not parse them again.
+  if (!response.ok || mode === "matches") return response;
   const encoded = response.result;
   response.result = JSON.parse(encoded);
   // If the parsed result cannot be reserialized verbatim, show the original
@@ -22,6 +23,7 @@ export function evaluate({ document, query, mode, format = "json" }) {
   if (document.length > 65536 || query.length > 1024) {
     return failure("demo_limit", "超过演示输入限制");
   }
+  if (mode === "matches" && format !== "jsonl") return failure("mode", "逐条输出只适用于 JSONL");
   if (format === "json" || mode === "check") {
     return single(document.replace(/^\uFEFF/, ""), query, mode);
   }
@@ -45,10 +47,14 @@ export function evaluate({ document, query, mode, format = "json" }) {
     if (!item.ok) return { ok: false, error: { ...item.error, line } };
     const result = mode === "first" && !item.result.found ? { found: false } : item.result;
     const row = { line, result };
-    if (item.exact !== undefined) preserve = true;
-    const textRow = '{"line":' + line + ',"result":' + (item.exact ?? JSON.stringify(result)) + '}\n';
-    encoded.push(textRow);
-    size += textRow.length;
+    if (mode === "matches") {
+      for (const value of result) size += value.length + 1;
+    } else {
+      if (item.exact !== undefined) preserve = true;
+      const textRow = '{"line":' + line + ',"result":' + (item.exact ?? JSON.stringify(result)) + '}\n';
+      encoded.push(textRow);
+      size += textRow.length;
+    }
     if (size > 262144) return failure("demo_limit", "预览结果过大，请减少输入行数或缩小查询范围", line);
     count += item.count;
     rows.push(row);

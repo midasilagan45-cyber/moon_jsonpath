@@ -55,6 +55,7 @@ jobs:
         if: matrix.target == 'js'
         run: |
           bash tools/build_browser_demo.sh
+          node tools/test_browser_launch.mjs --check-cli
           bash tools/stage_browser_demo.sh "$RUNNER_TEMP/playground"
       - name: Ensure tracked files remain unchanged
         run: git diff --exit-code

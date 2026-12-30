@@ -87,6 +87,8 @@ python3 tools/demo_openapi.py --download
 
 ### 直接提取每条支付错误
 
+[免安装，直接看三条错误](https://midasilagan45-cyber.github.io/moon_jsonpath/#example=payments&view=matches)。第 2、3 条都来自第 3 笔请求。点「定位原文」可以复查，点「复制」只取 JSONL，每条错误一行。想知道哪些请求没有命中这条规则，点「按请求分组」。
+
 在 Git 源码目录用 Bash 执行。`matches` 是当前源码新增的 JSONL 输出方式，Mooncakes 0.3.3 使用 `--mode values` 查看逐行结果。
 
 ```sh
