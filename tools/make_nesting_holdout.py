@@ -211,10 +211,10 @@ fn nesting_graph_signature(re : Automaton) -> String {
         lines += ["///|",f'test "fresh nesting AST and graph {idx:03d}" {{',
                   f"  assert_eq(parse({q(pattern)}),{ast_text(ast)})",
                   f"  let re = compile({q(pattern)})",
-                  # Inspect the compiled NFA when present. For the literal
-                  # shortcut check the original graph independently, while
-                  # matching the public compiled regex against the oracle below.
-                  f"  let nfa = match re {{ General(x) => x; Simple(_) => compile_automaton({q(pattern)}) }}",
+                  # Inspect the exact compiled NFA when present. For every
+                  # specialized plan, compile the reference graph separately.
+                  # The full/search assertions still exercise the public plan.
+                  f"  let nfa = match re {{ General(x) => x; _ => compile_automaton({q(pattern)}) }}",
                   f"  assert_eq(nesting_graph_signature(nfa),{q(expected_graph)})"]
         for w,f,s in checks:
             lines.append(f"  assert_eq(re.full_match({q(w)}), {str(f).lower()})")

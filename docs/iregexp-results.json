@@ -55,7 +55,7 @@
     "U+10400-one",
     "U+10400-suffix"
   ],
-  "library": "sha256:68d72743d87ccce37be21fab5d4e03925091a9eb27410591e95aceed954853b5",
+  "library": "sha256:745c37ab2d356ea5e86fcd7053b4b09a8a894458725de9825e2776dc08220519",
   "sdk": "moon 0.1.20261218 (6ec65ea 2026-12-18)",
   "node": "v26.12.1",
   "results": {

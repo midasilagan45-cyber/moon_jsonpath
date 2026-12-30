@@ -11,7 +11,7 @@
 | 项目完成度 | [项目书逐项对照](contest_rules.md) · [商品、支付、配置三个场景](docs/worked-examples.md) · [命令行手册](docs/query-cli.md) |
 | 代码质量 | [公开接口](pkg.generated.mbti) · [逐次提交 CI](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/workflows/ci.yml) · [完整验收](docs/acceptance-runner.md) · [独立标准语料对照](docs/release-comparison.md) |
 | 开源合规性 | [提交历史](https://github.com/midasilagan45-cyber/moon_jsonpath/commits/main/) · [Apache-2.0](LICENSE) · [项目声明](NOTICE) · [测试集及 Unicode 许可](third_party/) |
-| MoonBit 生态相关性 | [Mooncakes 匿名安装](docs/registry-release.md) · [单独导入 I-Regexp](iregexp/README.md) · [四端字符串实测](docs/iregexp-comparison.md) · [外部项目接入](docs/consumer-parser.md) |
+| MoonBit 生态相关性 | [Mooncakes 匿名安装](docs/registry-release.md) · [单独导入 I-Regexp](iregexp/README.md) · [八组独立正则四端实测](docs/iregexp-runs.md) · [外部项目接入](docs/consumer-parser.md) |
 
 **正则子库独立性可直接验证。** 在仓库根目录运行 `python3 tools/check_iregexp_consumer.py --target js`，应用只导入 `/iregexp`。应看到 `iregexp.core`、外部测试 4/4 和四个服务名的匹配结果。去掉 `--target js` 可复核四端。[使用本地 ZIP](docs/distribution.md) 可验证 0.4.0 包内的独立程序。只有当注册表提供 0.4.0 时，才加 `--registry` 验证公开安装。需要 Python 3.10+、MoonBit SDK 及对应后端环境。
 
@@ -51,7 +51,7 @@
 | 8. Mooncakes | [公开 0.3.3](https://mooncakes.io/docs/midasilagan45-cyber/jsonpath@0.3.3)、[匿名安装及 SHA-256](docs/registry-release.md) · [0.4.0 压缩包实测和复现命令](docs/distribution.md) |
 | 9. 开源许可与来源 | [Apache-2.0](LICENSE)、[NOTICE](NOTICE)、[第三方许可目录](third_party/) |
 
-当前 Git 版本的[各端验收下限](docs/acceptance-runner.md#每个目标独立门槛--per-target-floors)包括常规 314 项和完整 4,741 项。Linux 具备 `/dev/full` 时，四端 JSON Lines 和输出检查分别要求合计 194 项、69 项，且每端单独计数。`python3 tools/check_examples.py` 另行核对 58 个示例。
+当前 Git 版本的[各端验收下限](docs/acceptance-runner.md#每个目标独立门槛--per-target-floors)包括常规 322 项和完整 4,749 项。Linux 具备 `/dev/full` 时，四端 JSON Lines 和输出检查分别要求合计 194 项、69 项，且每端单独计数。`python3 tools/check_examples.py` 另行核对 58 个示例。
 
 ### Mooncakes 0.3.3 的历史验收记录
 

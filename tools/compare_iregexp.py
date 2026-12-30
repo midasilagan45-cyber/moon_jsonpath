@@ -14,7 +14,7 @@ from bench_support import LOCK, OWN, PEER, ROOT, archives, build, fresh
 from json_value_equal import read_json
 
 REFERENCE = ROOT / "docs/iregexp-results.json"
-REFERENCE_SHA256 = "5a1fa65ee59a7d29ef022dd59d031dcaff71bde8ed5246445fa9e8daa6e8aa85"
+REFERENCE_SHA256 = "e9b28490321717efef482aaedf1cf7ef6b998bd6e14ee89ab3ac9ddd53916ec5"
 ADAPTER_HASHES = [
     "35122f6eb8abc8b01beb8fe3d8bbbb07f6baae84bd92988ef932c6c5ab0175f5",
     "d50cf3e5a3dbffab95f9dc0b809c613ac0032e7151f66d3ff9aa9c5399b8651f",

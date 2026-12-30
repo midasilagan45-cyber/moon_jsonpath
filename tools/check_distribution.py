@@ -17,15 +17,15 @@ from query_cli_smoke import TARGETS
 
 # Keep the installation guide separate from archived 0.3.3 benchmarks.
 VERSION = "0.4.0"
-CHECKSUM = "3d52c51beb38ab0bf7b67fc101b7b87ef43033aab7bfc7953af4f1318b0c2e29"
-CONTENT_SHA256 = "d7c660a4b60f443684c53d087b8b709e409cddd3fa11f14d7ed0606aa082821a"
+CHECKSUM = "be3bead56c024c93f063c135a2ae5fd5aeac9124ae82da6eacc6231f0a704776"
+CONTENT_SHA256 = "238e56b34bceff4b94375cd47d0f8dd7d2c9189055780d14bea3128c71f18217"
 DISTRIBUTION = f"{OWN}@{VERSION}"
 
 # Development tools and historical evidence stay in Git. The independently
 # computed list below deliberately does not read the .moonignore patterns.
 REQUIRED = {
     "moon.mod", "moon.pkg", "pkg.generated.mbti", "iregexp/moon.pkg",
-    "iregexp/README.md", "iregexp/pkg.generated.mbti", "internal/decimal/moon.pkg",
+    "iregexp/README.md", "iregexp/pkg.generated.mbti", "iregexp/run_plan.mbt", "internal/decimal/moon.pkg",
     "internal/decimal/normalize.mbt", "cmd/query/moon.pkg", "cmd/query/jsonl.mbt",
     "cmd/main/main.mbt", "examples/iregexp/main.mbt", "examples/payment-traces.jsonl",
     "examples/catalog.json", "examples/environments.json", "LICENSE", "NOTICE",

@@ -37,7 +37,7 @@
 
 - 11 条差异集中在 `🌐.+` 的 11 个预期命中，其余 9 个预期未命中两库均正确。这一整组不参与跨库速度比较。不能将这个分数外推到其他正则或所有 Unicode 文本。
 - 发现差异后，另取 `a`、`吉`、`𠮷`、`🌐`、`𐐀` 五个字符。每个字符用 6 条文本分别检查字面量整串、字面量子串、点号和字面量加 `.+`，合计 120 项定位实验。两库对点号整串均给出预期结果。其余对照中，三个补充平面字面量各有 6 个不同结果。定位实验不计入上表，不属于独立抽样。
-- 本库的注册表版和所测 [Git 源码](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/a6de5ec6d47d266db5845b2c73ff5e824b33a947)分别测试逐次传入模式、编译后复用，两种方式都符合全部预期。公开发行版结果使用真正的 0.3.3 包。
+- 本库的注册表版和[含短模式优化的 Git 版](../iregexp/run_plan.mbt)分别测试逐次传入模式、编译后复用，两种方式都符合全部预期。公开发行版结果使用真正的 0.3.3 包。
 
 ## 怎么核对
 
@@ -48,16 +48,18 @@ python3 tools/compare_iregexp.py --replay --details
 python3 tools/compare_iregexp.py --target all --out ../regexp-results
 ```
 
-[逐项原始记录](iregexp-results.json)以字符串保留每次调用的真假结果，`1` 代表命中。`order` 给出组别顺序，每组字符顺序与[输入构造函数](../tools/bench_iregexp.py)及[补充实验](../tools/compare_iregexp.py)一致。`--details` 列出不一致的模式、文本、预期和实际值。Windows 管道若无法显示补充平面字符，会保留反斜杠转义。完整克隆可再加 `--check-source a6de5ec` 检查 Git 源码指纹。记录同时包含测试程序、输入、库源码和安装包指纹。
+[逐项原始记录](iregexp-results.json)以字符串保留每次调用的真假结果，`1` 代表命中。`order` 给出组别顺序，每组字符顺序与[输入构造函数](../tools/bench_iregexp.py)及[补充实验](../tools/compare_iregexp.py)一致。`--details` 列出不一致的模式、文本、预期和实际值。Windows 管道若无法显示补充平面字符，会保留反斜杠转义。对应本次记录的源码可再加 `--check-source HEAD` 检查 Git 源码指纹。记录同时包含测试程序、输入、库源码和安装包指纹。
 
-- 2026-12-29 使用 `moon 0.1.20261218` 和 Node.js 26.12.1，构建三个独立调用项目，使用 [jsonpath/iregexp 0.3.3](https://mooncakes.io/docs/midasilagan45-cyber/jsonpath@0.3.3/iregexp)、Git 的同一子包、[MoonJSON/path 0.8.0](https://mooncakes.io/docs/moonbitstack/moonjson@0.8.0/path)。本库调用 `full_match` 与 `search`，对方调用 `matches` 与 `finds`。
+- 2026-12-29 至 30 日使用 `moon 0.1.20261218` 和 Node.js 26.12.1，构建三个独立调用项目，使用 [jsonpath/iregexp 0.3.3](https://mooncakes.io/docs/midasilagan45-cyber/jsonpath@0.3.3/iregexp)、Git 的同一子包、[MoonJSON/path 0.8.0](https://mooncakes.io/docs/moonbitstack/moonjson@0.8.0/path)。本库调用 `full_match` 与 `search`，对方调用 `matches` 与 `finds`。
 - [依赖锁](../tools/bench_support.py)核对版本和 ZIP 的 SHA-256。若包和注册表索引已缓存，可加 `--offline`。重新实测 Git 版本会用当前提交，工作区内改动过的库或基准文件需要先处理。
 - 传给 MoonBit 的数据只含模式、调用方式和文本。独立预期由 Python 的直接相等、包含、字符分类和针对固定模式的判定生成。点号显式排除 CR 和 LF。它们只覆盖这批输入，不能当作通用的 I-Regexp 参考实现。
 
 
 ## 哪些规则还值得优化
 
-在上面的五组额外输入中，整组排除结果不一致的 `🌐.+`，余下四组和 MoonJSON 0.8.0 做逐次传入模式的计时。使用 [Git a6de5ec](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/a6de5ec6d47d266db5845b2c73ff5e824b33a947) 的子包，源码指纹与正确性报告相同。每格为两轮的配对中位数，计算方式是 MoonJSON 用时除以本库用时。大于 1 表示本库更快。
+**以下是优化前的记录。** [当前 Git 版的同输入复测](iregexp-runs.md)包含分支和限定长度两组，也列出了不能走短模式扫描的例子。
+
+在上面的五组额外输入中，整组排除结果不一致的 `🌐.+`，余下四组和 MoonJSON 0.8.0 做逐次传入模式的计时。使用 [Git a6de5ec](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/a6de5ec6d47d266db5845b2c73ff5e824b33a947) 的子包，其[当时的正确性报告](https://github.com/midasilagan45-cyber/moon_jsonpath/blob/1654612685f769f1b4cd184a9a448ddc779f014f/docs/iregexp-results.json)与本轮各项判断一致，库源码指纹不同。每格为两轮的配对中位数，计算方式是 MoonJSON 用时除以本库用时。大于 1 表示本库更快。
 
 | 任务 | JS | Wasm | Wasm-GC | Native | 本库用时更短 |
 |---|---:|---:|---:|---:|---:|
