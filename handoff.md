@@ -1,5 +1,11 @@
 # 维护与复现
 
+## 2026-12-30 · 复核交付版
+
+[支付逐条输出](https://midasilagan45-cyber.github.io/moon_jsonpath/#example=payments&view=matches)与[独立正则](https://midasilagan45-cyber.github.io/moon_jsonpath/iregexp.html#example=unicode)使用 [14ad0da](https://github.com/midasilagan45-cyber/moon_jsonpath/commit/14ad0da0da969133356e94676827dd10bf9cbc43) 的代码。[四端完整验收](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52674604693)各 4,749 项通过。[部署记录](https://github.com/midasilagan45-cyber/moon_jsonpath/actions/runs/52674602518)对应的 12 个文件逐字节复核一致。下载包完整解压后可直接打开 `index.html`。离线包共 206,411 字节，SHA-256 为 `0eacd0d3c66498364cee5691bd231705ccca8c0bac83467104e65926af3ac6a9`。
+
+只需 Python 3.10+ 即可执行 `python3 tools/compare_iregexp.py --extended --replay`。对照中的 `E` 表示接口返回错误。原始九组和[速度记录](docs/iregexp-runs.md)保留原口径。Git 版、[公开安装记录](docs/registry-release.md)与 [0.4.0 候选包](docs/distribution.md)分别核对。
+
 ## 2026-12-30 · 逐条输出与命中序号
 
 构建网页后运行 `node tools/test_browser_launch.mjs --check-cli` 和[浏览器回归](docs/browser-playground.md#可选的浏览器回归)。不要把命中序号当成输入行号。支付示例中第 2、3 条错误同属第 3 笔请求。确认纯文本模式也能据序号定位，空结果不占行，数组不拆开，大整数不经过 JavaScript 数值转换。改动浏览器桥接层后同时重建站点和离线包。

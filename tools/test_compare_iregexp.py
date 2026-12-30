@@ -37,6 +37,47 @@ class UnicodeResults(unittest.TestCase):
                      zip(base, c.counts(results["peer"][:len(base)], want), strict=True) if hits != len(row[-1])}
             self.assertEqual(diffs, {"dot-full": 11}, target)
 
+    def test_extended_preserves_original_cases_and_marks_returned_errors(self):
+        data = c.reference(extended=True)
+        with redirect_stdout(io.StringIO()):
+            c.assess(data, extended=True)
+        base, cases = c.study(True)
+        expected = c.expected(cases)
+        self.assertEqual(sum(map(len, expected[:len(base)])), 260)
+        self.assertEqual(sum(map(len, expected[len(base):])), 172)
+        self.assertEqual(expected[-5:], ["00111100", "00111000", "00100000", "00111100", expected[11]])
+        original = c.reference()["results"]
+        for target, results in data["results"].items():
+            for key, flags in results.items():
+                self.assertEqual(flags[:9], original[target][key][:9])
+                self.assertEqual(flags[13:33], original[target][key][9:])
+                if key != "peer":
+                    self.assertEqual(flags, expected)
+            peer = results["peer"]
+            self.assertEqual(peer[11], "E" * 20)
+            self.assertEqual(peer[-5], "E" * 8)
+            self.assertEqual(peer[-4:], expected[-4:])
+            self.assertEqual(sum(c.counts(peer[:13], expected[:13])), 229)
+        raw = c.encode(cases, True).split("#|", 1)[1].splitlines()[0]
+        self.assertEqual(json.loads(raw), [[p, f, ts] for _, p, f, ts, _ in cases])
+        self.assertNotIn("try!", c.ERROR_ADAPTER)
+
+    def test_errors_do_not_count_as_false_and_are_never_accepted_for_our_library(self):
+        self.assertEqual(c.counts(["1E0"], ["100"]), [2])
+        data = c.reference(extended=True)
+        for arm, bit in [("git", "E"), ("release", "E"), ("peer", "2")]:
+            bad = deepcopy(data)
+            bad["results"]["js"][arm][0] = bit * 20
+            with redirect_stdout(io.StringIO()), self.assertRaises(ValueError):
+                c.assess(bad, extended=True)
+        for field in ("error_adapter_sha256", "peer_program_sha256"):
+            bad = deepcopy(data)
+            bad[field] = "0" * 64
+            with self.assertRaisesRegex(ValueError, field):
+                c.assess(bad, extended=True)
+        with self.assertRaisesRegex(ValueError, "format"):
+            c.assess(c.reference(), extended=True)
+
     def test_source_guard(self):
         with patch.object(c, "library_id", return_value="other") as identify:
             with self.assertRaisesRegex(ValueError, "Different standalone"):
@@ -48,6 +89,7 @@ class UnicodeResults(unittest.TestCase):
             for script, args, marker in [
                 ("compare_iregexp.py", ["--replay", "--details"],
                  r"\U0001f310" if charset == "gbk" else "🌐"),
+                ("compare_iregexp.py", ["--replay", "--extended", "--details"], "returned errors: 20"),
                 ("bench_iregexp.py", ["--replay", "docs/iregexp-extra.json.gz"], "us/batch"),
             ]:
                 run = subprocess.run([sys.executable, "-B", "tools/" + script, *args], cwd=c.ROOT,
